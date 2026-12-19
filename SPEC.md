@@ -1,0 +1,114 @@
+# backstruct SPEC 1
+
+Status: draft for ratification, 2026-12-19. **Normative.** Where [the PRD](./labs/prd-backstruct.md) argues, this decides. Owned by @dhaupin; written by an OpenHands agent on their behalf.
+
+## 0. Scope, and the non-goals that keep it lean
+
+In scope, and nothing else: **one registry file**, **one annotation form**, **six gates**, **five verbs**, **one report format**, **one append-only history**.
+
+Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daemon, a database, a UI, network calls at check time, codemods that rewrite your tree, version resolution, dependency graphs, per-language SDKs (the annotation is a *comment*; the scanner is a glob list). If a proposal needs any of those, it is a different tool.
+
+## 1. Terms
+
+| term | meaning |
+| --- | --- |
+| **entry** | one record of carried compatibility: something that exists for the past's sake |
+| **kind** | the entry's type; seven, closed set (section 3) |
+| **registry** | the repo's `back.json`; the only file the tool reads for state |
+| **annotation** | `BACKSTRUCT: <id>` in a comment in the tree; the code-side half of the registry |
+| **proof** | a runnable check that still exercises the old shape (a test, a fixture, a stamped tree) |
+| **run receipt** | the record a `fixtures` run leaves: what ran, against what, what happened |
+| **decision** | the durable record of a choice to keep carrying something past its date (an issue, an ADR, a PR) |
+| **retirement** | the removal of an entry, recorded in history with its evidence |
+
+## 2. The registry file
+
+`back.json`, repo root, **valid JSON** (no comments; the PRD's `jsonc` sample is illustrative).
+
+```jsonc
+{
+  "spec": 1,
+  "project": "coreforge",
+  "untilScheme": "semver",        // "semver" | "date" - one per project, never mixed
+  "scan": [                        // how annotations are found; inspectable, no magic
+    { "glob": "bin/**/*.mjs", "comment": "//" },
+    { "glob": "lib/**/*.mjs", "comment": "//" },
+    { "glob": "scripts/**/*.py", "comment": "#" }
+  ],
+  "entries": [ /* section 3 */ ]
+}
+```
+
+**Entry fields.** `id` MUST match `^[a-z][a-z0-9-]{2,40}$` and be unique. `kind` MUST be one of the seven. `what` and `replace` are the before/after pair (`replace: null` means "nothing replaces it; it just goes"). `since` and `until` use the project's `untilScheme`. `why` is one sentence a newcomer can act on. `proof` names a runnable check. `code` lists the locations that carry the annotation (or the shim's files). `owner` is required. `approver` and `decision` are required for retirement evidence (section 7), optional while the entry is live.
+
+`until` MUST be present. **An entry without a death date is not legacy, it is the product** - the gate refuses it.
+
+## 3. Kinds (closed set, required fields each)
+
+| kind | `what` | `replace` | extra requirement |
+| --- | --- | --- | --- |
+| `alias` | the old name | the new name | `resolves` boolean. **A renamed owned name MUST be `resolves: false`** (it fails and names the new one - packstruct#150); a user-facing flag MAY be `true` |
+| `rename` | the old path | the new path | both are tree-relative paths; the old one MUST still be served (a stub, a redirect, a moved-link rewrite) |
+| `key` | the old config path | the new config path or `null` | `migration` names the code that reads the old shape |
+| `surface` | the verb / flag / export | its replacement or `null` | `deprecatedIn` names the version the warning started |
+| `shim` | the translation it performs | `null` | `code` MUST list exactly the shim's files; `proof` MUST exercise both sides |
+| `data` | the schema version | the migration id | `from`/`to` versions; the migration MUST be idempotent or refuse |
+| `artifact` | the frozen fixture path | `null` | `proof` MUST be the run that uses it; the fixture MUST be committed or reproducibly materialized |
+
+## 4. Annotations
+
+Form: `BACKSTRUCT: <id>` inside a comment, on one line, anywhere in a file matched by `scan`. One annotation may cover a contiguous block; the block's first and last line are its `code` locations.
+
+Two-directional rule, both halves normative:
+
+1. An annotation whose `id` has no entry **fails** (`back-code`, undeclared).
+2. An entry whose `code` locations no longer exist, or no longer carry the annotation, **fails** (`back-code`, stale).
+
+This is the property that makes the registry honest: it is not a list you maintain, it is a claim the code has to keep making.
+
+## 5. Verbs (normative CLI contract)
+
+| verb | does | writes |
+| --- | --- | --- |
+| `backstruct check` | runs the six gates | nothing |
+| `backstruct plan` | lists what is retirable now, and what blocks each item | nothing |
+| `backstruct trace <thing>` | who still touches this: annotations, proofs, fixtures, other entries | nothing |
+| `backstruct fixtures` | materializes old shapes and runs the proofs | run receipts |
+| `backstruct retire <id>` | deletes the entry and its shim, refusing while a proof still exercises it | history record |
+
+**Exit codes:** `0` clean, `1` findings (the run is a report, not a crash), `2` usage or environment (unreadable registry, missing tool). **`--json`** MUST be available on every verb and MUST be the same data the human output renders. **Human output MUST name `file:line`** for every finding - a gate that cannot point at a place is a rumour.
+
+**Determinism:** identical inputs produce byte-identical output. Sort by id, then by location. No wall clock in generated surfaces; the only timestamps are in run receipts, which exist to record a moment.
+
+## 6. Gates (six, exact semantics)
+
+| gate | fails when | message shape |
+| --- | --- | --- |
+| `back-dates` | `until` missing, unparseable, or in the past (with no `decision`) | `back.json:12 profile-flag: until 2.0.0 passed 2026-12-01` |
+| `back-code` | stale entry, or undeclared annotation | `lib/x.mjs:88: BACKSTRUCT: foo has no entry` |
+| `back-proof` | no proof, or a proof that no longer exercises the old shape | `back.json:20 ledger-rename: proof tests/x.test.cjs not found` |
+| `back-target` | `replace` points at something that itself was retired (a chain) | `back.json:31: replace "coreforge-foo" is itself retired` |
+| `back-silent-alias` | a `rename` or an owned `alias` that resolves silently | `back.json:44: alias of an owned name must not resolve` |
+| `back-order` | a removal before `until`, or a version bump that deletes an entry with no history record | `CHANGELOG.md:30: v1.9.1 removed "profile" before its 2.0.0 date` |
+
+## 7. Evidence and traceability (the ISO / enterprise half)
+
+An auditor does not ask "is this deprecated". They ask **who decided, when, on what evidence, and can you prove the record was not edited afterwards.** backstruct answers all four from files in the repo.
+
+1. **Every entry is a record.** `id`, `what` → `replace`, `since`, `until`, `why`, `owner`, `proof`, `code`. No entry exists without an owner and a reason.
+2. **Run receipts.** `fixtures` writes one per run: the proof id, the input shape (version, digest of the tree), the result, the timestamp. Receipts are the evidence that a compatibility claim was *tested*, not asserted.
+3. **Append-only history.** `retire` appends a record: the entry as it stood, the proof run that justified removal, the `approver`, the version the thing left in. History is never rewritten, only appended - so the diff of a retirement is auditable and the registry stays small.
+4. **Change control on the date.** Moving an `until` **later** requires a `decision` (issue/ADR/PR link) in the same commit. The gate refuses a date bump without one. This is the anti-graveyard rule: carrying something longer is allowed, but it must be a decision somebody signed, not a drift nobody noticed.
+5. **Separation of duties.** When `approver` is set, `retire` MUST refuse if `approver === owner`. Off by default (a solo repo is lean); on for a team, which is where an auditor looks.
+6. **Evidence bundle.** `check --evidence <dir>` writes the bundle an audit wants: `back.json`, the history, the receipts, and a `manifest.json` of sha256 digests over all of them. Tampering shows up as a digest mismatch without any server, account or SaaS.
+7. **Traceability of a version.** A release's CHANGELOG entry MUST name the entries it retires (`retires: profile-flag`), so "which version removed X, on whose decision" is a grep, not an archaeology dig.
+
+None of this needs a database. It is files, digests, and a gate - which is why it can live in the repo next to the code it describes.
+
+## 8. Conformance
+
+A conforming implementation MUST pass the conformance fixtures in `conformance/` (added with the first implementation): one registry per gate that must fail, one that must pass, one `retire` that must refuse, one `plan` that must list a blocker, and one `--json` shape check. **No partial credit**: `check`, `plan`, `retire`, `report` all conform, or the implementation is not SPEC 1.
+
+## 9. Versioning
+
+SPEC 1 freezes at ratification. Additive optional fields are 1.x; any change to a required field, a kind, a gate's semantics or an exit code is 2.0. The spec's own version lives in `back.json`'s `spec` field, so a tree declares which spec it speaks.
