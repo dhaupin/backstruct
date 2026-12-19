@@ -22,5 +22,8 @@
     "test": "node --test tests/",
     "build": "node bin/backstruct.mjs check && mkdir -p dist && node bin/backstruct.mjs page --html dist/index.html",
     "page": "node bin/backstruct.mjs page"
+  },
+  "devDependencies": {
+    "coreforge": "^1.9.0"
   }
 }
