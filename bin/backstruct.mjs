@@ -1,0 +1,208 @@
+#!/usr/bin/env node
+// backstruct - the rewind schema (SPEC 1). One registry, one annotation form,
+// seven gates, six verbs. No dependencies: the whole tool is this file plus
+// node:fs. See SPEC.md.
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { join, resolve, dirname, relative, sep } from 'node:path'
+
+const argv = process.argv.slice(2)
+const verb = argv.find((a) => !a.startsWith('-')) || 'check'
+const flag = (n, d = null) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d }
+const has = (n) => argv.includes(n)
+const ROOT = resolve(flag('--root', '.'))
+const REGISTRY = resolve(ROOT, flag('--registry', 'back.json'))
+const TODAY = flag('--today', new Date().toISOString().slice(0, 10))
+const JSON_OUT = has('--json')
+
+const die = (msg, code = 2) => { console.error(`backstruct: ${msg}`); process.exit(code) }
+
+function loadRegistry() {
+  if (!existsSync(REGISTRY)) die(`no registry at ${REGISTRY} - SPEC 1 section 2`)
+  let raw
+  try { raw = readFileSync(REGISTRY, 'utf8') } catch (e) { die(`cannot read ${REGISTRY} (${e.message})`) }
+  let reg
+  try { reg = JSON.parse(raw) } catch (e) { die(`${REGISTRY} is not valid JSON (${e.message})`) }
+  if (reg.spec !== 1) die(`${REGISTRY}: spec ${reg.spec} is not SPEC 1`)
+  reg.entries ||= []
+  reg.tombstones ||= []
+  reg.scan ||= []
+  reg.untilScheme ||= 'semver'
+  return reg
+}
+
+const projectVersion = () => {
+  const v = flag('--version')
+  if (v) return v
+  const p = join(ROOT, 'package.json')
+  if (existsSync(p)) { try { return JSON.parse(readFileSync(p, 'utf8')).version || '0.0.0' } catch { /* ignore */ } }
+  return '0.0.0'
+}
+const semver = (v) => String(v ?? '').split('-')[0].split('.').map((n) => Number(n) || 0)
+const cmp = (a, b) => { const x = semver(a); const y = semver(b); for (let i = 0; i < 3; i += 1) { if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1 } return 0 }
+const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? ''))
+
+const seg = (s) => (s === '**' ? '\u0000' : s.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*'))
+const globRe = (glob) => new RegExp(`^${glob.split('/').map(seg).join('/').replace(/\u0000\/?/g, '(?:[^/]+/)*')}$`)
+
+function walk(dir, out = []) {
+  let entries
+  try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return out }
+  for (const e of entries) {
+    if (e.name === 'node_modules' || e.name === '.git') continue
+    const full = join(dir, e.name)
+    if (e.isDirectory()) walk(full, out)
+    else out.push(full)
+  }
+  return out
+}
+const relOf = (f) => relative(ROOT, f).split(sep).join('/')
+
+// Every BACKSTRUCT annotation in the tree, with the line it sits on.
+function scanAnnotations(reg) {
+  const files = walk(ROOT)
+  const found = []
+  for (const rule of reg.scan) {
+    const rx = globRe(rule.glob)
+    for (const f of files) {
+      const rel = relOf(f)
+      if (!rx.test(rel)) continue
+      const text = readFileSync(f, 'utf8')
+      text.split('\n').forEach((line, i) => {
+        for (const m of line.matchAll(/BACKSTRUCT(?:-TOMBSTONE)?:\s*([a-z][a-z0-9-]{2,40})/g)) found.push({ id: m[1], where: `${rel}:${i + 1}` })
+      })
+    }
+  }
+  return found
+}
+
+function gates(reg) {
+  const version = projectVersion()
+  const findings = []
+  const add = (gate, where, msg) => findings.push({ gate, where, msg })
+  const ids = new Set(reg.entries.map((e) => e.id))
+  const dead = new Set(reg.tombstones.map((t) => t.id))
+  const annotations = scanAnnotations(reg)
+
+  for (const e of reg.entries) {
+    const at = `${relOf(REGISTRY)}:${e.id}`
+    // back-dates
+    if (!e.until) add('back-dates', at, 'no until - an entry without a death date is not legacy, it is the product')
+    else if (reg.untilScheme === 'date' ? !isDate(e.until) : !/^\d+\.\d+\.\d+$/.test(String(e.until))) add('back-dates', at, `until "${e.until}" is not a ${reg.untilScheme}`)
+    else if (!e.decision) {
+      const passed = reg.untilScheme === 'date' ? String(e.until) <= TODAY : cmp(version, e.until) >= 0
+      if (passed) add('back-dates', at, `until ${e.until} passed (at ${reg.untilScheme === 'date' ? TODAY : version}) with no decision`)
+    }
+    // back-code: both directions
+    for (const loc of e.code || []) {
+      const path = join(ROOT, loc.split(':')[0])
+      if (!existsSync(path)) { add('back-code', at, `code location ${loc} does not exist`); continue }
+      if (!annotations.some((a) => a.id === e.id && a.where.startsWith(`${loc.split(':')[0]}:`))) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation in ${loc}`)
+    }
+    // back-proof
+    if (!e.proof) add('back-proof', at, 'no proof - a legacy path nobody can run is a rumour')
+    else {
+      const p = e.proof.split('#')[0]
+      if (!/^[a-z]+:\/\//.test(p) && !existsSync(join(ROOT, p)) && !existsSync(join(ROOT, p, 'index.md'))) add('back-proof', at, `proof ${p} not found`)
+    }
+    // back-target
+    if (e.replace && dead.has(e.replace.replace(/^.*\//, '').replace(/^packs\/public\//, ''))) add('back-target', at, `replace "${e.replace}" is itself retired`)
+    // back-silent-alias
+    if (e.kind === 'alias' && e.resolves !== false && !/^-/.test(String(e.what))) add('back-silent-alias', at, `alias of an owned name must not resolve - it must fail and name ${e.replace}`)
+    // back-tombstone: a retired id cannot still be an entry
+    if (dead.has(e.id)) add('back-tombstone', at, `retired in a tombstone but still an entry`)
+  }
+
+  for (const a of annotations) if (!ids.has(a.id) && !dead.has(a.id)) add('back-code', a.where, `BACKSTRUCT: ${a.id} has no entry`)
+
+  for (const t of reg.tombstones) {
+    const at = `${relOf(REGISTRY)}:${t.id} (tombstone)`
+    if (!t.died) add('back-tombstone', at, 'no died version')
+    if (!('replace' in t)) add('back-tombstone', at, 'no replace - a tombstone must say what took its place')
+    if (t.died && t.until && cmp(t.died, t.until) < 0 && !t.decision) add('back-order', at, `retired at ${t.died} before its until ${t.until}, with no decision`)
+  }
+  return { findings, version, annotations }
+}
+
+function render(findings) {
+  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return }
+  if (!findings.length) { console.log('backstruct check: PASS (every entry has a date, a code claim, and a proof)'); return }
+  for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
+  console.log(`backstruct check: ${findings.length} finding(s) across ${new Set(findings.map((f) => f.gate)).size} gate(s)`)
+}
+
+function plan(reg) {
+  const { version } = gates(reg)
+  const rows = []
+  for (const e of reg.entries) {
+    const due = reg.untilScheme === 'date' ? String(e.until) <= TODAY : cmp(version, e.until) >= 0
+    const proofPath = e.proof ? e.proof.split('#')[0] : null
+    const proofLive = proofPath ? existsSync(join(ROOT, proofPath)) : false
+    rows.push({ id: e.id, kind: e.kind, until: e.until, due, proofLive, blocked: !due ? 'not due' : proofLive ? 'proof still runs' : null })
+  }
+  if (JSON_OUT) { console.log(JSON.stringify(rows, null, 2)); return }
+  const ready = rows.filter((r) => r.due && !r.blocked)
+  console.log(`backstruct plan: ${ready.length} retirable now, ${rows.length - ready.length} carried`)
+  for (const r of rows) console.log(`  ${r.blocked ? 'carried ' : 'RETIRE  '} ${r.id.padEnd(18)} ${r.kind.padEnd(9)} until ${String(r.until).padEnd(9)}${r.blocked ? ` - ${r.blocked}` : ''}`)
+}
+
+function trace(reg, q) {
+  const hits = [
+    ...reg.entries.map((e) => ({ ...e, state: 'live' })),
+    ...reg.tombstones.map((t) => ({ ...t, state: 'retired' })),
+  ].filter((e) => [e.id, e.what, e.replace, e.why].filter(Boolean).some((v) => String(v).includes(q)))
+  if (JSON_OUT) { console.log(JSON.stringify(hits, null, 2)); return }
+  if (!hits.length) { console.log(`backstruct trace: nothing knows "${q}" - which is not the same as it never existed, it means nobody wrote it down`); return }
+  for (const h of hits) console.log(`${h.state === 'retired' ? 'died' : 'live'} ${h.id}: ${h.what} -> ${h.replace ?? 'nothing'}${h.state === 'retired' ? ` (died ${h.died}, ${h.decision || 'no decision recorded'})` : ` until ${h.until}`}`)
+}
+
+function retire(reg, id) {
+  const version = flag('--version')
+  if (!version) die('retire needs --version <the version that removes it>')
+  const i = reg.entries.findIndex((e) => e.id === id)
+  if (i < 0) die(`no entry "${id}" - try \`backstruct trace ${id}\``)
+  const e = reg.entries[i]
+  const proofPath = e.proof ? e.proof.split('#')[0] : null
+  if (proofPath && existsSync(join(ROOT, proofPath)) && !has('--force')) die(`proof ${proofPath} still exists - the old path is still exercised; delete the proof first, or --force`)
+  reg.tombstones.push({ id: e.id, kind: e.kind, what: e.what, replace: e.replace ?? null, died: version, decision: flag('--decision', null), retiredBy: flag('--by', e.owner ?? null), proof: e.proof ?? null, why: flag('--why', e.why ?? null) })
+  reg.entries.splice(i, 1)
+  writeFileSync(REGISTRY, `${JSON.stringify(reg, null, 2)}\n`)
+  console.log(`backstruct retire: ${id} died at ${version}; tombstone written`)
+  console.log(`  next: leave BACKSTRUCT-TOMBSTONE: ${id} -> ${e.replace ?? 'nothing'}, died ${version} where the code was, and a stub at the old URL`)
+}
+
+function page(reg) {
+  const dir = join(ROOT, 'back')
+  mkdirSync(dir, { recursive: true })
+  const live = reg.entries.map((e) => `| \`${e.id}\` | ${e.kind} | ${e.what} | ${e.replace ?? '-'} | ${e.until} |`).join('\n')
+  const dead = reg.tombstones.map((t) => `| \`${t.id}\` | ${t.kind} | ${t.what} | ${t.replace ?? '-'} | ${t.died} |`).join('\n')
+  const body = `# /back - what ${reg.project} still carries, and what it has retired
+
+Generated by \`backstruct page\`. Do not edit: the registry is \`back.json\`, this page is its human face.
+
+## Carried (dies on the date)
+
+| id | kind | what | replace | until |
+| --- | --- | --- | --- | --- |
+${live || '| - | - | - | - | - |'}
+
+## Tombstones (already dead - an old name still answers here)
+
+| id | kind | what | replace | died |
+| --- | --- | --- | --- | --- |
+${dead || '| - | - | - | - | - |'}
+
+${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only superseded. If you are reading this because something you used has gone, the row above names what took its place and the version it left in.' : 'Nothing has been retired yet.'}
+`
+  writeFileSync(join(dir, 'index.md'), body)
+  console.log(`backstruct page: wrote ${relOf(join(dir, 'index.md'))} (${reg.entries.length} carried, ${reg.tombstones.length} tombstones)`)
+}
+
+const reg = loadRegistry()
+switch (verb) {
+  case 'check': { const { findings } = gates(reg); render(findings); process.exit(findings.length ? 1 : 0) }
+  case 'plan': plan(reg); break
+  case 'trace': { const q = argv[argv.indexOf('trace') + 1]; if (!q) die('trace needs a name'); trace(reg, q); break }
+  case 'retire': { const id = argv[argv.indexOf('retire') + 1]; if (!id) die('retire needs an id'); retire(reg, id); break }
+  case 'page': page(reg); break
+  default: die(`unknown verb "${verb}" - check, plan, trace, retire, page`)
+}

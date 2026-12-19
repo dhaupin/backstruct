@@ -24,4 +24,12 @@ Retirement leaves a **tombstone** at the site of the removal - a registry record
 
 Traceability is files, not a service: entries are records, `fixtures` writes run receipts, `retire` appends to an append-only history, `check --evidence <dir>` writes an audit bundle with sha256 digests, and a release that retires something names it in the changelog. That is the ISO/enterprise half, and it needs no database - see SPEC 1 section 7.
 
-Status: **SPEC 1 drafted, nothing built.** The spec is written to be argued with before it is written in code.
+Status: **implemented, v0.1.0.** `bin/backstruct.mjs` - one file, no dependencies - runs the seven gates, `plan`, `trace`, `retire` (which writes a tombstone) and `page` (which generates the human `/back` surface). The SPEC is the contract; the code is the proof that the contract is executable.
+
+```bash
+node bin/backstruct.mjs check --root /path/to/project --registry /path/to/back.json --version 1.9.0
+node bin/backstruct.mjs plan  --root /path/to/project --registry /path/to/back.json --version 1.9.0
+node bin/backstruct.mjs trace profile --root ...
+node bin/backstruct.mjs retire profile-flag --version 2.0.0 --decision dhaupin/coreforge#412
+node bin/backstruct.mjs page  --root ...            # writes back/index.md
+```
