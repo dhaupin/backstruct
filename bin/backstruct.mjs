@@ -196,6 +196,13 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
 `
   writeFileSync(join(dir, 'index.md'), body)
   console.log(`backstruct page: wrote ${relOf(join(dir, 'index.md'))} (${reg.entries.length} carried, ${reg.tombstones.length} tombstones)`)
+  const mdOut = flag('--md')
+  if (mdOut) {
+    const front = `---\npermalink: back/\nlayout: default\ntitle: /back - carried and retired\ndescription: What ${reg.project} still carries for compatibility, and what it has retired. Generated from back.json by backstruct page - do not edit.\nnav_order: 3\n---\n\n`
+    mkdirSync(dirname(resolve(mdOut)), { recursive: true })
+    writeFileSync(resolve(mdOut), front + body.replace(/^# .*\n+/, ''))
+    console.log(`backstruct page: wrote ${mdOut} (docs page, frontmatter + tables)`)
+  }
   const htmlOut = flag('--html')
   if (!htmlOut) return
   const tr = (cells) => `<tr>${cells.map((c) => `<td>${String(c ?? '-')}</td>`).join('')}</tr>`
