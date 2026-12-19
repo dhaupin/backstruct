@@ -3,9 +3,24 @@
   "version": "0.1.0",
   "description": "The rewind schema: a registry, a gate and a verb set for everything a project carries for compatibility's sake - with tombstones.",
   "type": "module",
-  "bin": { "backstruct": "bin/backstruct.mjs" },
-  "files": ["bin", "lib", "SPEC.md", "README.md", "labs", "examples"],
-  "engines": { "node": ">=20" },
+  "bin": {
+    "backstruct": "bin/backstruct.mjs"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "SPEC.md",
+    "README.md",
+    "labs",
+    "examples"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "license": "MIT",
-  "scripts": { "test": "node --test tests/" }
+  "scripts": {
+    "test": "node --test tests/",
+    "build": "node bin/backstruct.mjs check && node bin/backstruct.mjs page --html dist/index.html",
+    "page": "node bin/backstruct.mjs page"
+  }
 }
