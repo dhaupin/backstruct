@@ -20,6 +20,8 @@ backstruct retire <id>           # remove the entry and its shim, refusing while
 
 Two properties make it more than a `DEPRECATED.md`: the registry is **pulled from code in both directions** (a stale entry and an undeclared `BACKSTRUCT:` annotation both fail), and every entry is **runnable** (old versions materialize from npm/pip/cargo; the proof is a real old-shaped tree).
 
+Retirement leaves a **tombstone** at the site of the removal - a registry record, a one-line comment where the code was, and a stub at the old URL - so an old name still resolves to an explanation instead of to silence (SPEC 1 section 7.8).
+
 Traceability is files, not a service: entries are records, `fixtures` writes run receipts, `retire` appends to an append-only history, `check --evidence <dir>` writes an audit bundle with sha256 digests, and a release that retires something names it in the changelog. That is the ISO/enterprise half, and it needs no database - see SPEC 1 section 7.
 
 Status: **SPEC 1 drafted, nothing built.** The spec is written to be argued with before it is written in code.

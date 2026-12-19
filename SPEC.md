@@ -35,7 +35,8 @@ Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daem
     { "glob": "lib/**/*.mjs", "comment": "//" },
     { "glob": "scripts/**/*.py", "comment": "#" }
   ],
-  "entries": [ /* section 3 */ ]
+  "entries": [ /* section 3 */ ],
+  "tombstones": [ /* section 7.8 - append-only, written by retire, never hand-edited */ ]
 }
 ```
 
@@ -74,7 +75,7 @@ This is the property that makes the registry honest: it is not a list you mainta
 | `backstruct plan` | lists what is retirable now, and what blocks each item | nothing |
 | `backstruct trace <thing>` | who still touches this: annotations, proofs, fixtures, other entries | nothing |
 | `backstruct fixtures` | materializes old shapes and runs the proofs | run receipts |
-| `backstruct retire <id>` | deletes the entry and its shim, refusing while a proof still exercises it | history record |
+| `backstruct retire <id>` | deletes the entry and its shim, refusing while a proof still exercises it, leaving a tombstone | history record + tombstone |
 
 **Exit codes:** `0` clean, `1` findings (the run is a report, not a crash), `2` usage or environment (unreadable registry, missing tool). **`--json`** MUST be available on every verb and MUST be the same data the human output renders. **Human output MUST name `file:line`** for every finding - a gate that cannot point at a place is a rumour.
 
@@ -90,6 +91,7 @@ This is the property that makes the registry honest: it is not a list you mainta
 | `back-target` | `replace` points at something that itself was retired (a chain) | `back.json:31: replace "coreforge-foo" is itself retired` |
 | `back-silent-alias` | a `rename` or an owned `alias` that resolves silently | `back.json:44: alias of an owned name must not resolve` |
 | `back-order` | a removal before `until`, or a version bump that deletes an entry with no history record | `CHANGELOG.md:30: v1.9.1 removed "profile" before its 2.0.0 date` |
+| `back-tombstone` | a retired entry with no tombstone; a tombstone with no `died` version, no `replace`, or older than its entry | `back.json:88 profile-flag: retired at 2.0.0 with no tombstone` |
 
 ## 7. Evidence and traceability (the ISO / enterprise half)
 
@@ -102,6 +104,36 @@ An auditor does not ask "is this deprecated". They ask **who decided, when, on w
 5. **Separation of duties.** When `approver` is set, `retire` MUST refuse if `approver === owner`. Off by default (a solo repo is lean); on for a team, which is where an auditor looks.
 6. **Evidence bundle.** `check --evidence <dir>` writes the bundle an audit wants: `back.json`, the history, the receipts, and a `manifest.json` of sha256 digests over all of them. Tampering shows up as a digest mismatch without any server, account or SaaS.
 7. **Traceability of a version.** A release's CHANGELOG entry MUST name the entries it retires (`retires: profile-flag`), so "which version removed X, on whose decision" is a grep, not an archaeology dig.
+
+### 7.8 Tombstones - the record where the thing used to be
+
+Deleting a legacy thing leaves a hole, and a hole is where the next person wastes a day: they search for the old name, find nothing, and assume it never existed - or worse, that it still works. A **tombstone** is the record left at the site of the removal, so the old name still resolves *to an explanation* instead of to silence.
+
+Three forms, all required where they apply:
+
+1. **Registry tombstone** (always). `retire` appends to `tombstones`:
+
+```jsonc
+{
+  "id": "profile-flag",          // the id the entry had
+  "kind": "surface",
+  "what": "--profile <name>",
+  "replace": "--preset <name>",
+  "died": "2.0.0",               // the version that removed it, never a range
+  "decision": "dhaupin/coreforge#412",
+  "retiredBy": "@dhaupin",
+  "proof": "runs/receipts/2026-12-19T22-10-profile-flag.json",
+  "why": "one minor of warning was enough; no tree in the matrix used it"
+}
+```
+
+2. **Code tombstone** (where the code was). A one-line comment at the removal site, or at the top of the file that replaced it: `BACKSTRUCT-TOMBSTONE: profile-flag -> --preset, died 2.0.0`. It is a comment, not a shim: it costs nothing at runtime and it is what a `grep profile` finds.
+
+3. **Surface tombstone** (where a URL or a name was). A `rename` or an `alias` whose old name is still served is already a tombstone with a redirect. When the old name is no longer served, the docs page it pointed at keeps a stub: the old permalink, one sentence, and a link to the replacement. A 404 is a tombstone with the inscription sanded off.
+
+Rules: a tombstone is **append-only** (a tombstone is never edited, only superseded by a later one), it MUST name the `died` version and the `replace`, and `trace <old name>` MUST find it - the whole point is that the old name still answers "what happened to me". A tombstone is not an entry: it has no `until`, because it is already dead, and `plan` never lists it.
+
+The gate is `back-tombstone`: a retired entry with no tombstone fails, and so does a tombstone that cannot say when it died or what replaced it.
 
 None of this needs a database. It is files, digests, and a gate - which is why it can live in the repo next to the code it describes.
 
