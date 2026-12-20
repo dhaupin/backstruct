@@ -537,3 +537,12 @@ test('a file where the output directory belongs is a refusal, not an internal er
   assert.match(r.stderr, /cannot write back for the \/back page/)
   assert.doesNotMatch(r.stderr, /internal error/)
 })
+
+test('--today has to be a day the calendar has', () => {
+  const root = repo({ entries: [entry()] })
+  const r = raw('check', '--root', root, '--today', '2026-02-30')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /is not a date on the calendar/)
+  const leap = raw('check', '--root', root, '--today', '2024-02-29')
+  assert.equal(leap.status, 0, leap.stderr)
+})

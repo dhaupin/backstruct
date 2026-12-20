@@ -823,6 +823,10 @@ function run() {
   // A root that is a file walks to nothing, and nothing is a clean tree.
   if (!existsSync(ROOT)) die(`--root ${ROOT} does not exist - the root is the tree to read`)
   if (!statSync(ROOT).isDirectory()) die(`--root ${ROOT} is a file, not a directory - the root is the tree to read`)
+  // The shape of --today is checked where it is read; this is whether the day
+  // exists, and 2026-02-30 would move the anti-graveyard boundary by a day.
+  const today = flag('--today')
+  if (today && !isDate(today)) usage(`--today "${today}" is not a date on the calendar`)
   switch (verb) {
   case 'check': {
     const reg = loadRegistry()

@@ -99,7 +99,7 @@ Every path a flag names resolves against `--root`, not the directory you happen 
 | `--changelog <file>` | `release` | the notes to read (default `CHANGELOG.md`) |
 | `--pkg <file>` | `release` | the manifest carrying the version (default `package.json`) |
 | `--discussions <dir>` | `release` | where announcement posts live (default `docs/discussions`) |
-| `--today <yyyy-mm-dd>` | `check` | the date the gates compare against (default: today); anything else is usage |
+| `--today <yyyy-mm-dd>` | `check` | the date the gates compare against (default: today); a date the calendar does not have is usage, same as inside `back.json` |
 | `--json` | all | print the data the human output renders |
 | `--version` | none | with no value, print the tool's own version and exit; with a value, it is the version that removes the entry (`retire`) |
 

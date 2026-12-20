@@ -14,6 +14,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 - `--root` must be a directory that exists. A root that pointed at a file walked to nothing, and nothing is a clean tree, so a typo in a CI variable read as PASS. A `--registry` that is a directory says so in one sentence instead of printing `EISDIR`.
 - `plan` lists every reason `retire` would refuse, not just the first it noticed: no `replace`, a proof that still runs, a date that is not due, and an early death with no `decision`. It used to report `blocked: null` - retirable now - for an entry `retire` refused on the next command.
 - A `code` location that is a symlink is reported as one. The scan does not follow links, so the annotation behind one is invisible; saying "no annotation here" sent you looking for something that was there.
+- `--today` must be a day the calendar has. The flag was shape-checked (`YYYY-MM-DD`) and a registry date was calendar-checked, so `--today 2026-02-30` was accepted and moved the anti-graveyard boundary by a day or two - a date the tool would refuse inside `back.json`.
 - `page`, `fixtures` and the evidence bundle refuse a path that is a file where a directory belongs, by name and exit 2. They used to surface it as `internal error: ENOTDIR ... this is a bug in backstruct`, which it is not.
 
 ### Fixed
