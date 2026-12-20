@@ -13,7 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ### Fixed
 
-- The tarball shipped `labs/TASKS.md` - this repo's session log - and shipped no `CHANGELOG.md`. `files` names the PRD alone (`labs/prd-backstruct.md`, which `SPEC.md` links to) and the changelog, so `npm pack` is twelve files: the CLI, the spec, the readme, the notes, two examples, and the PRD.
+- The tarball shipped `labs/TASKS.md` - this repo's session log - and shipped no `CHANGELOG.md`. `labs/` is not a published surface at all now: it is a working notebook, and a notebook that ships becomes a promise. `npm pack` is eleven files: the CLI, the spec, the readme, the notes, and the two examples.
 - The README's relative links (`./SPEC.md`, `./examples/demo/`) resolved on GitHub and 404'd on the npm page. They are absolute now.
 - The landing moved to its own host. `site.config.js` carried `https://backstruct.pages.dev` as `url`, so the baked canonical, the sitemap, `robots.txt`, the Open Graph URLs, and the docs footer's Terms/Privacy/Web links all named the Pages subdomain. They name `https://backstruct.creadev.org` now.
 

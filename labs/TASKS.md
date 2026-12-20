@@ -72,3 +72,9 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - The example that ships could not run: `examples/coreforge.back.json` points at coreforge's own paths, which is fine as a shape and useless as a first run. Added `examples/demo/` - one entry, the code, a proof - and `tests/examples.test.cjs` pins it: check PASS, plan, the proof, and the retire loop closing.
 - `package.json` gained `repository`, `homepage`, `bugs`, `keywords`, and `author`; the README's relative links became absolute, because npm renders them and GitHub resolves them, and only the second was true before.
 - `npm publish --dry-run` is clean: `backstruct@0.2.1`, tag `latest`, twelve files. Nothing is published to the registry yet - `npm view backstruct` is a 404 - so 0.2.1 carries these changes rather than a 0.2.2.
+
+## 2026-12-20 - labs stays home
+
+- Cut `labs/prd-backstruct.md` from `files` too. The PRD is a living document and the log is a notebook; a package that ships them turns every edit into a published change and every rando line into something a reader may quote. `npm pack` is eleven files: `bin`, `SPEC.md`, `README.md`, `CHANGELOG.md`, `examples/`.
+- `SPEC.md` linked the PRD as `./labs/prd-backstruct.md`, which would 404 in the tarball. Absolute now, the same way the README's links went.
+- AGENTS.md said "this repo is a site, not a package", which stopped being true the moment `npm pack` had something to say. It now names both surfaces and the rule: `labs/` never ships, and `examples/demo/` ships so it is tested.

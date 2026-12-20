@@ -1,6 +1,6 @@
 # backstruct SPEC 1
 
-Status: draft for ratification, 2026-12-19. **Normative.** Where [the PRD](./labs/prd-backstruct.md) argues, this decides. Owned by @dhaupin; written by an OpenHands agent on their behalf.
+Status: draft for ratification, 2026-12-19. **Normative.** Where [the PRD](https://github.com/dhaupin/backstruct/blob/main/labs/prd-backstruct.md) argues, this decides. Owned by @dhaupin; written by an OpenHands agent on their behalf.
 
 ## 0. Scope, and the non-goals that keep it lean
 

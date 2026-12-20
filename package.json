@@ -11,8 +11,7 @@
     "SPEC.md",
     "README.md",
     "CHANGELOG.md",
-    "examples",
-    "labs/prd-backstruct.md"
+    "examples"
   ],
   "engines": {
     "node": ">=20"
