@@ -16,15 +16,17 @@ A registry finding names the entry id rather than a line number (`back.json:prof
 
 | gate | refuses | example message |
 | --- | --- | --- |
-| `back-dates` | a missing or unparseable `until`, or a passed date with no `decision` | `back-dates: back.json:profile-flag: until 1.9.0 passed (at 2.0.0) with no decision` |
-| `back-code` | a stale entry, an annotation with no entry, or an annotation in the wrong form (a live `BACKSTRUCT:` on a retired id, or a tombstone on a live one) | `back-code: bin/tool.mjs:88: BACKSTRUCT: profile-flag has no entry` |
-| `back-proof` | no proof, or a proof file that does not exist | `back-proof: back.json:ledger-rename: proof tests/ledger.test.cjs not found` |
-| `back-target` | a `replace` that points at something itself retired | `back-target: back.json:cli-page-move: replace "docs/cli.md" is itself retired` |
-| `back-silent-alias` | an `alias` of an owned name that still resolves (a flag is exempt: it may resolve and warn) | `back-silent-alias: back.json:content-alias: alias of an owned name must not resolve - it must fail and name content` |
+| `back-dates` | a missing or unparseable `until`, a passed date with no `decision`, or a kind's own date field missing (`deprecatedIn` on a `surface`, `from`/`to` on a `data` move) | `back-dates: back.json:profile-flag: until 1.9.0 passed (at 2.0.0) with no decision` |
+| `back-code` | a stale entry, an annotation with no entry, an annotation in the wrong form (a live `BACKSTRUCT:` on a retired id, or a tombstone on a live one), or a `shim` with no `code` | `back-code: bin/tool.mjs:88: BACKSTRUCT: profile-flag has no entry` |
+| `back-proof` | no proof, a proof file that does not exist, or a `key` move with no `migration` | `back-proof: back.json:ledger-rename: proof tests/ledger.test.cjs not found` |
+| `back-target` | a `replace` that points at something itself retired, or a `rename` with no `replace` | `back-target: back.json:cli-page-move: replace "docs/cli.md" is itself retired` |
+| `back-silent-alias` | an `alias` that does not declare `resolves`, or one of an owned name that still resolves (a flag, or a name the entry marks `userFacing`, is exempt) | `back-silent-alias: back.json:content-alias: alias of an owned name must not resolve - it must fail and name content` |
 | `back-order` | a tombstone that died before its `until` with no `decision` | `back-order: back.json:profile-flag (tombstone): retired at 1.9.0 before its until 2.0.0, with no decision` |
 | `back-tombstone` | a retired thing with no `died`, no `replace`, or an id that is both live and dead | `back-tombstone: back.json:profile-flag (tombstone): no died version` |
 
 `back-dates` compares `until` with the packaged version (or `--version`), and with `--today` when the scheme is `date`. A passed date is not a warning: it is the anti-graveyard rule, and the fix is either to retire the entry or to record a `decision` and keep it deliberately.
+
+Each kind also carries one field of its own, and the gate that owns the subject enforces it rather than a gate of its own: a `surface` needs `deprecatedIn` and a `data` move needs `from`/`to` (`back-dates`); a `key` needs `migration` (`back-proof`); a `shim` needs `code` (`back-code`); a `rename` needs `replace` (`back-target`); an `alias` needs `resolves` (`back-silent-alias`). A record missing its kind's field cannot be checked, so it is a finding, not a warning.
 
 `back-code` runs in both directions, which is the property that makes the registry a claim instead of a list. It also accepts a directory in `code`: the entry then owns every file under it, and one annotation anywhere beneath is enough. That is how a fixture tree or a shell script carries a claim without a `scan` glob that reaches it.
 
@@ -32,9 +34,9 @@ A registry finding names the entry id rather than a line number (`back.json:prof
 
 `back-target` catches the chain: a replacement that is itself retired is how an alias ends up pointing at another alias, which points at a name nobody serves any more.
 
-`back-silent-alias` is the family rule as a gate. A user-facing flag may resolve and warn. A renamed owned name may not resolve silently, because a silent alias is a permanent second name, and the whole point is that the old name fails and names the new one.
+`back-silent-alias` is the family rule as a gate. A user-facing flag may resolve and warn, and so may a value-shaped name (a preset, a config value) that the entry marks `userFacing: true` - the marker is what turns a guess about the name's shape into a claim the record makes. A renamed owned name may not resolve silently, because a silent alias is a permanent second name, and the whole point is that the old name fails and names the new one.
 
-`back-order` fires when a tombstone died before its entry's `until` and no decision records why the date moved in. Retiring early is allowed; retiring early by accident is not.
+`back-order` fires when a tombstone died before its entry's `until` and no decision records why the date moved in. Retiring early is allowed; retiring early by accident is not. `retire` writes `until` into the tombstone it leaves, so the gate judges what the entry said at the moment it died instead of a field that has since vanished.
 
 `back-tombstone` refuses a tombstone that cannot say when the thing died or what replaced it, and an id that is both a live entry and a tombstone. A tombstone is a record, and a record with no date is a hole with a label.
 

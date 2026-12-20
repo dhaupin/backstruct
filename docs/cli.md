@@ -14,6 +14,20 @@ Every verb takes `--root <dir>` (default `.`) and `--json`. Exit codes are part 
 
 `backstruct --help` prints the verbs and flags, one line each, and exits 0 without reading anything.
 
+## Refusals, and what a machine sees
+
+A flag takes its value as `--flag value` or `--flag=value`, the verb may sit anywhere among the flags, and a flag the tool does not know is a usage error rather than something to ignore: `--evidance out` exits 2 instead of quietly running `check` and reporting a clean tree nobody audited.
+
+With `--json`, a refusal is data on stdout and nothing on stderr:
+
+```json
+{ "ok": false, "error": { "message": "proof lib/a.mjs still exists - the old path is still exercised; delete the proof first, or --force", "code": 1 } }
+```
+
+`code` is the exit code the same refusal produces, so a CI job can branch on the number and still show the sentence. Without `--json` the same sentence goes to stderr, prefixed `backstruct:`.
+
+Before any gate runs, the loader checks the registry's grammar and refuses a registry that breaks it - a duplicate id, an id no annotation could match, an unknown `kind`, an entry with no `owner`. That refusal is exit 2, because the gates report on a tree and a registry the loader cannot trust has no tree to report on. [The registry](/backstruct/registry/) lists the rules.
+
 ## The registry verbs
 
 Five verbs read the registry and act on it.
@@ -26,9 +40,9 @@ Five verbs read the registry and act on it.
 | `fixtures` | entry `fixtures` | materializes the old version itself and records its digest |
 | `retire <id>` | `back.json` + the proof | refuses while the proof still exists, then writes an append-only tombstone |
 
-`retire` needs `--version <the version that removes it>`, and it refuses while the proof file still exists. Overrule it with `--force` only when you have removed the old path, and record why with `--decision <link>`, `--by <who>`, and `--why <sentence>`. Set `--approver <who>` to sign the retirement; the verb refuses when the approver and the owner are the same person.
+`retire` needs `--version <the version that removes it>`, dated in the project's own scheme (`2.0.0`, or `2027-01-01` when `untilScheme` is `date`), and it refuses while the proof file still exists. Overrule it with `--force` only when you have removed the old path, and record why with `--decision <link>`, `--by <who>`, and `--why <sentence>`. Set `--approver <who>` to sign the retirement; the verb refuses when the approver and the owner are the same person. Dying before the entry's `until` is allowed, and needs `--decision`: the tombstone records the date it skipped, so `back-order` can judge it later.
 
-`check --evidence <dir>` writes the audit bundle: the registry, the fixture receipts, the run's findings, and a `manifest.json` with a sha256 digest per file. Verify it offline with `sha256sum -c SHA256SUMS` in that directory. [Evidence and tombstones](/backstruct/evidence/) explains what the bundle is for.
+`check --evidence <dir>` writes the audit bundle: the registry, the fixture receipts, the run's findings, and a `manifest.json` with a sha256 digest per file. Verify it offline with `sha256sum -c SHA256SUMS` in that directory. The bundle owns exactly five names (`back.json`, `receipts/fixtures.json`, `report.json`, `manifest.json`, `SHA256SUMS`); a directory holding anything else is refused rather than written into, so `--evidence .` cannot scatter files through a repo. [Evidence and tombstones](/backstruct/evidence/) explains what the bundle is for.
 
 ## The surface verbs
 
@@ -51,8 +65,8 @@ Every verb reads the same switch set. A flag a verb does not use is ignored, nev
 | `--root <dir>` | all | the tree to read (default `.`) |
 | `--registry <file>` | registry verbs | the registry to read (default `back.json` under `--root`) |
 | `--dir <dir>` | `fixtures`, `check` | where fixture receipts live (default `.backstruct/fixtures`) |
-| `--evidence <dir>` | `check` | write the audit bundle: `manifest.json` and `SHA256SUMS` |
-| `--version <x.y.z>` | `retire`, `drift` | the version that removes the entry, or the version to compare against |
+| `--evidence <dir>` | `check` | write the audit bundle: `manifest.json` and `SHA256SUMS` (empty, or a previous bundle) |
+| `--version <x.y.z>` | `retire`, `drift` | the version that removes the entry (in the project's `untilScheme`), or the version to compare against |
 | `--approver <who>` | `retire` | record who signed; refuses when the approver is the owner |
 | `--by <who>` | `retire` | who signs the retirement (default: the entry's `owner`) |
 | `--decision <ref>` | `retire` | the issue, ADR, or PR that justifies the removal |
@@ -60,12 +74,14 @@ Every verb reads the same switch set. A flag a verb does not use is ignored, nev
 | `--force` | `retire` | retire while the proof still exists |
 | `--html <file>` | `page` | also write the HTML surface |
 | `--md <file>` | `page` | also write the docs page, frontmatter included |
+
+Every path a flag names resolves against `--root`, not the directory you happen to be in, so `page --root ../tree --md docs/back.md` writes into that tree.
 | `--state <doc>` | `drift` | the point-in-time document to compare against the tree |
-| `--max-behind <n>` | `drift` | how far behind HEAD a stone may sit (default 25) |
+| `--max-behind <n>` | `drift` | how far behind HEAD a stone may sit, as a whole number (default 25) |
 | `--changelog <file>` | `release` | the notes to read (default `CHANGELOG.md`) |
 | `--pkg <file>` | `release` | the manifest carrying the version (default `package.json`) |
 | `--discussions <dir>` | `release` | where announcement posts live (default `docs/discussions`) |
-| `--today <yyyy-mm-dd>` | `check` | the date the gates compare against (default: today) |
+| `--today <yyyy-mm-dd>` | `check` | the date the gates compare against (default: today); anything else is usage |
 | `--json` | all | print the data the human output renders |
 
 `--today` exists so a gate can be tested against a fixed date instead of the clock, and so a backfill can ask what a tree looked like on the day an entry died. The receipts print the date they used.

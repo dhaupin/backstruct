@@ -21,7 +21,8 @@
       "proof": "proof.mjs",
       "code": [
         "src/old-flag.mjs"
-      ]
+      ],
+      "deprecatedIn": "0.1.0"
     }
   ],
   "tombstones": []

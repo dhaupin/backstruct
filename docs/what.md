@@ -54,7 +54,7 @@ An entry is a record, and every field in it is load-bearing:
 
 | kind | `what` | `replace` | extra requirement |
 | --- | --- | --- | --- |
-| `alias` | the old name | the new name | `resolves` is a boolean; a renamed owned name must not resolve |
+| `alias` | the old name | the new name | `resolves` is a boolean; a renamed owned name must not resolve, and a value-shaped name that may resolve says `userFacing: true` |
 | `rename` | the old path | the new path | the old path is still served by a stub, a redirect, or a moved-link rewrite |
 | `key` | the old config path | the new config path, or `null` | `migration` names the code that reads the old shape |
 | `surface` | the verb, flag, or export | its replacement, or `null` | `deprecatedIn` names the version the warning started |

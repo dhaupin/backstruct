@@ -25,7 +25,9 @@ function repo(registry, files = {}) {
 const run = (root, ...args) => spawnSync(process.execPath, [BIN, ...args, '--root', root, '--version', '1.10.0', '--json'], { encoding: 'utf8' })
 const gates = (root) => JSON.parse(run(root, 'check').stdout)
 
-const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs'], owner: '@x', ...over })
+const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs'], owner: '@x', ...over })
+// A refusal under --json is data on stdout, not prose on stderr.
+const errorOf = (r) => JSON.parse(r.stdout).error.message
 const tree = { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing - old flag\nexport {}\n' }
 
 test('clean registry passes', () => assert.deepEqual(gates(repo({ entries: [entry()] }, tree)), { ok: true, findings: [] }))
@@ -44,7 +46,7 @@ test('retire refuses while the proof exists, then takes a decision', () => {
   const root = repo({ entries: [entry({ proof: 'lib/a.mjs' })] }, tree)
   const refused = run(root, 'retire', 'legacy-thing')
   assert.equal(refused.status, 1)
-  assert.match(refused.stderr, /still exists/)
+  assert.match(errorOf(refused), /still exists/)
   assert.equal(run(root, 'retire', 'legacy-thing', '--force', '--decision', 'x#2').status, 0)
   const after = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
   assert.equal(after.entries.length, 0)
@@ -81,7 +83,7 @@ test('retire refuses an entry with no replace', () => {
   const root = repo({ entries: [entry({ replace: null })] }, tree)
   const r = run(root, 'retire', 'legacy-thing')
   assert.equal(r.status, 1)
-  assert.match(r.stderr, /no replace/)
+  assert.match(errorOf(r), /no replace/)
 })
 test('a wrong call exits 2, a refusal the tree caused exits 1', () => {
   const root = repo({ entries: [entry()] }, tree)
@@ -141,7 +143,7 @@ test('retire refuses an approver who is also the owner', () => {
   const root = repo({ entries: [entry({ owner: '@x' })] }, tree)
   const r = run(root, 'retire', 'legacy-thing', '--force', '--approver', '@x')
   assert.equal(r.status, 1)
-  assert.match(r.stderr, /separation of duties/)
+  assert.match(errorOf(r), /separation of duties/)
 })
 test('check --evidence writes a bundle whose digests match the files', () => {
   const root = repo({ entries: [entry()] }, tree)

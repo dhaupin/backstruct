@@ -17,7 +17,7 @@ function repo() {
   fs.mkdirSync(pkg)
   fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name: 'oldpkg', version: '1.6.0' }))
   fs.writeFileSync(path.join(pkg, 'index.js'), 'module.exports = 1\n')
-  const entry = { id: 'legacy-thing', kind: 'data', what: 'oldpkg@1.6.0', replace: 'oldpkg@2.0.0', since: '1.0.0', until: '2.0.0', proof: 'oldpkg/package.json', code: ['oldpkg/index.js'], fixtures: [{ registry: 'npm', spec: './oldpkg' }] }
+  const entry = { id: 'legacy-thing', kind: 'data', what: 'oldpkg@1.6.0', replace: 'oldpkg@2.0.0', since: '1.0.0', until: '2.0.0', from: '1.6.0', to: '2.0.0', proof: 'oldpkg/package.json', code: ['oldpkg/index.js'], owner: '@x', fixtures: [{ registry: 'npm', spec: './oldpkg' }] }
   fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: '**/*.js' }, { glob: '**/*.json' }], entries: [entry], tombstones: [] }, null, 2))
   fs.writeFileSync(path.join(root, 'oldpkg', 'index.js'), 'module.exports = 1\n// BACKSTRUCT: legacy-thing\n')
   return root

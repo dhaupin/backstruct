@@ -75,7 +75,7 @@ A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the 
 
 | kind | `what` | `replace` | the requirement it adds |
 | --- | --- | --- | --- |
-| `alias` | the old name | the new name | `resolves` is a boolean; a renamed owned name must be `false` |
+| `alias` | the old name | the new name | `resolves` is a boolean; a renamed owned name must be `false`, and a value-shaped name that may resolve (a preset, a config value) says so with `userFacing: true` |
 | `rename` | the old path | the new path | the old path is still served: a stub, a redirect, or a moved-link rewrite |
 | `key` | the old config path | the new config path, or `null` | `migration` names the code that reads the old shape |
 | `surface` | the verb, flag, or export | its replacement, or `null` | `deprecatedIn` names the version the warning started |
@@ -85,7 +85,9 @@ A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the 
 
 The two alias-shaped kinds behave differently on purpose. A user-facing flag that resolves, warns, and dies on schedule is an `alias`. A renamed owned name that resolves silently is a bug, because it becomes a permanent second name, so a `rename` of an owned name fails and names the replacement instead.
 
-The gate enforces what it can read from the tree: the code claim, the proof, the alias rule, and a fixture's digest. The rest is review matter, which the spec names so a reviewer knows what to look for.
+The gate enforces what it can read from the tree: the code claim, the proof, the alias rule, the kind's own field, and a fixture's digest. The rest is review matter, which the spec names so a reviewer knows what to look for.
+
+Before any gate runs, the loader checks the grammar this page describes and refuses a registry that breaks it (exit 2, with the record named): `spec` must be `1`, `entries` and `tombstones` must be arrays, every `scan` rule needs a `glob`, `untilScheme` is `semver` or `date`, an `id` matches `^[a-z][a-z0-9-]{2,40}$` and is unique within its list, `kind` is one of the seven, and every entry names its `what` and its `owner`. An id outside that shape is the one worth refusing loudly: no annotation could ever match it, so the entry would sit in the registry looking healthy and enforcing nothing.
 
 ## The annotation
 

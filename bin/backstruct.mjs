@@ -2,24 +2,67 @@
 // backstruct - the rewind schema (SPEC 1). One registry, one annotation form,
 // seven gates, five registry verbs, and three surface verbs (page, drift, release). No
 // dependencies: the whole tool is this file plus node:fs. See SPEC.md.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync, renameSync, unlinkSync } from 'node:fs'
 import { join, resolve, dirname, relative, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 
 const argv = process.argv.slice(2)
-const verb = argv.find((a) => !a.startsWith('-')) || 'check'
-const flag = (n, d = null) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d }
-const has = (n) => argv.includes(n)
+
+// One table of flags: a value flag, a switch, or a verb. An unknown flag is a
+// usage error, because a typo (`--evidance`) must not produce a clean run.
+const VALUE_FLAGS = new Set(['--root', '--registry', '--dir', '--evidence', '--state', '--max-behind', '--md', '--html', '--changelog', '--discussions', '--pkg', '--approver', '--decision', '--by', '--why', '--today', '--version'])
+const SWITCH_FLAGS = new Set(['--json', '--force', '--help'])
+const WANTS_JSON = argv.some((a) => a === '--json' || a.startsWith('--json='))
+
+// The call's fault is usage (2); the tree's fault is a finding (1). Both are
+// machine-readable when --json is set, so a CI job never has to parse prose.
+const fail = (msg, code) => {
+  if (WANTS_JSON) console.log(JSON.stringify({ ok: false, error: { message: msg, code } }, null, 2))
+  else console.error(`backstruct: ${msg}`)
+  process.exit(code)
+}
+const usage = (msg) => fail(msg, 2)
+const die = (msg, code = 2) => fail(msg, code)
+const refuse = (msg) => fail(msg, 1)
+
+function parseArgv(tokens) {
+  const flags = new Map()
+  const positional = []
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i]
+    if (token === '--') { positional.push(...tokens.slice(i + 1)); break }
+    if (!token.startsWith('-')) { positional.push(token); continue }
+    const eq = token.indexOf('=')
+    const name = eq > 0 ? token.slice(0, eq) : token
+    if (SWITCH_FLAGS.has(name)) {
+      if (eq > 0) usage(`${name} takes no value`)
+      flags.set(name, true)
+      continue
+    }
+    if (!VALUE_FLAGS.has(name)) usage(`unknown flag ${name} - \`backstruct --help\` lists the flags`)
+    if (eq > 0) { flags.set(name, token.slice(eq + 1)); continue }
+    const value = tokens[i + 1]
+    if (value === undefined || value.startsWith('--')) usage(`${name} needs a value`)
+    flags.set(name, value)
+    i += 1
+  }
+  return { flags, positional }
+}
+
+const { flags, positional } = parseArgv(argv)
+const verb = positional[0] || 'check'
+const flag = (n, d = null) => (flags.has(n) ? flags.get(n) : d)
+const has = (n) => flags.has(n)
 const ROOT = resolve(flag('--root', '.'))
 const REGISTRY = resolve(ROOT, flag('--registry', 'back.json'))
-const TODAY = flag('--today', new Date().toISOString().slice(0, 10))
+const TODAY = (() => {
+  const t = flag('--today')
+  if (t && !/^\d{4}-\d{2}-\d{2}$/.test(t)) usage(`--today "${t}" is not YYYY-MM-DD`)
+  return t || new Date().toISOString().slice(0, 10)
+})()
 const JSON_OUT = has('--json')
 const VERSION = (() => { try { return JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version } catch { return '0.0.0' } })()
-
-const die = (msg, code = 2) => { console.error(`backstruct: ${msg}`); process.exit(code) }
-// A refusal the tree caused is a finding (1); a refusal the call caused is usage (2).
-const refuse = (msg) => die(msg, 1)
 
 if (has('--help') || verb === 'help') {
   console.log(`backstruct - the rewind schema (SPEC 1)
@@ -52,8 +95,53 @@ flags:
   --why TEXT            with retire: the reason recorded in the tombstone
   --force               with retire: retire while the proof still exists
   --today YYYY-MM-DD    the date the gates compare against (default: today)
-  --json                print the data the human output renders`)
+  --json                print the data the human output renders, refusals included
+
+A flag takes its value as --flag value or --flag=value. Exit codes: 0 clean,
+1 findings or a refusal the tree caused, 2 usage or environment.`)
   process.exit(0)
+}
+
+const ARITY = { check: 1, plan: 1, page: 1, fixtures: 1, drift: 1, release: 1, trace: 2, retire: 2, help: 1 }
+if (ARITY[verb] && positional.length > ARITY[verb]) usage(`unexpected argument "${positional[ARITY[verb]]}" after ${verb}`)
+
+const ID_RE = /^[a-z][a-z0-9-]{2,40}$/
+const KINDS = ['alias', 'rename', 'key', 'surface', 'shim', 'data', 'artifact']
+
+// SPEC 1 section 2 is the registry's grammar, and every gate reads the registry:
+// a registry that breaks its own grammar has no findings to give, so the loader
+// refuses it (exit 2) instead of reporting on a tree it cannot see straight.
+function shape(reg) {
+  const at = relOf(REGISTRY)
+  const bad = (msg) => die(`${at}: ${msg}`)
+  if (!Array.isArray(reg.entries)) bad('entries must be an array')
+  if (!Array.isArray(reg.tombstones)) bad('tombstones must be an array')
+  if (!Array.isArray(reg.scan)) bad('scan must be an array of { glob, comment }')
+  if (!['semver', 'date'].includes(reg.untilScheme)) bad(`untilScheme "${reg.untilScheme}" is not semver or date`)
+  reg.scan.forEach((rule, i) => {
+    if (!rule || typeof rule !== 'object' || typeof rule.glob !== 'string' || !rule.glob) bad(`scan[${i}] has no glob - an annotation nobody scans for is invisible`)
+  })
+  const seen = new Set()
+  reg.entries.forEach((e, i) => {
+    if (!e || typeof e !== 'object' || Array.isArray(e)) bad(`entries[${i}] is not an object`)
+    const where = `entries[${i}]${e.id ? ` (${e.id})` : ''}`
+    if (typeof e.id !== 'string' || !ID_RE.test(e.id)) bad(`${where}: id ${JSON.stringify(e.id)} must match [a-z][a-z0-9-]{2,40} - no annotation can match it`)
+    if (seen.has(e.id)) bad(`${where}: duplicate id - one id names one thing`)
+    seen.add(e.id)
+    if (!KINDS.includes(e.kind)) bad(`${where}: kind ${JSON.stringify(e.kind)} is not one of ${KINDS.join(', ')}`)
+    if (!e.what) bad(`${where}: no what - the record does not say what the thing is`)
+    if (!e.owner) bad(`${where}: no owner - a record with nobody behind it cannot be approved`)
+    if (e.code !== undefined && !Array.isArray(e.code)) bad(`${where}: code must be an array of locations`)
+  })
+  const dead = new Set()
+  reg.tombstones.forEach((t, i) => {
+    if (!t || typeof t !== 'object' || Array.isArray(t)) bad(`tombstones[${i}] is not an object`)
+    const where = `tombstones[${i}]${t.id ? ` (${t.id})` : ''}`
+    if (typeof t.id !== 'string' || !ID_RE.test(t.id)) bad(`${where}: id ${JSON.stringify(t.id)} must match [a-z][a-z0-9-]{2,40}`)
+    if (dead.has(t.id)) bad(`${where}: duplicate tombstone - a tombstone is written once, never re-added`)
+    dead.add(t.id)
+    if (t.kind !== undefined && !KINDS.includes(t.kind)) bad(`${where}: kind ${JSON.stringify(t.kind)} is not one of ${KINDS.join(', ')}`)
+  })
 }
 
 function loadRegistry() {
@@ -62,11 +150,13 @@ function loadRegistry() {
   try { raw = readFileSync(REGISTRY, 'utf8') } catch (e) { die(`cannot read ${REGISTRY} (${e.message})`) }
   let reg
   try { reg = JSON.parse(raw) } catch (e) { die(`${REGISTRY} is not valid JSON (${e.message})`) }
+  if (!reg || typeof reg !== 'object' || Array.isArray(reg)) die(`${REGISTRY}: the registry is not an object`)
   if (reg.spec !== 1) die(`${REGISTRY}: spec ${reg.spec} is not SPEC 1`)
   reg.entries ||= []
   reg.tombstones ||= []
   reg.scan ||= []
   reg.untilScheme ||= 'semver'
+  shape(reg)
   return reg
 }
 
@@ -89,6 +179,7 @@ function walk(dir, out = []) {
   try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return out }
   for (const e of entries) {
     if (e.name === 'node_modules' || e.name === '.git') continue
+    if (e.isSymbolicLink()) continue
     const full = join(dir, e.name)
     if (e.isDirectory()) walk(full, out)
     else out.push(full)
@@ -173,13 +264,21 @@ function gates(reg) {
       const digest = createHash('sha256').update(readFileSync(abs)).digest('hex')
       if (digest !== rec.sha256) add('back-fixture', at, `fixture ${rec.file} does not match its receipt (${digest.slice(0, 12)} != ${rec.sha256.slice(0, 12)})`)
     }
+    // back-dates / back-proof / back-code / back-silent-alias: the field each
+    // kind adds (SPEC 1 section 3). Without it the record cannot be checked.
+    if (e.kind === 'surface' && !e.deprecatedIn) add('back-dates', at, 'surface with no deprecatedIn - the warning started at a version, and that version is a date like any other')
+    if (e.kind === 'data' && (!e.from || !e.to)) add('back-dates', at, 'data migration with no from/to - a schema move that names neither end cannot be replayed or refused')
+    if (e.kind === 'key' && !e.migration) add('back-proof', at, 'key move with no migration - nothing reads the old shape, so nothing proves the move')
+    if (e.kind === 'shim' && !(e.code || []).length) add('back-code', at, 'shim with no code - a translation with no file behind it is a promise nobody can read')
     // back-target
+    if (e.kind === 'rename' && !e.replace) add('back-target', at, 'rename with no replace - nothing says where the path moved')
     if (e.replace) {
       const rep = String(e.replace).trim()
       if (dead.has(rep.replace(/^.*\//, '')) || deadWhat.has(rep)) add('back-target', at, `replace "${e.replace}" is itself retired`)
     }
     // back-silent-alias
-    if (e.kind === 'alias' && e.resolves !== false && !/^-/.test(String(e.what))) add('back-silent-alias', at, `alias of an owned name must not resolve - it must fail and name ${e.replace}`)
+    if (e.kind === 'alias' && typeof e.resolves !== 'boolean') add('back-silent-alias', at, 'alias with no resolves boolean - an alias that does not say whether it resolves is the ambiguity the kind exists to end')
+    else if (e.kind === 'alias' && e.resolves !== false && !(e.userFacing === true || /^-/.test(String(e.what)))) add('back-silent-alias', at, `alias of an owned name must not resolve - it must fail and name ${e.replace}; a user-facing name says so with userFacing: true`)
     // back-tombstone: a retired id cannot still be an entry
     if (dead.has(e.id)) add('back-tombstone', at, `retired in a tombstone but still an entry`)
   }
@@ -237,12 +336,14 @@ function trace(reg, q) {
   ].filter((e) => [e.id, e.what, e.replace, e.why].filter(Boolean).some((v) => String(v).includes(q)))
   if (JSON_OUT) { console.log(JSON.stringify(hits, null, 2)); return }
   if (!hits.length) { console.log(`backstruct trace: nothing knows "${q}" - which is not the same as it never existed, it means nobody wrote it down`); return }
-  for (const h of hits) console.log(`${h.state === 'retired' ? 'died' : 'live'} ${h.id}: ${h.what} -> ${h.replace ?? 'nothing'}${h.state === 'retired' ? ` (died ${h.died}, ${h.decision || 'no decision recorded'})` : ` until ${h.until}`}`)
+  for (const h of hits) console.log(`${h.state === 'retired' ? 'died' : 'live'} ${h.id}: ${h.what ?? '?'} -> ${h.replace ?? 'nothing'}${h.state === 'retired' ? ` (died ${h.died}, ${h.decision || 'no decision recorded'})` : ` until ${h.until}`}`)
 }
 
 function retire(reg, id) {
   const version = flag('--version')
-  if (!version) die('retire needs --version <the version that removes it>')
+  if (!version) usage('retire needs --version <the version that removes it>')
+  const dated = reg.untilScheme === 'date' ? isDate(version) : /^\d+\.\d+\.\d+$/.test(version)
+  if (!dated) usage(`--version "${version}" is not a ${reg.untilScheme} - a tombstone is dated in the project's own scheme`)
   const i = reg.entries.findIndex((e) => e.id === id)
   if (i < 0) die(`no entry "${id}" - try \`backstruct trace ${id}\``)
   if (!reg.entries[i].replace) refuse(`${id} has no replace - a tombstone must say what took its place; add one to the entry first`)
@@ -251,9 +352,19 @@ function retire(reg, id) {
   if (approver && e.owner && approver === e.owner) refuse(`${id}: the approver must differ from the owner (${approver}) - separation of duties, SPEC 1 section 7.5`)
   const proofPath = e.proof ? e.proof.split('#')[0] : null
   if (proofPath && existsSync(join(ROOT, proofPath)) && !has('--force')) refuse(`proof ${proofPath} still exists - the old path is still exercised; delete the proof first, or --force`)
-  reg.tombstones.push({ id: e.id, kind: e.kind, what: e.what, replace: e.replace ?? null, died: version, decision: flag('--decision', null), retiredBy: flag('--by', e.owner ?? null), approver: approver || undefined, proof: e.proof ?? null, why: flag('--why', e.why ?? null) })
+  const early = e.until && (reg.untilScheme === 'date' ? String(version) < String(e.until) : cmp(version, e.until) < 0)
+  if (early && !flag('--decision')) refuse(`${id} is due at ${e.until}; dying at ${version} is early, and an early death needs --decision <ref> - the record is why the date moved`)
+  reg.tombstones.push({ id: e.id, kind: e.kind, what: e.what, replace: e.replace ?? null, since: e.since ?? null, until: e.until ?? null, died: version, decision: flag('--decision', null), retiredBy: flag('--by', e.owner ?? null), approver: approver || undefined, proof: e.proof ?? null, why: flag('--why', e.why ?? null) })
   reg.entries.splice(i, 1)
-  writeFileSync(REGISTRY, `${JSON.stringify(reg, null, 2)}\n`)
+  // A torn registry loses the whole ledger, so the new one lands in one rename.
+  const tmp = `${REGISTRY}.tmp-${process.pid}`
+  try {
+    writeFileSync(tmp, `${JSON.stringify(reg, null, 2)}\n`)
+    renameSync(tmp, REGISTRY)
+  } catch (err) {
+    if (existsSync(tmp)) unlinkSync(tmp)
+    die(`cannot write ${relOf(REGISTRY)} (${err.message}) - the registry is unchanged`)
+  }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: true, retired: reg.tombstones[reg.tombstones.length - 1] }, null, 2)); return }
   console.log(`backstruct retire: ${id} died at ${version}; tombstone written`)
   console.log(`  next: leave BACKSTRUCT-TOMBSTONE: ${id} -> ${e.replace ?? 'nothing'}, died ${version} where the code was, and a stub at the old URL`)
@@ -287,12 +398,14 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
   const mdOut = flag('--md')
   if (mdOut) {
     const front = `---\npermalink: back/\nlayout: default\ntitle: /back - carried and retired\ndescription: What ${reg.project} still carries for compatibility, and what it has retired. Generated from back.json by backstruct page - do not edit.\nnav_order: 3\n---\n\n`
-    mkdirSync(dirname(resolve(mdOut)), { recursive: true })
-    writeFileSync(resolve(mdOut), front + body)
-    wrote.push(mdOut)
+    const mdPath = resolve(ROOT, mdOut)
+    mkdirSync(dirname(mdPath), { recursive: true })
+    writeFileSync(mdPath, front + body)
+    wrote.push(relOf(mdPath))
   }
   const htmlOut = flag('--html')
-  if (htmlOut) wrote.push(htmlOut)
+  const htmlPath = htmlOut ? resolve(ROOT, htmlOut) : null
+  if (htmlPath) wrote.push(relOf(htmlPath))
   const done = () => {
     if (JSON_OUT) { console.log(JSON.stringify({ ok: true, wrote, entries: reg.entries.length, tombstones: reg.tombstones.length }, null, 2)); return }
     for (const w of wrote) console.log(`backstruct page: wrote ${w}`)
@@ -341,7 +454,8 @@ ${deadRows || '<tr><td colspan="5">nothing retired yet</td></tr>'}
 <footer>backstruct ${VERSION} - SPEC ${reg.spec} - the rewind schema</footer>
 </main></body></html>
 `
-  writeFileSync(resolve(htmlOut), html)
+  mkdirSync(dirname(htmlPath), { recursive: true })
+  writeFileSync(htmlPath, html)
   done()
 }
 
@@ -388,10 +502,17 @@ function fixtures(reg) {
 // The evidence bundle: the registry, its receipts, and the run's findings,
 // copied into one directory with a digest per file. An auditor recomputes the
 // digests with sha256sum; no server, account, or network is involved.
+const BUNDLE_FILES = ['back.json', 'receipts/fixtures.json', 'report.json', 'manifest.json', 'SHA256SUMS']
+
 function evidence(reg, findings) {
   const out = flag('--evidence')
-  if (!out) die('--evidence needs a directory')
+  if (!out) usage('--evidence needs a directory')
   const dir = resolve(ROOT, out)
+  if (existsSync(dir)) {
+    const stray = walk(dir).map((f) => relative(dir, f).split(sep).join('/')).filter((f) => !BUNDLE_FILES.includes(f))
+    if (stray.length) usage(`${relOf(dir)} holds files this bundle does not own (${stray.slice(0, 3).join(', ')}${stray.length > 3 ? ', ...' : ''}) - point --evidence at an empty directory`)
+    for (const f of BUNDLE_FILES) { const stale = join(dir, f); if (existsSync(stale)) unlinkSync(stale) }
+  }
   mkdirSync(dir, { recursive: true })
   const files = []
   const put = (name, body) => {
@@ -436,10 +557,18 @@ function release() {
     }
   }
   if (version) {
-    const want = version.replace(/\./g, '-')
-    let hit = false
-    try { hit = readdirSync(resolve(ROOT, discRel)).some((f) => f.includes(`v${version}`) || f.includes(`v${want}`)) } catch { /* no dir */ }
+    // `includes('v0.2.1')` would also match a post for v0.2.10, so the version
+    // is matched as a whole token.
+    const token = new RegExp(`v(?:${version.replace(/\./g, '\\.')}|${version.replace(/\./g, '-')})(?![0-9])`)
+    let hit = null
+    try { hit = readdirSync(resolve(ROOT, discRel)).find((f) => token.test(f)) } catch { /* no dir */ }
     if (!hit) add('release-post', discRel, `no post for v${version} - every version gets an announcement`)
+    else {
+      const body = readFileSync(join(resolve(ROOT, discRel), hit), 'utf8')
+      const said = (body.match(/^version:\s*`?v?(\d+\.\d+\.\d+)`?\s*$/m) || [])[1]
+      if (!said) add('release-post', `${discRel}/${hit}`, 'the post names no version in its frontmatter - a post that does not claim a version cannot be the announcement for one')
+      else if (said !== version) add('release-post', `${discRel}/${hit}`, `the post says ${said}, the package is ${version}`)
+    }
   }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return findings }
   if (!findings.length) { console.log(`backstruct release: ${version} has a dated changelog entry and an announcement`); return findings }
@@ -450,9 +579,14 @@ function release() {
 
 function drift() {
   const statePath = flag('--state')
-  if (!statePath) die('drift needs --state <state-doc.md>')
-  const doc = readFileSync(resolve(ROOT, statePath), 'utf8')
-  const maxBehind = Number(flag('--max-behind', '25'))
+  if (!statePath) usage('drift needs --state <state-doc.md>')
+  const rawBehind = flag('--max-behind', '25')
+  const maxBehind = Number(rawBehind)
+  if (!Number.isInteger(maxBehind) || maxBehind < 0) usage(`--max-behind "${rawBehind}" is not a whole number of commits`)
+  const docPath = resolve(ROOT, statePath)
+  if (!existsSync(docPath)) die(`no state document at ${statePath} - a stone that is not there cannot be compared`)
+  let doc
+  try { doc = readFileSync(docPath, 'utf8') } catch (e) { die(`cannot read ${statePath} (${e.message})`) }
   const findings = []
   const add = (gate, msg) => findings.push({ gate, where: statePath, msg })
   const commit = (doc.match(/^\s*(?:stone\s+)?commit:?\s*`?([0-9a-f]{7,40})`?/mi) || [])[1]
@@ -483,8 +617,8 @@ function drift() {
 switch (verb) {
   case 'check': { const reg = loadRegistry(); const { findings } = gates(reg); render(findings); if (has('--evidence')) evidence(reg, findings); process.exit(findings.length ? 1 : 0) }
   case 'plan': plan(loadRegistry()); break
-  case 'trace': { const q = argv[argv.indexOf('trace') + 1]; if (!q) die('trace needs a name'); trace(loadRegistry(), q); break }
-  case 'retire': { const id = argv[argv.indexOf('retire') + 1]; if (!id) die('retire needs an id'); retire(loadRegistry(), id); break }
+  case 'trace': { const q = positional[1]; if (!q) usage('trace needs a name'); trace(loadRegistry(), q); break }
+  case 'retire': { const id = positional[1]; if (!id) usage('retire needs an id'); retire(loadRegistry(), id); break }
   case 'page': page(loadRegistry()); break
   case 'drift': { const f = drift(); process.exit(f.length ? 1 : 0) }
   case 'fixtures': { const f = fixtures(loadRegistry()); process.exit(f.length ? 1 : 0) }

@@ -4,6 +4,34 @@ All notable changes to backstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [0.2.2] - 2026-12-20
+
+### Added
+
+- The loader enforces SPEC 1 section 2 before any gate runs, and refuses what it cannot check (exit 2, naming the record): a registry that is not an object, `entries`/`tombstones` that are not arrays, a `scan` rule with no `glob`, an `untilScheme` that is neither `semver` nor `date`, an id outside `^[a-z][a-z0-9-]{2,40}$`, a duplicate id, a `kind` outside the seven, or an entry with no `what` or `owner`. An id outside the pattern was the quiet one: no annotation could ever match it, so the entry sat in the registry looking healthy and enforcing nothing.
+- Each kind's own field is a finding now, under the gate that owns the subject: `deprecatedIn` on a `surface` and `from`/`to` on a `data` move (`back-dates`), `migration` on a `key` (`back-proof`), `code` on a `shim` (`back-code`), `replace` on a `rename` (`back-target`), `resolves` on an `alias` (`back-silent-alias`).
+- `userFacing: true` marks a value-shaped name that may resolve - a preset, a config value - so the alias rule reads a claim instead of guessing from whether `what` starts with `-`.
+- `retire` writes `since` and `until` into the tombstone, which is what `back-order` has always wanted to read: an early death is now judgeable after the entry is gone.
+- A refusal under `--json` is `{"ok":false,"error":{"message","code"}}` on stdout with nothing on stderr, so a CI job can branch on the number and show the sentence.
+- `release` reads the announcement post's `version:` frontmatter, and matches `v0.2.1` as a whole token rather than as a prefix of `v0.2.10`.
+
+### Changed
+
+- An unknown flag is usage (2), never ignored: `--evidance out` used to run `check` and report a clean tree nobody audited. `--flag=value` works, and the verb may sit anywhere among the flags (`--root . check` used to make `.` the verb).
+- A flag with no value is usage with a sentence, not a `TypeError` stack trace.
+- `page --md` and `page --html` resolve against `--root` like every other path, instead of against the caller's directory.
+- `check --evidence` refuses a directory holding anything but the five names the bundle owns, and clears its own names first, so a second run cannot leave a receipt the manifest does not list.
+- `retire --version` must be dated in the project's own scheme, and dying before the entry's `until` needs `--decision`.
+- `retire` writes the registry to a temp file and renames it, so a crash mid-write cannot truncate the ledger.
+
+### Fixed
+
+- `--today` validation crashed: it called `isDate` before that const existed.
+- `drift` threw a stack trace when the state document did not exist, and accepted `--max-behind lots` as `NaN`.
+- The annotation walk read symlinked directories as files and crashed on them.
+- `trace` printed `undefined` for a tombstone that carried no `what`.
+- The coreforge example registry was not conformant with its own spec: `tree-1.5-1.7` broke the id pattern, and two `key` entries named no `migration`. The demo's `surface` had no `deprecatedIn`.
+
 ## [0.2.1] - 2026-12-20
 
 ### Added

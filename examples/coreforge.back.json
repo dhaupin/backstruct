@@ -3,9 +3,18 @@
   "project": "coreforge",
   "untilScheme": "semver",
   "scan": [
-    { "glob": "bin/**/*.mjs", "comment": "//" },
-    { "glob": "lib/**/*.mjs", "comment": "//" },
-    { "glob": "scripts/**/*.py", "comment": "#" }
+    {
+      "glob": "bin/**/*.mjs",
+      "comment": "//"
+    },
+    {
+      "glob": "lib/**/*.mjs",
+      "comment": "//"
+    },
+    {
+      "glob": "scripts/**/*.py",
+      "comment": "#"
+    }
   ],
   "entries": [
     {
@@ -17,7 +26,10 @@
       "until": "2.0.0",
       "why": "the preset frame replaced the profile enum; the flag stays readable for one minor",
       "proof": "tests/presets.test.cjs#profile is a deprecated alias",
-      "code": ["bin/coreforge.mjs", "lib/presets.mjs"],
+      "code": [
+        "bin/coreforge.mjs",
+        "lib/presets.mjs"
+      ],
       "owner": "@dhaupin",
       "deprecatedIn": "1.10.0"
     },
@@ -30,7 +42,9 @@
       "until": "2.0.0",
       "why": "the family namespaced pack rule: flat names are <project>-<pack>, renamedFrom records the move and the old name fails",
       "proof": "tests/theme-pack.test.cjs#a renamed pack fails and names the new one",
-      "code": ["lib/theme-pack.mjs"],
+      "code": [
+        "lib/theme-pack.mjs"
+      ],
       "owner": "@dhaupin"
     },
     {
@@ -42,7 +56,9 @@
       "until": "1.12.0",
       "why": "the page outgrew one verb table and was renamed; inbound links in site-owned pages are the loose end (coreforge#298 leg 1)",
       "proof": "labs/fixtures/trees/1.6.0: docs links passes after update",
-      "code": ["lib/scaffold.mjs"],
+      "code": [
+        "lib/scaffold.mjs"
+      ],
       "owner": "@dhaupin"
     },
     {
@@ -54,8 +70,11 @@
       "until": "1.12.0",
       "why": "a stamp that declares no publishers ships no lane; update removes the one an old stamp left (coreforge#299)",
       "proof": "tests/update.test.cjs#update removes a generated lane the config no longer declares",
-      "code": ["lib/update.mjs"],
-      "owner": "@dhaupin"
+      "code": [
+        "lib/update.mjs"
+      ],
+      "owner": "@dhaupin",
+      "migration": "lib/update.mjs"
     },
     {
       "id": "routes-derive",
@@ -66,11 +85,14 @@
       "until": "1.12.0",
       "why": "re-deriving site data on update invents routes an old tree never had (coreforge#298 leg 2)",
       "proof": "labs/fixtures/trees/1.6.0: route table passes after update",
-      "code": ["lib/scaffold.mjs"],
-      "owner": "@dhaupin"
+      "code": [
+        "lib/scaffold.mjs"
+      ],
+      "owner": "@dhaupin",
+      "migration": "lib/scaffold.mjs"
     },
     {
-      "id": "tree-1.5-1.7",
+      "id": "tree-1-5-1-7",
       "kind": "data",
       "what": "1.5.1 / 1.6.0 / 1.7.0",
       "replace": "migrate-to-1.10",
@@ -78,7 +100,9 @@
       "until": "1.12.0",
       "why": "trees stamped by these versions must upgrade clean; today three gates say they do not (coreforge#298)",
       "proof": "labs/fixtures/upgrade-matrix.sh",
-      "code": ["lib/update.mjs"],
+      "code": [
+        "lib/update.mjs"
+      ],
       "owner": "@dhaupin",
       "from": "1.5.1",
       "to": "1.10.0"
@@ -92,7 +116,9 @@
       "until": "2.0.0",
       "why": "content is data, not a type; a preset is a pack",
       "proof": "tests/presets.test.cjs#a preset is a pack",
-      "code": ["lib/presets.mjs"],
+      "code": [
+        "lib/presets.mjs"
+      ],
       "owner": "@dhaupin",
       "resolves": true
     },
@@ -105,7 +131,9 @@
       "until": "2.0.0",
       "why": "the proof set for every compatibility claim in this file; built by hand on 2026-12-19 and meant to become a script",
       "proof": "labs/fixtures/upgrade-matrix.sh",
-      "code": ["labs/fixtures/"],
+      "code": [
+        "labs/fixtures/"
+      ],
       "owner": "@dhaupin"
     }
   ]

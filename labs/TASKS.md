@@ -78,3 +78,11 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - Cut `labs/prd-backstruct.md` from `files` too. The PRD is a living document and the log is a notebook; a package that ships them turns every edit into a published change and every rando line into something a reader may quote. `npm pack` is eleven files: `bin`, `SPEC.md`, `README.md`, `CHANGELOG.md`, `examples/`.
 - `SPEC.md` linked the PRD as `./labs/prd-backstruct.md`, which would 404 in the tarball. Absolute now, the same way the README's links went.
 - AGENTS.md said "this repo is a site, not a package", which stopped being true the moment `npm pack` had something to say. It now names both surfaces and the rule: `labs/` never ships, and `examples/demo/` ships so it is tested.
+
+## 2026-12-20 - hardening pass: the edges (0.2.2)
+
+- Probed the CLI adversarially before changing anything: flags before the verb, flags with no value, unknown flags, non-array `entries`, `null` entries, `scan` without `glob`, duplicate ids, ids with dots or capitals, unknown kinds, missing per-kind fields, `--json` on refusals, symlinked directories, `--evidence` into a dirty directory, `release` against `v0.2.10`. Twelve real defects, one of them a crash on `--today`.
+- The biggest gap was normative, not a bug: SPEC §2 said ids are unique and match a pattern, §3 gave each kind an extra field, and nothing enforced either. The quiet case was an id the annotation regex can never match - the entry looks healthy and enforces nothing. The loader now refuses the registry (exit 2) and the per-kind fields are findings under the gate that owns the subject.
+- The shipped reference registry was itself non-conformant: `tree-1.5-1.7` (dots), two `key` entries with no `migration`, and a demo `surface` with no `deprecatedIn`. Fixed - an example that fails the tool's own rules teaches the wrong thing.
+- `retire` now writes `since`/`until` into the tombstone, which is what `back-order` always wanted: an early death is judgeable after the entry is gone. It also refuses an early death without `--decision`, dates `--version` in the project's scheme, and writes the registry through a temp file and a rename.
+- `tests/edges.test.cjs` holds all of it: 22 tests, one per edge, each asserting the exit code and the sentence.

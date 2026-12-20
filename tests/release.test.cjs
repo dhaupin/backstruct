@@ -18,7 +18,7 @@ function repo({ version = '1.10.0', changelog, post = true } = {}) {
   if (changelog !== null) fs.writeFileSync(path.join(root, 'CHANGELOG.md'), changelog ?? `# Changelog\n\n## [Unreleased]\n\n## [${version}] - 2026-12-19\n\n### Fixed\n\n- a thing (#1)\n`)
   if (post) {
     fs.mkdirSync(path.join(root, 'docs', 'discussions'), { recursive: true })
-    fs.writeFileSync(path.join(root, 'docs', 'discussions', `2026-12-19-v${version}.md`), '---\ntitle: v\n---\n')
+    fs.writeFileSync(path.join(root, 'docs', 'discussions', `2026-12-19-v${version}.md`), `---\ntitle: v\nversion: ${version}\n---\n`)
   }
   return root
 }

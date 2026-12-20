@@ -44,11 +44,13 @@ Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daem
 
 `until` MUST be present. **An entry without a death date is not legacy, it is the product** - the gate refuses it.
 
+**The loader enforces this section** (exit 2, naming the record) before any gate runs: `spec` is `1`, `entries` and `tombstones` are arrays, every `scan` rule has a `glob`, `untilScheme` is `semver` or `date`, an `id` matches the pattern above and is unique within its list, `kind` is one of the seven, and an entry names its `what` and its `owner`. The gates report on the tree; a registry the loader cannot trust has no tree to report on. An id outside the pattern is refused rather than tolerated, because no annotation could ever match it - the entry would sit in the registry looking healthy and enforcing nothing.
+
 ## 3. Kinds (closed set, required fields each)
 
 | kind | `what` | `replace` | extra requirement |
 | --- | --- | --- | --- |
-| `alias` | the old name | the new name | `resolves` boolean. **A renamed owned name MUST be `resolves: false`** (it fails and names the new one - packstruct#150); a user-facing flag MAY be `true` |
+| `alias` | the old name | the new name | `resolves` boolean, always. **A renamed owned name MUST be `resolves: false`** (it fails and names the new one - packstruct#150); a user-facing flag MAY be `true`, and so may a value-shaped name (a preset, a config value) when the entry sets `userFacing: true` |
 | `rename` | the old path | the new path | both are tree-relative paths; the old one MUST still be served (a stub, a redirect, a moved-link rewrite) |
 | `key` | the old config path | the new config path or `null` | `migration` names the code that reads the old shape |
 | `surface` | the verb / flag / export | its replacement or `null` | `deprecatedIn` names the version the warning started |
@@ -77,7 +79,7 @@ This is the property that makes the registry honest: it is not a list you mainta
 | `backstruct fixtures` | materializes old shapes and runs the proofs | run receipts |
 | `backstruct retire <id>` | deletes the entry and its shim, refusing while a proof still exercises it, leaving a tombstone | history record + tombstone |
 
-**Exit codes:** `0` clean, `1` findings (the run is a report, not a crash), `2` usage or environment (unreadable registry, missing tool). **`--json`** MUST be available on every verb and MUST be the same data the human output renders. **Human output MUST name `file:line`** for every finding - a gate that cannot point at a place is a rumour.
+**Exit codes:** `0` clean, `1` findings (the run is a report, not a crash), `2` usage or environment (unreadable registry, missing tool). **`--json`** MUST be available on every verb and MUST be the same data the human output renders; a refusal under `--json` is `{"ok":false,"error":{"message","code"}}` on stdout, with `code` equal to the exit code, and nothing on stderr. A flag takes its value as `--flag value` or `--flag=value`, the verb may appear anywhere among the flags, and **an unknown flag is usage (2), never ignored** - a typo that runs something else and passes is worse than a refusal. **Human output MUST name `file:line`** for every finding - a gate that cannot point at a place is a rumour.
 
 **Determinism:** identical inputs produce byte-identical output. Findings are sorted by place, then by gate. No wall clock in generated surfaces; the only timestamps are in run receipts, which exist to record a moment.
 
@@ -87,11 +89,11 @@ Three surface verbs are additive to this contract and change none of it: `page` 
 
 | gate | fails when | message shape |
 | --- | --- | --- |
-| `back-dates` | `until` missing, unparseable, or in the past (with no `decision`) | `back.json:12 profile-flag: until 2.0.0 passed 2026-12-01` |
-| `back-code` | stale entry, or undeclared annotation | `lib/x.mjs:88: BACKSTRUCT: foo has no entry` |
-| `back-proof` | no proof, or a proof that no longer exercises the old shape | `back.json:20 ledger-rename: proof tests/x.test.cjs not found` |
-| `back-target` | `replace` points at something that itself was retired (a chain) | `back.json:31: replace "coreforge-foo" is itself retired` |
-| `back-silent-alias` | a `rename` or an owned `alias` that resolves silently | `back.json:44: alias of an owned name must not resolve` |
+| `back-dates` | `until` missing, unparseable, or in the past (with no `decision`); a kind's own date field missing (`deprecatedIn`, `from`/`to`) | `back.json:12 profile-flag: until 2.0.0 passed 2026-12-01` |
+| `back-code` | stale entry, undeclared annotation, or a `shim` with no `code` | `lib/x.mjs:88: BACKSTRUCT: foo has no entry` |
+| `back-proof` | no proof, a proof that no longer exercises the old shape, or a `key` move with no `migration` | `back.json:20 ledger-rename: proof tests/x.test.cjs not found` |
+| `back-target` | `replace` points at something that itself was retired (a chain), or a `rename` names no `replace` | `back.json:31: replace "coreforge-foo" is itself retired` |
+| `back-silent-alias` | a `rename` or an owned `alias` that resolves silently, or an `alias` that declares no `resolves` | `back.json:44: alias of an owned name must not resolve` |
 | `back-order` | a removal before `until`, or a version bump that deletes an entry with no history record | `CHANGELOG.md:30: v1.9.1 removed "profile" before its 2.0.0 date` |
 | `back-tombstone` | a retired entry with no tombstone; a tombstone with no `died` version, no `replace`, or older than its entry | `back.json:88 profile-flag: retired at 2.0.0 with no tombstone` |
 

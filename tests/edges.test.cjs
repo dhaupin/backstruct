@@ -1,0 +1,241 @@
+// The edges: a call the tool cannot honour, and a registry that breaks its own
+// grammar, must fail loudly and cheaply - never with a stack trace, and never
+// with a clean run that means nothing.
+const { test } = require('node:test')
+const assert = require('node:assert')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+
+const BIN = path.join(__dirname, '..', 'bin', 'backstruct.mjs')
+const dirs = []
+const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-edge-')); dirs.push(d); return d }
+test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }) })
+
+const base = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs' }], entries: [], tombstones: [] }
+const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs'], owner: '@x', ...over })
+const tree = { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing - old flag\nexport {}\n' }
+
+function repo(registry = {}, files = tree) {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ ...base, ...registry }, null, 2))
+  for (const [rel, body] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+    fs.writeFileSync(path.join(root, rel), body)
+  }
+  return root
+}
+const raw = (...args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8' })
+const run = (root, ...args) => raw(...args, '--root', root)
+const jrun = (root, ...args) => raw(...args, '--root', root, '--json')
+const findings = (root) => JSON.parse(jrun(root, 'check').stdout).findings
+const errorOf = (r) => JSON.parse(r.stdout).error.message
+
+test('a verb works with the flags before it, after it, and with = values', () => {
+  const root = repo({ entries: [entry()] })
+  assert.equal(raw('--root', root, 'check').status, 0)
+  assert.equal(raw(`--root=${root}`, 'check').status, 0)
+  assert.equal(run(root, 'check').status, 0)
+})
+
+test('a flag with no value is usage, not a crash', () => {
+  const r = raw('check', '--root')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /--root needs a value/)
+  assert.doesNotMatch(r.stderr, /TypeError|at Object/)
+})
+
+test('an unknown flag is usage - a typo must not produce a clean run', () => {
+  const root = repo({ entries: [entry()] })
+  const r = raw('check', '--root', root, '--evidance', 'out')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /unknown flag --evidance/)
+})
+
+test('a switch given a value is usage', () => {
+  const r = raw('check', '--json=1')
+  assert.equal(r.status, 2)
+  assert.match(errorOf(r), /--json takes no value/)
+})
+
+test('an extra positional is usage', () => {
+  const root = repo({ entries: [entry()] })
+  const r = raw('check', 'surplus', '--root', root)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /unexpected argument "surplus"/)
+})
+
+test('a refusal is JSON on stdout when --json is set, and prose on stderr when it is not', () => {
+  const root = repo({ entries: [entry()] })
+  const asJson = jrun(root, 'retire', 'legacy-thing', '--version', '1.10.0')
+  assert.equal(asJson.status, 1)
+  assert.equal(JSON.parse(asJson.stdout).ok, false)
+  assert.equal(JSON.parse(asJson.stdout).error.code, 1)
+  assert.equal(asJson.stderr, '')
+
+  const asProse = run(root, 'retire', 'legacy-thing', '--version', '1.10.0')
+  assert.equal(asProse.status, 1)
+  assert.match(asProse.stderr, /still exists/)
+  assert.equal(asProse.stdout, '')
+})
+
+test('a registry that is not an object, or whose lists are not lists, is refused', () => {
+  const notObject = tmp()
+  fs.writeFileSync(path.join(notObject, 'back.json'), '[]')
+  assert.match(raw('check', '--root', notObject).stderr, /the registry is not an object/)
+
+  const badEntries = repo({ entries: { 'legacy-thing': entry() } })
+  assert.match(raw('check', '--root', badEntries).stderr, /entries must be an array/)
+
+  const nullEntry = repo({ entries: [null] })
+  assert.match(raw('check', '--root', nullEntry).stderr, /entries\[0\] is not an object/)
+
+  const noGlob = repo({ scan: [{ comment: '//' }] })
+  assert.match(raw('check', '--root', noGlob).stderr, /scan\[0\] has no glob/)
+
+  const scheme = repo({ untilScheme: 'calendar' })
+  assert.match(raw('check', '--root', scheme).stderr, /untilScheme "calendar"/)
+})
+
+test('an id the annotation form can never match is refused, and says why', () => {
+  const dotted = repo({ entries: [entry({ id: 'tree-1.5' })] })
+  const r = raw('check', '--root', dotted)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /no annotation can match it/)
+
+  const upper = repo({ entries: [entry({ id: 'OldFlag' })] })
+  assert.match(raw('check', '--root', upper).stderr, /\[a-z\]\[a-z0-9-\]\{2,40\}/)
+})
+
+test('two entries with one id, or two tombstones, are refused', () => {
+  const twice = repo({ entries: [entry(), entry({ what: '--other' })] })
+  assert.match(raw('check', '--root', twice).stderr, /duplicate id/)
+
+  const dead = { id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', died: '1.9.0' }
+  const twiceDead = repo({ entries: [], tombstones: [dead, dead] })
+  assert.match(raw('check', '--root', twiceDead).stderr, /duplicate tombstone/)
+})
+
+test('a kind outside the closed set, or a record with no what or owner, is refused', () => {
+  assert.match(raw('check', '--root', repo({ entries: [entry({ kind: 'legacy' })] })).stderr, /kind "legacy" is not one of/)
+  assert.match(raw('check', '--root', repo({ entries: [entry({ what: undefined })] })).stderr, /no what/)
+  assert.match(raw('check', '--root', repo({ entries: [entry({ owner: undefined })] })).stderr, /no owner/)
+})
+
+test('each kind must carry the field that kind adds', () => {
+  const of = (over) => findings(repo({ entries: [entry(over)] })).map((f) => `${f.gate} ${f.msg}`).join('\n')
+  assert.match(of({ deprecatedIn: undefined }), /back-dates surface with no deprecatedIn/)
+  assert.match(of({ kind: 'key', migration: undefined }), /back-proof key move with no migration/)
+  assert.match(of({ kind: 'data', from: undefined, to: undefined }), /back-dates data migration with no from\/to/)
+  assert.match(of({ kind: 'shim', code: [] }), /back-code shim with no code/)
+  assert.match(of({ kind: 'rename', replace: null }), /back-target rename with no replace/)
+  assert.match(of({ kind: 'alias', resolves: undefined }), /back-silent-alias alias with no resolves boolean/)
+})
+
+test('a user-facing name may resolve, and says so with userFacing', () => {
+  const silent = findings(repo({ entries: [entry({ kind: 'alias', what: 'a preset named content', resolves: true })] }))
+  assert.match(JSON.stringify(silent), /must not resolve/)
+
+  const declared = findings(repo({ entries: [entry({ kind: 'alias', what: 'a preset named content', resolves: true, userFacing: true })] }))
+  assert.equal(declared.length, 0, JSON.stringify(declared))
+})
+
+test('retire dates the tombstone in the project scheme, and refuses a version that is not one', () => {
+  const root = repo({ entries: [entry({ proof: 'lib/missing.test.cjs' })] })
+  const r = run(root, 'retire', 'legacy-thing', '--version', 'soon', '--force')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /is not a semver/)
+
+  const dated = repo({ untilScheme: 'date', entries: [entry({ until: '2027-01-01', since: '2026-01-01', deprecatedIn: '2026-01-01', proof: 'lib/missing.test.cjs' })] })
+  assert.equal(run(dated, 'retire', 'legacy-thing', '--version', '2027-01-01').status, 0)
+})
+
+test('an early death needs a decision, and the tombstone carries the date it skipped', () => {
+  const root = repo({ entries: [entry({ proof: 'lib/missing.test.cjs' })] })
+  const refused = run(root, 'retire', 'legacy-thing', '--version', '1.10.0')
+  assert.equal(refused.status, 1)
+  assert.match(refused.stderr, /is early, and an early death needs --decision/)
+
+  const done = run(root, 'retire', 'legacy-thing', '--version', '1.10.0', '--decision', 'x#1')
+  assert.equal(done.status, 0, done.stdout + done.stderr)
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+  assert.equal(reg.tombstones[0].until, '2.0.0')
+  assert.equal(reg.tombstones[0].decision, 'x#1')
+  const after = findings(root).map((f) => f.gate)
+  assert.ok(!after.includes('back-order'), JSON.stringify(after))
+})
+
+test('a hand-written tombstone that died early with no decision fails back-order', () => {
+  const root = repo({ entries: [], tombstones: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', died: '1.9.0', until: '2.0.0' }] },
+    { 'lib/a.mjs': '// BACKSTRUCT-TOMBSTONE: legacy-thing -> --new, died 1.9.0\n' })
+  assert.match(JSON.stringify(findings(root)), /back-order.*retired at 1\.9\.0 before its until 2\.0\.0/)
+})
+
+test('retire leaves no temp file behind and the registry still parses', () => {
+  const root = repo({ entries: [entry({ proof: 'lib/missing.test.cjs' })] })
+  assert.equal(run(root, 'retire', 'legacy-thing', '--version', '2.0.0').status, 0)
+  const left = fs.readdirSync(root).filter((f) => f.includes('.tmp-'))
+  assert.deepEqual(left, [])
+  assert.ok(JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8')).tombstones.length === 1)
+})
+
+test('a symlinked directory in the scanned tree does not crash the scan', () => {
+  const root = repo({ entries: [entry()] })
+  fs.symlinkSync(root, path.join(root, 'lib', 'loop'))
+  const r = run(root, 'check')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+})
+
+test('--today and --max-behind are validated, not swallowed', () => {
+  const root = repo({ entries: [entry()] })
+  assert.equal(raw('check', '--root', root, '--today', '12/20/2026').status, 2)
+  assert.match(raw('check', '--root', root, '--today', '12/20/2026').stderr, /is not YYYY-MM-DD/)
+  const drift = raw('drift', '--root', root, '--state', 'STATE.md', '--max-behind', 'lots')
+  assert.equal(drift.status, 2)
+  assert.match(drift.stderr, /not a whole number of commits/)
+})
+
+test('evidence refuses a directory holding files it does not own, and overwrites its own', () => {
+  const root = repo({ entries: [entry()] })
+  const out = path.join(root, 'evidence')
+  fs.mkdirSync(out)
+  fs.writeFileSync(path.join(out, 'keep.txt'), 'mine')
+  const refused = raw('check', '--root', root, '--evidence', out)
+  assert.equal(refused.status, 2)
+  assert.match(refused.stderr, /files this bundle does not own \(keep\.txt\)/)
+
+  fs.rmSync(path.join(out, 'keep.txt'))
+  assert.equal(raw('check', '--root', root, '--evidence', out).status, 0)
+  assert.equal(raw('check', '--root', root, '--evidence', out).status, 0)
+  const listed = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')).files.map((f) => f.name)
+  assert.deepEqual(listed.sort(), ['back.json', 'report.json'])
+})
+
+test('a post for v0.2.10 is not an announcement for v0.2.1', () => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 't', version: '0.2.1' }))
+  fs.writeFileSync(path.join(root, 'CHANGELOG.md'), '# Changelog\n\n## [0.2.1] - 2026-12-19\n\n- a thing\n')
+  fs.mkdirSync(path.join(root, 'docs', 'discussions'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'docs', 'discussions', '2026-12-19-v0.2.10.md'), '---\ntitle: v\nversion: 0.2.10\n---\n')
+  assert.match(JSON.stringify(JSON.parse(raw('release', '--root', root, '--json').stdout)), /no post for v0\.2\.1/)
+})
+
+test('a post whose frontmatter names another version fails, even with the right filename', () => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 't', version: '0.2.1' }))
+  fs.writeFileSync(path.join(root, 'CHANGELOG.md'), '# Changelog\n\n## [0.2.1] - 2026-12-19\n\n- a thing\n')
+  fs.mkdirSync(path.join(root, 'docs', 'discussions'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'docs', 'discussions', '2026-12-19-v0.2.1.md'), '---\ntitle: v\nversion: 0.2.0\n---\n')
+  assert.match(JSON.stringify(JSON.parse(raw('release', '--root', root, '--json').stdout)), /the post says 0\.2\.0, the package is 0\.2\.1/)
+})
+
+test('page writes --md and --html under --root, not under the caller', () => {
+  const root = repo({ entries: [entry()] })
+  const cwd = tmp()
+  const r = spawnSync(process.execPath, [BIN, 'page', '--root', root, '--md', 'docs/back.md', '--html', 'out/back.html'], { cwd, encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.ok(fs.existsSync(path.join(root, 'docs', 'back.md')))
+  assert.ok(fs.existsSync(path.join(root, 'out', 'back.html')))
+  assert.deepEqual(fs.readdirSync(cwd), [])
+})
