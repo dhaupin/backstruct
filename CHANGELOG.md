@@ -29,6 +29,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 
 ### Docs
 
+- The docs nav names every page the site builds. Four pages shipped and were reachable only by typing the URL - the coreforge CLI, the publish and release lanes, connectors, and the theme - while the nav still carried its starter comment ("replace this starter nav with your own groups as your pages land"). They sit under "The shell it rides" now. No gate could see this: a missing link is not a broken one, and `check-nav` asks whether a nav entry resolves, not whether a page is named.
 - The SPEC, `docs/registry.md` and the landing copy said one annotation may cover a contiguous block and that the block's last line is a `code` location. A line scanner cannot see where a block ends, so that was a promise `check` never kept - listing the last line was a finding. All three say what the scan does now, including that it does not follow symlinks and does not enter `node_modules` or `.git`.
 - The README gained the install line a first published version needs, lost a demo path that only existed after you had installed the package, and lost a claim about this repo's registry that stopped being true when its last entry was retired.
 
