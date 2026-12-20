@@ -28,7 +28,7 @@ A registry finding names the entry id rather than a line number (`back.json:prof
 
 Each kind also carries one field of its own, and the gate that owns the subject enforces it rather than a gate of its own: a `surface` needs `deprecatedIn` and a `data` move needs `from`/`to` (`back-dates`); a `key` needs `migration` (`back-proof`); a `shim` needs `code` (`back-code`); a `rename` needs `replace` (`back-target`); an `alias` needs `resolves` (`back-silent-alias`). A record missing its kind's field cannot be checked, so it is a finding, not a warning.
 
-`back-code` runs in both directions, which is the property that makes the registry a claim instead of a list. It also accepts a directory in `code`: the entry then owns every file under it, and one annotation anywhere beneath is enough. That is how a fixture tree or a shell script carries a claim without a `scan` glob that reaches it.
+`back-code` runs in both directions, which is the property that makes the registry a claim instead of a list. It also accepts a directory in `code`: the entry then owns every file under it, and one annotation anywhere beneath is enough. That is how a fixture tree or a shell script carries a claim without a `scan` glob that reaches it. A file the scan matches but cannot read is a finding too: a skipped file is an annotation nobody checked.
 
 `back-proof` checks that the proof file exists. It cannot know whether the proof still tests the old shape, so a proof that exists but asserts nothing is a review matter. The gate refuses the easy lie, not every lie.
 
@@ -48,7 +48,7 @@ Each kind also carries one field of its own, and the gate that owns the subject 
 "fixtures": [{ "registry": "npm", "spec": "left-pad@1.3.0" }]
 ```
 
-`backstruct fixtures` downloads the artifact with `npm pack` or `pip download`, writes it under `.backstruct/fixtures/`, and records its sha256 in a receipt. A registry it does not know is a finding, not a skip. `check` then refuses an entry with no receipt, a fixture that has gone missing, or a fixture whose bytes no longer match the digest. Materializing needs a registry; verifying does not, which is what lets an airgapped tree prove what it carries.
+`backstruct fixtures` downloads the artifact with `npm pack` or `pip download`, writes it under `.backstruct/fixtures/`, and records its sha256 in a receipt. A registry it does not know is a finding, not a skip, and so is a `spec` shaped like a flag: a spec is a package name, never an argument, and the tool passes it after `--` so it cannot become one. `check` then refuses an entry with no receipt, a fixture that has gone missing, or a fixture whose bytes no longer match the digest. Materializing needs a registry; verifying does not, which is what lets an airgapped tree prove what it carries.
 
 ## The receipt gates
 
@@ -58,6 +58,8 @@ Each kind also carries one field of its own, and the gate that owns the subject 
 | --- | --- |
 | `drift-provenance` | a state document with no `commit:` line or no `version:` line |
 | `drift-commit` | a revision that is not in the tree's history, or a document more than `--max-behind` commits behind HEAD |
+
+`drift` needs git to count anything. A missing git, or a `--root` that is not a repository, exits 2 with that sentence: the environment is missing, so blaming the revision would be a lie.
 | `drift-version` | a document whose version disagrees with the packaged version |
 | `release-pkg` | no `package.json` version to check against |
 | `release-changelog` | no changelog, no dated version heading, or a top heading that names another version |

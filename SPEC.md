@@ -75,11 +75,11 @@ This is the property that makes the registry honest: it is not a list you mainta
 | --- | --- | --- |
 | `backstruct check` | runs the seven gates | nothing |
 | `backstruct plan` | lists what is retirable now, and what blocks each item | nothing |
-| `backstruct trace <thing>` | who still touches this: annotations, proofs, fixtures, other entries | nothing |
+| `backstruct trace <thing>` | who still touches this: annotations, proofs, fixtures, code locations, other entries - and which of those matched | nothing |
 | `backstruct fixtures` | materializes old shapes and runs the proofs | run receipts |
 | `backstruct retire <id>` | removes the entry, refusing while a proof still exercises it, and writes the tombstone that replaces it | history record + tombstone |
 
-**Exit codes:** `0` clean, `1` findings (the run is a report, not a crash), `2` usage or environment (unreadable registry, missing tool). **`--json`** MUST be available on every verb and MUST be the same data the human output renders; a refusal under `--json` is `{"ok":false,"error":{"message","code"}}` on stdout, with `code` equal to the exit code, and nothing on stderr. A flag takes its value as `--flag value` or `--flag=value`, the verb may appear anywhere among the flags, and **an unknown flag is usage (2), never ignored** - a typo that runs something else and passes is worse than a refusal. **Human output MUST name `file:line`** for every finding - a gate that cannot point at a place is a rumour.
+**Exit codes:** `0` clean, `1` findings (the run is a report, not a crash), `2` usage or environment (unreadable registry, missing tool). **`--json`** MUST be available on every verb and MUST be the same data the human output renders; a refusal under `--json` is `{"ok":false,"error":{"message","code"}}` on stdout, with `code` equal to the exit code, and nothing on stderr. A flag takes its value as `--flag value` or `--flag=value`, the verb may appear anywhere among the flags, and **an unknown flag is usage (2), never ignored** - a typo that runs something else and passes is worse than a refusal. `--version` with no value prints the tool's own version and exits 0; with a value it is the version that removes an entry. An unexpected internal error is exit 2 with one sentence and no stack trace (`BACKSTRUCT_DEBUG=1` brings the stack). **Human output MUST name `file:line`** for every finding - a gate that cannot point at a place is a rumour.
 
 **Determinism:** identical inputs produce byte-identical output. Findings are sorted by place, then by gate. No wall clock in generated surfaces; the only timestamps are in run receipts, which exist to record a moment.
 
@@ -92,7 +92,7 @@ Three surface verbs are additive to this contract and change none of it: `page` 
 | gate | fails when | message shape |
 | --- | --- | --- |
 | `back-dates` | `until` missing, unparseable, or in the past (with no `decision`); a kind's own date field missing (`deprecatedIn`, `from`/`to`) | `back.json:12 profile-flag: until 2.0.0 passed 2026-12-01` |
-| `back-code` | stale entry, undeclared annotation, or a `shim` with no `code` | `lib/x.mjs:88: BACKSTRUCT: foo has no entry` |
+| `back-code` | stale entry, undeclared annotation, a scanned file that cannot be read, or a `shim` with no `code` | `lib/x.mjs:88: BACKSTRUCT: foo has no entry` |
 | `back-proof` | no proof, a proof that no longer exercises the old shape, or a `key` move with no `migration` | `back.json:20 ledger-rename: proof tests/x.test.cjs not found` |
 | `back-target` | `replace` points at something that itself was retired (a chain), or a `rename` names no `replace` | `back.json:31: replace "coreforge-foo" is itself retired` |
 | `back-silent-alias` | a `rename` or an owned `alias` that resolves silently, or an `alias` that declares no `resolves` | `back.json:44: alias of an owned name must not resolve` |

@@ -86,3 +86,11 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - The shipped reference registry was itself non-conformant: `tree-1.5-1.7` (dots), two `key` entries with no `migration`, and a demo `surface` with no `deprecatedIn`. Fixed - an example that fails the tool's own rules teaches the wrong thing.
 - `retire` now writes `since`/`until` into the tombstone, which is what `back-order` always wanted: an early death is judgeable after the entry is gone. It also refuses an early death without `--decision`, dates `--version` in the project's scheme, and writes the registry through a temp file and a rename.
 - `tests/edges.test.cjs` holds all of it: 22 tests, one per edge, each asserting the exit code and the sentence.
+
+## 2026-12-20 - stability pass before publish (0.2.3)
+
+- Second adversarial sweep, this time aimed at the first `npm i -g`. Four things a stranger would have hit: `--version` exited 2 (the flag only meant "the version that removes this entry"), `trace` searched four fields and not the proof/code/fixture/annotation locations the verb table promised, `page --html` published registry values unescaped (a `what` with a script tag ran), and `drift` without git blamed the revision instead of the machine.
+- Smaller ones: an unreadable scanned file crashed the scan, a fixture spec shaped like `--registry=...` went straight to `npm pack` as an argument, and `retire` on a symlinked registry replaced the link with a regular file.
+- Every verb now runs inside one guard: an unexpected error exits 2 with a sentence and a report link, no stack trace; `BACKSTRUCT_DEBUG=1` brings it back.
+- `--version` prints the tool's version from the installed package, not from `--root`. The verb count stays eight - it is a flag, not a ninth verb.
+- Publish checks: tarball 11 files, `bin` mode 755, no `prepack`/`prepare` to break `npm publish`, README links absolute, no post-Node-20 APIs, global install runs `check` on the demo. `tests/edges.test.cjs` is 33 tests now.

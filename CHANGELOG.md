@@ -4,6 +4,23 @@ All notable changes to backstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [0.2.3] - 2026-12-20
+
+### Added
+
+- `trace` searches what the verb promised: the id, the old and new name, the reason, every `code` location, the `proof`, every fixture spec, and the `file:line` an annotation sits on. Each hit says which of those matched, so `trace lib/impl.mjs` and `trace tests/old.test.cjs` answer instead of reporting that nobody wrote it down.
+- `--version` with no value prints the tool's own version and exits 0, read from the installed package rather than from the tree being pointed at. With a value it is still the version that removes an entry.
+- The audit bundle's `manifest.json` names the tool and version that wrote it, so a bundle from an older run is distinguishable from a fresh one.
+
+### Changed
+
+- `page` renders registry text as text on both surfaces. A `what` containing `|` no longer breaks the markdown table, and a `what` containing markup no longer runs on the generated page: the HTML is escaped, and the markdown escapes tags and entities too, because kramdown passes raw HTML through.
+- A scanned file that cannot be read is a `back-code` finding instead of a crash or a silent skip.
+- `drift` says the environment is missing git, or that `--root` is not a repository, instead of reporting the revision as unknown. Exit 2, because nothing about the tree is wrong.
+- `fixtures` refuses a `spec` shaped like a flag (`--registry=...`) and passes the spec to `npm pack` after `--`, so a registry entry can never become an argument.
+- `retire` writes through a symlinked registry instead of replacing the link with a regular file.
+- Any unexpected internal error exits 2 with one sentence and a report link, never a stack trace; `BACKSTRUCT_DEBUG=1` restores the stack.
+
 ## [0.2.2] - 2026-12-20
 
 ### Added

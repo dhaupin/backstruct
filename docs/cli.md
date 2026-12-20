@@ -26,6 +26,8 @@ With `--json`, a refusal is data on stdout and nothing on stderr:
 
 `code` is the exit code the same refusal produces, so a CI job can branch on the number and still show the sentence. Without `--json` the same sentence goes to stderr, prefixed `backstruct:`.
 
+An unexpected internal error is exit 2 with one sentence and a link to the issue tracker, never a stack trace in a user's terminal. Set `BACKSTRUCT_DEBUG=1` to get the stack when you are the one debugging it.
+
 Before any gate runs, the loader checks the registry's grammar and refuses a registry that breaks it - a duplicate id, an id no annotation could match, an unknown `kind`, an entry with no `owner`. That refusal is exit 2, because the gates report on a tree and a registry the loader cannot trust has no tree to report on. [The registry](/backstruct/registry/) lists the rules.
 
 ## The registry verbs
@@ -36,13 +38,13 @@ Five verbs read the registry and act on it.
 | --- | --- | --- |
 | `check` | `back.json` + the tree | runs the seven gates and names `file:line` for every finding |
 | `plan` | `back.json` + the version | lists what is retirable now and what blocks each entry |
-| `trace <name>` | `back.json` | answers "what happened to this?" for a live entry or a tombstone |
+| `trace <name>` | `back.json` + the tree | answers "what happened to this?" for a live entry or a tombstone, and says why it matched: the id, the old or new name, a code path, a proof, a fixture spec, or the `file:line` an annotation sits on |
 | `fixtures` | entry `fixtures` | materializes the old version itself and records its digest |
 | `retire <id>` | `back.json` + the proof | refuses while the proof still exists, then writes an append-only tombstone |
 
 `retire` needs `--version <the version that removes it>`, dated in the project's own scheme (`2.0.0`, or `2027-01-01` when `untilScheme` is `date`), and it refuses while the proof file still exists. Overrule it with `--force` only when you have removed the old path, and record why with `--decision <link>`, `--by <who>`, and `--why <sentence>`. Set `--approver <who>` to sign the retirement; the verb refuses when the approver and the owner are the same person. Dying before the entry's `until` is allowed, and needs `--decision`: the tombstone records the date it skipped, so `back-order` can judge it later.
 
-`check --evidence <dir>` writes the audit bundle: the registry, the fixture receipts, the run's findings, and a `manifest.json` with a sha256 digest per file. Verify it offline with `sha256sum -c SHA256SUMS` in that directory. The bundle owns exactly five names (`back.json`, `receipts/fixtures.json`, `report.json`, `manifest.json`, `SHA256SUMS`); a directory holding anything else is refused rather than written into, so `--evidence .` cannot scatter files through a repo. [Evidence and tombstones](/backstruct/evidence/) explains what the bundle is for.
+`check --evidence <dir>` writes the audit bundle: the registry, the fixture receipts, the run's findings, and a `manifest.json` with a sha256 digest per file and the name and version of the tool that wrote it. Verify it offline with `sha256sum -c SHA256SUMS` in that directory. The bundle owns exactly five names (`back.json`, `receipts/fixtures.json`, `report.json`, `manifest.json`, `SHA256SUMS`); a directory holding anything else is refused rather than written into, so `--evidence .` cannot scatter files through a repo. [Evidence and tombstones](/backstruct/evidence/) explains what the bundle is for.
 
 ## The surface verbs
 
@@ -83,6 +85,7 @@ Every path a flag names resolves against `--root`, not the directory you happen 
 | `--discussions <dir>` | `release` | where announcement posts live (default `docs/discussions`) |
 | `--today <yyyy-mm-dd>` | `check` | the date the gates compare against (default: today); anything else is usage |
 | `--json` | all | print the data the human output renders |
+| `--version` | none | with no value, print the tool's own version and exit; with a value, it is the version that removes the entry (`retire`) |
 
 `--today` exists so a gate can be tested against a fixed date instead of the clock, and so a backfill can ask what a tree looked like on the day an entry died. The receipts print the date they used.
 

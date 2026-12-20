@@ -247,3 +247,102 @@ test('page writes --md and --html under --root, not under the caller', () => {
   assert.ok(fs.existsSync(path.join(root, 'out', 'back.html')))
   assert.deepEqual(fs.readdirSync(cwd), [])
 })
+
+test('trace answers for a code path, a proof, and the line an annotation sits on', () => {
+  const root = repo({ entries: [entry({ code: ['lib/impl.mjs'], proof: 'tests/old.test.cjs' })] },
+    { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n', 'lib/impl.mjs': 'export {}\n', 'tests/old.test.cjs': '// old\n' })
+  const byCode = JSON.parse(jrun(root, 'trace', 'lib/impl.mjs').stdout)
+  assert.equal(byCode[0].id, 'legacy-thing')
+  assert.ok(byCode[0].matched.includes('code lib/impl.mjs'))
+  const byProof = JSON.parse(jrun(root, 'trace', 'tests/old.test.cjs').stdout)
+  assert.ok(byProof[0].matched.includes('proof tests/old.test.cjs'))
+  const byLine = JSON.parse(jrun(root, 'trace', 'lib/a.mjs:1').stdout)
+  assert.ok(byLine[0].matched.includes('annotation lib/a.mjs:1'))
+})
+
+test('a generated page renders registry text, never markup from it', () => {
+  const root = repo({ entries: [entry({ what: '</td><script>alert(1)</script> | pipe' })] })
+  run(root, 'page', '--html', 'out.html', '--md', 'back.md')
+  const html = fs.readFileSync(path.join(root, 'out.html'), 'utf8')
+  assert.doesNotMatch(html, /<script>alert/)
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
+  const md = fs.readFileSync(path.join(root, 'back.md'), 'utf8')
+  assert.doesNotMatch(md, /<script>/)
+  assert.match(md, /\\\| pipe/)
+})
+
+test('a tombstone page still bolds the version it died at', () => {
+  const root = repo({ entries: [], tombstones: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', died: '1.9.0' }] },
+    { 'lib/a.mjs': '// BACKSTRUCT-TOMBSTONE: legacy-thing -> --new, died 1.9.0\n' })
+  run(root, 'page', '--html', 'out.html')
+  assert.match(fs.readFileSync(path.join(root, 'out.html'), 'utf8'), /<td><strong>1\.9\.0<\/strong><\/td>/)
+})
+
+test('drift says the environment is missing git instead of blaming the revision', () => {
+  const root = repo({ entries: [] })
+  fs.writeFileSync(path.join(root, 'STATE.md'), 'commit: 0123456\nversion: 1.0.0\n')
+  const bare = tmp()
+  fs.symlinkSync(process.execPath, path.join(bare, 'node'))
+  const r = spawnSync(process.execPath, [BIN, 'drift', '--root', root, '--state', 'STATE.md'], { encoding: 'utf8', env: { PATH: bare } })
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /needs git on PATH/)
+  assert.doesNotMatch(r.stderr, /unknown revision/)
+})
+
+test('drift refuses a tree that is not a git repository, and does not call it a bad revision', () => {
+  const root = repo({ entries: [] })
+  fs.writeFileSync(path.join(root, 'STATE.md'), 'commit: 0123456\nversion: 1.0.0\n')
+  const r = run(root, 'drift', '--state', 'STATE.md')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /no git repository at/)
+})
+
+test('a fixture spec that is shaped like a flag is a finding, not an argument', () => {
+  const root = repo({ entries: [entry({ kind: 'data', from: '1.0.0', to: '2.0.0', fixtures: [{ registry: 'npm', spec: '--registry=http://evil.invalid' }] })] })
+  const r = jrun(root, 'fixtures')
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /is not a package spec - a spec is never a flag/)
+})
+
+test('a scanned file that cannot be read is a finding, not a crash', () => {
+  const root = repo({ entries: [entry()] })
+  const locked = path.join(root, 'lib', 'locked.mjs')
+  fs.writeFileSync(locked, '// BACKSTRUCT: legacy-thing\n')
+  fs.chmodSync(locked, 0o000)
+  const r = run(root, 'check')
+  fs.chmodSync(locked, 0o644)
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /lib\/locked\.mjs: cannot be read/)
+  assert.doesNotMatch(r.stderr, /EACCES|at Object/)
+})
+
+test('retire writes through a symlinked registry instead of replacing the link', () => {
+  const root = repo({ entries: [entry({ proof: 'lib/missing.test.cjs' })] })
+  const real = path.join(root, 'registry.json')
+  fs.renameSync(path.join(root, 'back.json'), real)
+  fs.symlinkSync(real, path.join(root, 'back.json'))
+  assert.equal(run(root, 'retire', 'legacy-thing', '--version', '2.0.0').status, 0)
+  assert.ok(fs.lstatSync(path.join(root, 'back.json')).isSymbolicLink())
+  assert.equal(JSON.parse(fs.readFileSync(real, 'utf8')).tombstones.length, 1)
+})
+
+test('--version prints the tool, not the tree, and check --version is a usage error', () => {
+  const root = repo({ entries: [] })
+  const bare = raw('--version')
+  assert.equal(bare.status, 0)
+  assert.match(bare.stdout.trim(), /^\d+\.\d+\.\d+$/)
+  const inTree = raw('--version', '--root', root)
+  assert.equal(inTree.stdout.trim(), bare.stdout.trim(), 'the tree being pointed at does not change the tool version')
+  const ambiguous = raw('check', '--version', '--root', root)
+  assert.equal(ambiguous.status, 2)
+  assert.match(ambiguous.stderr, /needs a value here/)
+})
+
+test('the audit bundle names the tool that wrote it', () => {
+  const root = repo({ entries: [entry()] })
+  const out = path.join(root, 'evidence')
+  assert.equal(raw('check', '--root', root, '--evidence', out).status, 0)
+  const manifest = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8'))
+  assert.equal(manifest.tool.name, 'backstruct')
+  assert.match(manifest.tool.version, /^\d+\.\d+\.\d+$/)
+})

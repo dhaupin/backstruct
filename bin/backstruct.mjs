@@ -2,7 +2,7 @@
 // backstruct - the rewind schema (SPEC 1). One registry, one annotation form,
 // seven gates, five registry verbs, and three surface verbs (page, drift, release). No
 // dependencies: the whole tool is this file plus node:fs. See SPEC.md.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync, renameSync, unlinkSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync } from 'node:fs'
 import { join, resolve, dirname, relative, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -40,6 +40,7 @@ function parseArgv(tokens) {
       flags.set(name, true)
       continue
     }
+    if (name === '--version' && (tokens[i + 1] === undefined || tokens[i + 1].startsWith('--'))) { flags.set(name, true); continue }
     if (!VALUE_FLAGS.has(name)) usage(`unknown flag ${name} - \`backstruct --help\` lists the flags`)
     if (eq > 0) { flags.set(name, token.slice(eq + 1)); continue }
     const value = tokens[i + 1]
@@ -62,7 +63,15 @@ const TODAY = (() => {
   return t || new Date().toISOString().slice(0, 10)
 })()
 const JSON_OUT = has('--json')
-const VERSION = (() => { try { return JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version } catch { return '0.0.0' } })()
+// The tool's own version comes from the installed package, not from the tree it
+// is pointed at: `backstruct --version` in someone else's repo is still 0.2.2.
+const TOOL_VERSION = (() => { try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version } catch { return '0.0.0' } })()
+
+if (flag('--version') === true && positional.length === 0) {
+  console.log(TOOL_VERSION)
+  process.exit(0)
+}
+if (flag('--version') === true) usage('--version needs a value here - the bare flag prints the tool version')
 
 if (has('--help') || verb === 'help') {
   console.log(`backstruct - the rewind schema (SPEC 1)
@@ -96,6 +105,7 @@ flags:
   --force               with retire: retire while the proof still exists
   --today YYYY-MM-DD    the date the gates compare against (default: today)
   --json                print the data the human output renders, refusals included
+  --version             with no value: print the tool's own version and exit
 
 A flag takes its value as --flag value or --flag=value. Exit codes: 0 clean,
 1 findings or a refusal the tree caused, 2 usage or environment.`)
@@ -194,12 +204,14 @@ const relOf = (f) => { const r = relative(ROOT, f).split(sep).join('/'); return 
 function scanAnnotations(reg) {
   const files = walk(ROOT)
   const found = []
+  const unreadable = []
   for (const rule of reg.scan) {
     const rx = globRe(rule.glob)
     for (const f of files) {
       const rel = relOf(f)
       if (!rx.test(rel)) continue
-      const text = readFileSync(f, 'utf8')
+      let text
+      try { text = readFileSync(f, 'utf8') } catch (e) { unreadable.push({ where: rel, msg: `cannot be read (${e.code || e.message}), so its annotations cannot be checked` }); continue }
       // In markdown, a fenced block or an inline code span is an example of
       // the form, not a claim in the tree: a docs page that teaches the
       // annotation has to be able to show one. A real docs claim sits outside
@@ -213,7 +225,7 @@ function scanAnnotations(reg) {
       })
     }
   }
-  return found
+  return { found, unreadable }
 }
 
 function gates(reg) {
@@ -223,7 +235,8 @@ function gates(reg) {
   const ids = new Set(reg.entries.map((e) => e.id))
   const dead = new Set(reg.tombstones.map((t) => t.id))
   const deadWhat = new Set(reg.tombstones.map((t) => String(t.what ?? '').trim()))
-  const annotations = scanAnnotations(reg)
+  const { found: annotations, unreadable } = scanAnnotations(reg)
+  for (const u of unreadable) add('back-code', u.where, u.msg)
 
   for (const e of reg.entries) {
     const at = `${relOf(REGISTRY)}:${e.id}`
@@ -331,19 +344,36 @@ function plan(reg) {
   for (const r of rows) console.log(`  ${r.blocked ? 'carried ' : 'RETIRE  '} ${r.id.padEnd(18)} ${r.kind.padEnd(9)} until ${String(r.until).padEnd(9)}${r.blocked ? ` - ${r.blocked}` : ''}`)
 }
 
+// "Who still touches this" is not only the id: a path, a proof, a fixture spec,
+// or the file an annotation sits in are all ways to arrive at the same record.
 function trace(reg, q) {
-  const hits = [
+  const needle = String(q)
+  const { found: annotations } = scanAnnotations(reg)
+  const hits = []
+  const all = [
     ...reg.entries.map((e) => ({ ...e, state: 'live' })),
     ...reg.tombstones.map((t) => ({ ...t, state: 'retired' })),
-  ].filter((e) => [e.id, e.what, e.replace, e.why].filter(Boolean).some((v) => String(v).includes(q)))
+  ]
+  for (const h of all) {
+    const matched = []
+    for (const k of ['id', 'what', 'replace', 'why']) if (h[k] && String(h[k]).includes(needle)) matched.push(k)
+    for (const c of h.code || []) if (String(c).includes(needle)) matched.push(`code ${c}`)
+    if (h.proof && String(h.proof).includes(needle)) matched.push(`proof ${h.proof}`)
+    for (const f of h.fixtures || []) if (`${f.registry}:${f.spec}`.includes(needle)) matched.push(`fixture ${f.registry}:${f.spec}`)
+    for (const a of annotations) if (a.id === h.id) matched.push(`annotation ${a.where}`)
+    if (matched.length) hits.push({ ...h, matched })
+  }
   if (JSON_OUT) { console.log(JSON.stringify(hits, null, 2)); return }
   if (!hits.length) { console.log(`backstruct trace: nothing knows "${q}" - which is not the same as it never existed, it means nobody wrote it down`); return }
-  for (const h of hits) console.log(`${h.state === 'retired' ? 'died' : 'live'} ${h.id}: ${h.what ?? '?'} -> ${h.replace ?? 'nothing'}${h.state === 'retired' ? ` (died ${h.died}, ${h.decision || 'no decision recorded'})` : ` until ${h.until}`}`)
+  for (const h of hits) {
+    const line = `${h.state === 'retired' ? 'died' : 'live'} ${h.id}: ${h.what ?? '?'} -> ${h.replace ?? 'nothing'}${h.state === 'retired' ? ` (died ${h.died}, ${h.decision || 'no decision recorded'})` : ` until ${h.until}`}`
+    console.log(`${line} [${h.matched.join(', ')}]`)
+  }
 }
 
 function retire(reg, id) {
   const version = flag('--version')
-  if (!version) usage('retire needs --version <the version that removes it>')
+  if (typeof version !== 'string' || !version) usage('retire needs --version <the version that removes it>')
   const dated = reg.untilScheme === 'date' ? isDate(version) : /^\d+\.\d+\.\d+$/.test(version)
   if (!dated) usage(`--version "${version}" is not a ${reg.untilScheme} - a tombstone is dated in the project's own scheme`)
   const i = reg.entries.findIndex((e) => e.id === id)
@@ -359,10 +389,11 @@ function retire(reg, id) {
   reg.tombstones.push({ id: e.id, kind: e.kind, what: e.what, replace: e.replace ?? null, since: e.since ?? null, until: e.until ?? null, died: version, decision: flag('--decision', null), retiredBy: flag('--by', e.owner ?? null), approver: approver || undefined, proof: e.proof ?? null, why: flag('--why', e.why ?? null) })
   reg.entries.splice(i, 1)
   // A torn registry loses the whole ledger, so the new one lands in one rename.
-  const tmp = `${REGISTRY}.tmp-${process.pid}`
+  const target = existsSync(REGISTRY) && lstatSync(REGISTRY).isSymbolicLink() ? realpathSync(REGISTRY) : REGISTRY
+  const tmp = `${target}.tmp-${process.pid}`
   try {
     writeFileSync(tmp, `${JSON.stringify(reg, null, 2)}\n`)
-    renameSync(tmp, REGISTRY)
+    renameSync(tmp, target)
   } catch (err) {
     if (existsSync(tmp)) unlinkSync(tmp)
     die(`cannot write ${relOf(REGISTRY)} (${err.message}) - the registry is unchanged`)
@@ -372,11 +403,17 @@ function retire(reg, id) {
   console.log(`  next: leave BACKSTRUCT-TOMBSTONE: ${id} -> ${e.replace ?? 'nothing'}, died ${version} where the code was, and a stub at the old URL`)
 }
 
+// The page is generated from repo content and published, so a registry value is
+// text to render, never markup to run: one pipe would break a markdown cell and
+// one tag would run on the page.
+const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const cell = (v) => esc(v).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|')
+
 function page(reg) {
   const dir = join(ROOT, 'back')
   mkdirSync(dir, { recursive: true })
-  const live = reg.entries.map((e) => `| \`${e.id}\` | ${e.kind} | ${e.what} | ${e.replace ?? '-'} | ${e.until} |`).join('\n')
-  const dead = reg.tombstones.map((t) => `| \`${t.id}\` | ${t.kind} | ${t.what} | ${t.replace ?? '-'} | ${t.died} |`).join('\n')
+  const live = reg.entries.map((e) => `| \`${cell(e.id)}\` | ${cell(e.kind)} | ${cell(e.what)} | ${cell(e.replace ?? '-')} | ${cell(e.until)} |`).join('\n')
+  const dead = reg.tombstones.map((t) => `| \`${cell(t.id)}\` | ${cell(t.kind)} | ${cell(t.what)} | ${cell(t.replace ?? '-')} | ${cell(t.died)} |`).join('\n')
   const body = `# /back - what ${reg.project} still carries, and what it has retired
 
 Generated by \`backstruct page\`. Do not edit: the registry is \`back.json\`, this page is its human face.
@@ -414,12 +451,12 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
     console.log(`backstruct page: ${reg.entries.length} carried, ${reg.tombstones.length} tombstones`)
   }
   if (!htmlOut) { done(); return }
-  const tr = (cells) => `<tr>${cells.map((c) => `<td>${String(c ?? '-')}</td>`).join('')}</tr>`
-  const liveRows = reg.entries.map((e) => tr([`<code>${e.id}</code>`, e.kind, e.what, e.replace ?? '-', e.until])).join('\n')
-  const deadRows = reg.tombstones.map((t) => tr([`<code>${t.id}</code>`, t.kind, t.what, t.replace ?? '-', `<strong>${t.died}</strong>`])).join('\n')
+  const tr = (cells, strong = -1) => `<tr>${cells.map((c, i) => `<td>${i === 0 ? `<code>${esc(c)}</code>` : i === strong ? `<strong>${esc(c)}</strong>` : esc(c)}</td>`).join('')}</tr>`
+  const liveRows = reg.entries.map((e) => tr([e.id, e.kind, e.what, e.replace ?? '-', e.until])).join('\n')
+  const deadRows = reg.tombstones.map((t) => tr([t.id, t.kind, t.what, t.replace ?? '-', t.died], 4)).join('\n')
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>/back - ${reg.project}</title>
+<title>/back - ${esc(reg.project)}</title>
 <style>
 :root{--paper:#fbfaf7;--surface:#fff;--ink:#1b1a17;--ink-soft:#5b5850;--line:#e3ded2;--accent:#8a5a2b;--moss:#3f6b4a}
 @media (prefers-color-scheme:dark){:root{--paper:#14130f;--surface:#1c1a15;--ink:#efeae0;--ink-soft:#a9a396;--line:#332f26;--accent:#d8a05c;--moss:#8fbf9c}}
@@ -439,7 +476,7 @@ footer{margin-top:4rem;color:var(--ink-soft);font-size:.82rem}
 a{color:var(--accent)}
 </style></head><body><main>
 <h1>/back</h1>
-<p class="lede">What <strong>${reg.project}</strong> still carries for compatibility's sake, and what it has retired. Generated by <code>backstruct page</code> from <code>back.json</code> - never hand-edited.</p>
+<p class="lede">What <strong>${esc(reg.project)}</strong> still carries for compatibility's sake, and what it has retired. Generated by <code>backstruct page</code> from <code>back.json</code> - never hand-edited.</p>
 <pre><code>npm i -D backstruct          # or: node bin/backstruct.mjs
 backstruct check             # seven gates: dates, code, proofs, targets, aliases, order, tombstones
 backstruct plan              # what is retirable now, and what blocks each
@@ -453,7 +490,7 @@ ${liveRows || '<tr><td colspan="5">nothing carried</td></tr>'}
 ${deadRows || '<tr><td colspan="5">nothing retired yet</td></tr>'}
 </tbody></table>
 <div class="note">A tombstone is append-only: never edited, only superseded. If something you used has gone, its row names what took its place and the version it left in. Spec: <a href="https://github.com/dhaupin/backstruct/blob/main/SPEC.md">SPEC 1</a>.</div>
-<footer>backstruct ${VERSION} - SPEC ${reg.spec} - the rewind schema</footer>
+<footer>backstruct ${esc(TOOL_VERSION)} - SPEC ${esc(reg.spec)} - the rewind schema</footer>
 </main></body></html>
 `
   mkdirSync(dirname(htmlPath), { recursive: true })
@@ -480,8 +517,13 @@ function fixtures(reg) {
       const id = `${e.id}--${f.registry}`
       const target = join(dir, id)
       mkdirSync(target, { recursive: true })
-      const args = f.registry === 'npm' ? ['pack', f.spec, '--pack-destination', target, '--silent']
-        : f.registry === 'pypi' ? ['download', f.spec, '-d', target, '--no-deps', '-q']
+      const spec = String(f.spec ?? '')
+      if (!spec || spec.startsWith('-') || /\s/.test(spec)) {
+        findings.push({ gate: 'back-fixture', where: e.id, msg: `fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag` })
+        continue
+      }
+      const args = f.registry === 'npm' ? ['pack', '--pack-destination', target, '--silent', '--', spec]
+        : f.registry === 'pypi' ? ['download', '-d', target, '--no-deps', '-q', spec]
         : null
       if (!args) { findings.push({ gate: 'back-fixture', where: e.id, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
       const bin = f.registry === 'npm' ? 'npm' : 'pip'
@@ -528,7 +570,7 @@ function evidence(reg, findings) {
   if (existsSync(receipt)) put('receipts/fixtures.json', readFileSync(receipt))
   const report = { project: reg.project, spec: reg.spec, version: projectVersion(), at: TODAY, ok: findings.length === 0, findings }
   put('report.json', `${JSON.stringify(report, null, 2)}\n`)
-  const manifest = { spec: reg.spec, project: reg.project, version: projectVersion(), generatedAt: TODAY, files }
+  const manifest = { spec: reg.spec, project: reg.project, version: projectVersion(), generatedAt: TODAY, tool: { name: 'backstruct', version: TOOL_VERSION }, files }
   writeFileSync(join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   writeFileSync(join(dir, 'SHA256SUMS'), `${files.map((f) => `${f.sha256}  ${f.name}`).join('\n')}\n`)
   if (!JSON_OUT) console.log(`backstruct evidence: wrote ${relOf(dir)} (${files.length} file(s); verify with \`cd ${relOf(dir)} && sha256sum -c SHA256SUMS\`)`)
@@ -597,8 +639,11 @@ function drift() {
   if (!version) add('drift-provenance', 'the state doc names no version')
   if (commit) {
     const r = spawnSync('git', ['-C', ROOT, 'rev-list', '--count', `${commit}..HEAD`], { encoding: 'utf8' })
-    if (r.status !== 0) add('drift-commit', `unknown revision ${commit} - it is not in this tree's history`)
-    else {
+    if (r.error) die('drift needs git on PATH to count the commits since a stone - a stone cannot be compared without a history')
+    if (r.status !== 0) {
+      if (/not a git repository/i.test(String(r.stderr || ''))) die(`no git repository at ${ROOT} - drift compares a stone with a history`)
+      add('drift-commit', `unknown revision ${commit} - it is not in this tree's history`)
+    } else {
       const behind = Number(r.stdout.trim())
       if (behind > maxBehind) add('drift-commit', `${behind} commit(s) behind HEAD (max ${maxBehind}) - refresh the stone`)
     }
@@ -616,7 +661,8 @@ function drift() {
 
 // drift is about a state doc, not a registry: a repo with no back.json can
 // still have a stone that has drifted. Load the registry only where it is used.
-switch (verb) {
+function run() {
+  switch (verb) {
   case 'check': { const reg = loadRegistry(); const { findings } = gates(reg); render(findings); if (has('--evidence')) evidence(reg, findings); process.exit(findings.length ? 1 : 0) }
   case 'plan': plan(loadRegistry()); break
   case 'trace': { const q = positional[1]; if (!q) usage('trace needs a name'); trace(loadRegistry(), q); break }
@@ -626,4 +672,10 @@ switch (verb) {
   case 'fixtures': { const f = fixtures(loadRegistry()); process.exit(f.length ? 1 : 0) }
   case 'release': { const f = release(); process.exit(f.length ? 1 : 0) }
   default: die(`unknown verb "${verb}" - check, plan, trace, retire, page, fixtures, drift, release`)
+  }
+}
+
+try { run() } catch (err) {
+  if (process.env.BACKSTRUCT_DEBUG) throw err
+  die(`internal error: ${err.message} - this is a bug in backstruct, not in the tree; set BACKSTRUCT_DEBUG=1 for the stack, or report it at https://github.com/dhaupin/backstruct/issues`)
 }
