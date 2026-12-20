@@ -82,6 +82,7 @@ function gates(reg) {
   const add = (gate, where, msg) => findings.push({ gate, where, msg })
   const ids = new Set(reg.entries.map((e) => e.id))
   const dead = new Set(reg.tombstones.map((t) => t.id))
+  const deadWhat = new Set(reg.tombstones.map((t) => String(t.what ?? '').trim()))
   const annotations = scanAnnotations(reg)
 
   for (const e of reg.entries) {
@@ -106,7 +107,10 @@ function gates(reg) {
       if (!/^[a-z]+:\/\//.test(p) && !existsSync(join(ROOT, p)) && !existsSync(join(ROOT, p, 'index.md'))) add('back-proof', at, `proof ${p} not found`)
     }
     // back-target
-    if (e.replace && dead.has(e.replace.replace(/^.*\//, '').replace(/^packs\/public\//, ''))) add('back-target', at, `replace "${e.replace}" is itself retired`)
+    if (e.replace) {
+      const rep = String(e.replace).trim()
+      if (dead.has(rep.replace(/^.*\//, '')) || deadWhat.has(rep)) add('back-target', at, `replace "${e.replace}" is itself retired`)
+    }
     // back-silent-alias
     if (e.kind === 'alias' && e.resolves !== false && !/^-/.test(String(e.what))) add('back-silent-alias', at, `alias of an owned name must not resolve - it must fail and name ${e.replace}`)
     // back-tombstone: a retired id cannot still be an entry
