@@ -42,6 +42,34 @@ Three verbs render or judge a surface. `page` is the only one that reads the reg
 
 `drift` is how a point-in-time document stays honest: a stone that cannot name its commit cannot be compared, and one that falls too far behind HEAD is a description of a tree that no longer exists. `release` is how a version stays honest: the package version, the top changelog heading, and the announcement post are three statements of one fact.
 
+## The flags
+
+Every verb reads the same switch set. A flag a verb does not use is ignored, never guessed at.
+
+| flag | verb | what it changes |
+| --- | --- | --- |
+| `--root <dir>` | all | the tree to read (default `.`) |
+| `--registry <file>` | registry verbs | the registry to read (default `back.json` under `--root`) |
+| `--dir <dir>` | `fixtures`, `check` | where fixture receipts live (default `.backstruct/fixtures`) |
+| `--evidence <dir>` | `check` | write the audit bundle: `manifest.json` and `SHA256SUMS` |
+| `--version <x.y.z>` | `retire`, `drift` | the version that removes the entry, or the version to compare against |
+| `--approver <who>` | `retire` | record who signed; refuses when the approver is the owner |
+| `--by <who>` | `retire` | who signs the retirement (default: the entry's `owner`) |
+| `--decision <ref>` | `retire` | the issue, ADR, or PR that justifies the removal |
+| `--why <text>` | `retire` | the reason recorded in the tombstone |
+| `--force` | `retire` | retire while the proof still exists |
+| `--html <file>` | `page` | also write the HTML surface |
+| `--md <file>` | `page` | also write the docs page, frontmatter included |
+| `--state <doc>` | `drift` | the point-in-time document to compare against the tree |
+| `--max-behind <n>` | `drift` | how far behind HEAD a stone may sit (default 25) |
+| `--changelog <file>` | `release` | the notes to read (default `CHANGELOG.md`) |
+| `--pkg <file>` | `release` | the manifest carrying the version (default `package.json`) |
+| `--discussions <dir>` | `release` | where announcement posts live (default `docs/discussions`) |
+| `--today <yyyy-mm-dd>` | `check` | the date the gates compare against (default: today) |
+| `--json` | all | print the data the human output renders |
+
+`--today` exists so a gate can be tested against a fixed date instead of the clock, and so a backfill can ask what a tree looked like on the day an entry died. The receipts print the date they used.
+
 ## Running it on this repo
 
 ```bash

@@ -48,3 +48,8 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - Fixed the identity, not the DNS: `docs.host` is `https://docs.creadev.org`, `docs.baseurl` is `/backstruct`, and `docs.url` is the two joined - the shape the DOCS URL gate documents for a Pages project site. `npm run sync` writes the baseurl into `docs/_config.yml`.
 - That exposed the second half: with a non-empty baseurl, every root-absolute link in `docs/` is missing its prefix. The DOCS LINKS gate refused all 21 by name. The docs-only pages now carry `/backstruct/...`, which is what the shell's own template pages do (`__DOCS_BASEURL__/...`), and the shared pages keep `/x/` because sync prefixes them for the docs copy and the landing needs the landing form.
 - Verified in the browser at the real baseurl (`/tmp/preview/backstruct` -> the built site): sidebar, assets, the `/back` page, and the `/shell-cli/` redirect all resolve.
+
+## 2026-12-20 - the docs listed the verbs and half the flags
+
+- Diffed `backstruct --help` against `docs/cli.md`: the eight verbs were right, but six flags the help prints (`--registry`, `--dir`, `--changelog`, `--pkg`, `--discussions`, `--today`) were on no page. Added a flags table to `docs/cli.md` - flag, the verb that reads it, what it changes - and checked each row against the parser rather than the help text (`--today` sets the date every gate compares against; `--dir` moves the fixture receipts; `--by` defaults to the entry's owner).
+- Read the published docs and landing page by page: 11 docs pages and 7 landing routes, each with exactly one `h1`, tables rendered, no leaking fences or pipe rows.
