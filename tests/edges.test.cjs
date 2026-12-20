@@ -528,3 +528,12 @@ test('a replace that names the entry itself is not a replacement', () => {
   assert.equal(r.status, 1)
   assert.match(r.stdout, /back-target: .*names the entry itself/)
 })
+
+test('a file where the output directory belongs is a refusal, not an internal error', () => {
+  const root = repo()
+  fs.writeFileSync(path.join(root, 'back'), 'in the way')
+  const r = raw('page', '--root', root)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /cannot write back for the \/back page/)
+  assert.doesNotMatch(r.stderr, /internal error/)
+})

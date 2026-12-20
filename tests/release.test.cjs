@@ -68,3 +68,21 @@ test('a post for another version is not this version\'s announcement', () => {
   assert.equal(out.ok, false)
   assert.match(out.findings[0].msg, /1\.10\.0-rc\.1/)
 })
+
+test('a manifest with no version is not a release that passed', () => {
+  const root = repo({ version: undefined, changelog: '# Changelog\n\n## [1.0.0] - 2026-12-19\n' })
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 't' }))
+  fs.mkdirSync(path.join(root, 'docs', 'discussions'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'docs', 'discussions', 'a.md'), '---\nversion: 1.0.0\n---\n')
+  const out = gates(root)
+  assert.equal(out.ok, false)
+  assert.match(out.findings[0].msg, /names no version/)
+})
+
+test('a manifest that is not JSON says it could not be read', () => {
+  const root = repo({ changelog: '# Changelog\n\n## [1.0.0] - 2026-12-19\n' })
+  fs.writeFileSync(path.join(root, 'package.json'), 'not json')
+  const out = gates(root)
+  assert.equal(out.ok, false)
+  assert.match(out.findings[0].msg, /cannot read a version/)
+})

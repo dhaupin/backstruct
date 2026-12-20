@@ -523,9 +523,17 @@ function retire(reg, id) {
 const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const cell = (v) => esc(v).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|')
 
+// A file where a directory belongs is the tree's shape, not a tool bug: the
+// message says which path is in the way instead of printing an errno.
+function mkdirOr(p, what) {
+  try { mkdirSync(p, { recursive: true }) } catch (e) {
+    die(`cannot write ${relOf(p)} for ${what} (${e.code ?? e.message}) - a file is in the way, or the directory is not writable`)
+  }
+}
+
 function page(reg) {
   const dir = join(ROOT, 'back')
-  mkdirSync(dir, { recursive: true })
+  mkdirOr(dir, 'the /back page')
   const live = reg.entries.map((e) => `| \`${cell(e.id)}\` | ${cell(e.kind)} | ${cell(e.what)} | ${cell(e.replace ?? '-')} | ${cell(e.until)} | ${cell(e.why ?? '-')} |`).join('\n')
   const dead = reg.tombstones.map((t) => `| \`${cell(t.id)}\` | ${cell(t.kind)} | ${cell(t.what)} | ${cell(t.replace ?? '-')} | ${cell(t.died)} | ${cell(t.decision ?? '-')} |`).join('\n')
   const body = `# /back - what ${reg.project} still carries, and what it has retired
@@ -552,7 +560,7 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
   if (mdOut) {
     const front = `---\npermalink: back/\nlayout: default\ntitle: /back - carried and retired\ndescription: What ${reg.project} still carries for compatibility, and what it has retired. Generated from back.json by backstruct page - do not edit.\nnav_order: 3\n---\n\n`
     const mdPath = resolve(ROOT, mdOut)
-    mkdirSync(dirname(mdPath), { recursive: true })
+    mkdirOr(dirname(mdPath), 'the markdown page')
     writeFileSync(mdPath, front + body)
     wrote.push(relOf(mdPath))
   }
@@ -607,7 +615,7 @@ ${deadRows || '<tr><td colspan="6">nothing retired yet</td></tr>'}
 <footer>backstruct ${esc(TOOL_VERSION)} - SPEC ${esc(reg.spec)} - the rewind schema</footer>
 </main></body></html>
 `
-  mkdirSync(dirname(htmlPath), { recursive: true })
+  mkdirOr(dirname(htmlPath), 'the html page')
   writeFileSync(htmlPath, html)
   done()
 }
@@ -623,7 +631,7 @@ function fixtureReceipt() {
 // arrived. An unreachable past is a finding, not a skip.
 function fixtures(reg) {
   const dir = FIXTURE_DIR()
-  mkdirSync(dir, { recursive: true })
+  mkdirOr(dir, 'the fixture cache')
   const receipt = fixtureReceipt()
   // A receipt for a fixture nobody declares any more is not evidence, it is junk
   // that keeps its directory alive. A declared fixture whose re-run failed keeps
@@ -694,11 +702,11 @@ function evidence(reg, findings) {
     if (stray.length) usage(`${relOf(dir)} holds files this bundle does not own (${stray.slice(0, 3).join(', ')}${stray.length > 3 ? ', ...' : ''}) - point --evidence at an empty directory`)
     for (const f of BUNDLE_FILES) { const stale = join(dir, f); if (existsSync(stale)) unlinkSync(stale) }
   }
-  mkdirSync(dir, { recursive: true })
+  mkdirOr(dir, 'the evidence bundle')
   const files = []
   const put = (name, body) => {
     const target = join(dir, name)
-    mkdirSync(dirname(target), { recursive: true })
+    mkdirOr(dirname(target), 'the evidence bundle')
     writeFileSync(target, body)
     files.push({ name, sha256: createHash('sha256').update(body).digest('hex') })
   }
@@ -723,7 +731,15 @@ function release() {
   const findings = []
   const add = (gate, where, msg) => findings.push({ gate, where, msg })
   let version = null
-  try { version = JSON.parse(readFileSync(join(ROOT, pkgRel), 'utf8')).version } catch { add('release-pkg', pkgRel, 'no package.json version to check against') }
+  let pkgErr = null
+  try {
+    const said = JSON.parse(readFileSync(join(ROOT, pkgRel), 'utf8')).version
+    version = typeof said === 'string' && said.trim() ? said.trim() : null
+  } catch (e) { pkgErr = e.message }
+  // A manifest with no version leaves nothing to compare the notes against, and
+  // an undefined version compares equal to nothing while reporting a pass.
+  if (pkgErr) add('release-pkg', pkgRel, `cannot read a version from ${pkgRel} (${pkgErr}) - a release is a version with notes`)
+  else if (!version) add('release-pkg', pkgRel, `${pkgRel} names no version - a release is a version with notes, and there is nothing to check`)
   let cl = ''
   try { cl = readFileSync(join(ROOT, clRel), 'utf8') } catch { add('release-changelog', clRel, 'no changelog - a published version with no notes is a version nobody can trust or find') }
   if (cl) {
