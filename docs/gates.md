@@ -22,7 +22,7 @@ A registry finding names the entry id rather than a line number (`back.json:prof
 | `back-target` | a `replace` that points at something itself retired, a `replace` that names the entry itself, or a `rename` with no `replace` | `back-target: back.json:cli-page-move: replace "docs/cli.md" is itself retired` |
 | `back-silent-alias` | an `alias` that does not declare `resolves`, or one of an owned name that still resolves (a flag, or a name the entry marks `userFacing`, is exempt) | `back-silent-alias: back.json:content-alias: alias of an owned name must not resolve - it must fail and name content` |
 | `back-order` | a tombstone that died before its `until` with no `decision` | `back-order: back.json:profile-flag (tombstone): retired at 1.9.0 before its until 2.0.0, with no decision` |
-| `back-tombstone` | a retired thing with no `what`, no readable `died`, no `replace`, or an id that is both live and dead | `back-tombstone: back.json:profile-flag (tombstone): no died version` |
+| `back-tombstone` | a retired thing with no `what`, no readable `died`, no `replace`, a `died` before its `since`, or an id that is both live and dead | `back-tombstone: back.json:profile-flag (tombstone): no died version` |
 
 `back-dates` compares `until` with the packaged version (or `--version`), and with `--today` when the scheme is `date`. A passed date is not a warning: it is the anti-graveyard rule, and the fix is either to retire the entry or to record a `decision` and keep it deliberately.
 

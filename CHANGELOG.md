@@ -22,6 +22,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 - `retire` keeps the `decision` the entry already recorded. It asked for `--decision` and wrote only what the flag carried, so retiring an entry that had already argued for its own death produced a tombstone with `decision: null` and spliced the entry out - the justification was lost at the moment it mattered most.
 - `release` refuses a manifest with no version. `undefined === undefined` made the comparison pass, and the verb printed `undefined has a dated changelog entry and an announcement` with exit 0: a release gate that passed on the one tree it could not check.
 - `back-target` refuses a `replace` that names the entry's own id. A replacement new work can use instead is by definition something else.
+- `back-tombstone` refuses a `died` that is before the tombstone's `since`. An entry could not die before its own `until` without a `decision`, and a tombstone could be dated before the thing it records was carried - the same impossible life, uncaught, in the form that is meant to be the permanent record.
 
 ### Docs
 

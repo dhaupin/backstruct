@@ -208,3 +208,11 @@ test('the code emits exactly the seven documented gate ids', () => {
   const documented = new Set([...docs.matchAll(/^\| `(back-[a-z-]+)`/gm)].map((m) => m[1]))
   assert.deepEqual([...documented].sort(), seven)
 })
+
+test('a tombstone cannot have died before it was carried', () => {
+  const out = gates(repo({ tombstones: [{ id: 'dead-one', kind: 'rename', what: 'old/path', replace: 'new/path', since: '2.0.0', died: '1.0.0' }] }))
+  assert.equal(out.ok, false)
+  assert.equal(out.findings[0].gate, 'back-tombstone')
+  assert.match(out.findings[0].msg, /died 1\.0\.0 is before since 2\.0\.0/)
+  assert.deepEqual(gates(repo({ tombstones: [{ id: 'dead-one', kind: 'rename', what: 'old/path', replace: 'new/path', since: '2.0.0', died: '3.0.0' }] })), { ok: true, findings: [] })
+})

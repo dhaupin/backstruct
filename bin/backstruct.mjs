@@ -415,6 +415,10 @@ function gates(reg) {
     if (!t.died) add('back-tombstone', at, 'no died version')
     else if (!inScheme(reg.untilScheme, t.died)) add('back-tombstone', at, `died "${t.died}" is not a ${reg.untilScheme} - a tombstone whose date cannot be read cannot be ordered or compared`)
     if (!t.what) add('back-tombstone', at, 'no what - a tombstone has to name the thing that died')
+    if (t.since && t.died && inScheme(reg.untilScheme, t.since) && inScheme(reg.untilScheme, t.died)) {
+      const c = order(reg.untilScheme, t.died, t.since)
+      if (c !== null && c < 0) add('back-tombstone', at, `died ${t.died} is before since ${t.since} - a thing cannot die before it was carried, and a reader would date its life wrong`)
+    }
     if (!('replace' in t) || t.replace === null || String(t.replace).trim() === '') add('back-tombstone', at, 'no replace - a tombstone must say what took its place')
     if (t.died && t.until && inScheme(reg.untilScheme, t.died) && inScheme(reg.untilScheme, t.until)) {
       const c = order(reg.untilScheme, t.died, t.until)
