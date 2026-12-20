@@ -34,7 +34,7 @@ Retirement leaves a **tombstone** at the site of the removal - a registry record
 
 Traceability is files, not a service: entries are records, `fixtures` writes run receipts, `retire` appends to an append-only history, `check --evidence <dir>` writes an audit bundle with sha256 digests, and a release that retires something names it in the changelog. That is the ISO/enterprise half, and it needs no database - see SPEC 1 section 7.
 
-Status: **implemented, v0.2.4.** `bin/backstruct.mjs` - one file, no dependencies - runs the seven gates, `plan`, `trace`, `retire` (which writes a tombstone), `page` (which generates the human `/back` surface), `check --evidence` (which writes an offline-verifiable audit bundle), and the two receipt verbs, `drift` and `release` - five registry verbs and three surface verbs. The SPEC is the contract; the code is the proof that the contract is executable.
+Status: **implemented, v0.2.5.** `bin/backstruct.mjs` - one file, no dependencies - runs the seven gates, `plan`, `trace`, `retire` (which writes a tombstone), `page` (which generates the human `/back` surface), `check --evidence` (which writes an offline-verifiable audit bundle), and the two receipt verbs, `drift` and `release` - five registry verbs and three surface verbs. The SPEC is the contract; the code is the proof that the contract is executable.
 
 ```bash
 node bin/backstruct.mjs check --root /path/to/project --registry /path/to/back.json --version 1.9.0

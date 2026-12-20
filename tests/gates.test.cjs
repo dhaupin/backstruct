@@ -167,3 +167,30 @@ test('the evidence bundle records findings instead of hiding them', () => {
   assert.equal(report.ok, false)
   assert.match(JSON.stringify(report.findings), /until 1\.9\.0 passed/)
 })
+
+test('a code location with a line number is checked at that line', () => {
+  const root = tmp()
+  fs.mkdirSync(path.join(root, 'lib'))
+  fs.writeFileSync(path.join(root, 'lib', 'a.mjs'), 'export {}\n// BACKSTRUCT: legacy-thing\n')
+  const reg = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs' }], tombstones: [],
+    entries: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs:2'], owner: '@x' }] }
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg))
+  assert.equal(run(root, 'check').status, 0)
+  reg.entries[0].code = ['lib/a.mjs:9']
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg))
+  const r = run(root, 'check')
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /lib\/a\.mjs:9 - the annotation is at lib\/a\.mjs:2/)
+})
+
+test('a directory is not a proof unless it carries a page', () => {
+  const root = tmp()
+  fs.mkdirSync(path.join(root, 'lib'))
+  fs.writeFileSync(path.join(root, 'lib', 'a.mjs'), '// BACKSTRUCT: legacy-thing\n')
+  const reg = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs' }], tombstones: [],
+    entries: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib', code: ['lib/a.mjs'], owner: '@x' }] }
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg))
+  assert.match(run(root, 'check').stdout, /is a directory with no index\.md/)
+  fs.writeFileSync(path.join(root, 'lib', 'index.md'), '# proof\n')
+  assert.equal(run(root, 'check').status, 0)
+})

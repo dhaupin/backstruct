@@ -107,3 +107,8 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - `--evidence <file>` printed PASS then `internal error: EEXIST`; now a usage error before the verdict, and the bundle is written before the verdict so a PASS has its evidence.
 - Fixed my own 0.2.3 regression: `trace` matched every annotated entry for any needle.
 - 103 tests now (edges 42, dates 6, release +1, fixtures 4).
+
+## 2026-12-20 - claimed precision (0.2.5)
+- `code: ["path:line"]` was parsed and then ignored: the check only asked whether the annotation was anywhere in the file, so a record claiming line 9 passed with the annotation on line 1. Checked at the line now, and the finding names where the annotation actually is.
+- `proof: "lib"` passed because the directory exists, which makes any folder a runnable proof. A directory proof now needs an `index.md`; a file, test, script or URL is unchanged.
+- 105 tests.

@@ -4,6 +4,13 @@ All notable changes to backstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [0.2.5] - 2026-12-20
+
+### Fixed
+
+- A `code` location written as `path:line` is checked at that line. The line was accepted and ignored, so `lib/a.mjs:9` passed with the annotation on line 1 - the record claimed a precision it did not have. When the annotation is elsewhere in the file the finding names where it actually is.
+- A directory is not a proof. `proof: "lib"` passed because the directory exists, which makes any folder a runnable check. A directory proof now needs an `index.md` - a page is something you can read, a folder is not.
+
 ## [0.2.4] - 2026-12-20
 
 ### Fixed

@@ -327,13 +327,19 @@ function gates(reg) {
         if (!hit) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation under ${rel}/`)
         continue
       }
-      if (!annotations.some((a) => a.id === e.id && !a.tomb && a.where.startsWith(`${rel}:`))) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation in ${loc}`)
+      const here = annotations.filter((a) => a.id === e.id && !a.tomb && a.where.startsWith(`${rel}:`))
+      const line = loc.split(':')[1]
+      if (!here.length) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation in ${loc}`)
+      else if (line && !here.some((a) => a.where === `${rel}:${line}`)) add('back-code', at, `code location ${loc} - the annotation is at ${here[0].where}`)
     }
     // back-proof
     if (!e.proof) add('back-proof', at, 'no proof - a legacy path nobody can run is a rumour')
     else {
       const p = e.proof.split('#')[0]
-      if (!/^[a-z]+:\/\//.test(p) && !existsSync(join(ROOT, p)) && !existsSync(join(ROOT, p, 'index.md'))) add('back-proof', at, `proof ${p} not found`)
+      const abs = join(ROOT, p)
+      const isDir = existsSync(abs) && statSync(abs).isDirectory()
+      if (!/^[a-z]+:\/\//.test(p) && !existsSync(abs) && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} not found`)
+      else if (!/^[a-z]+:\/\//.test(p) && isDir && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} is a directory with no index.md - a proof is something you can run or read, not a folder`)
     }
     // back-fixture: a declared fixture must have a receipt, and the receipt must match the bytes
     for (const f of e.fixtures || []) {

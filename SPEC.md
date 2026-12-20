@@ -40,7 +40,7 @@ Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daem
 }
 ```
 
-**Entry fields.** `id` MUST match `^[a-z][a-z0-9-]{2,40}$` and be unique. `kind` MUST be one of the seven. `what` and `replace` are the before/after pair (`replace: null` means "nothing replaces it; it just goes"). `since` and `until` use the project's `untilScheme`. `why` is one sentence a newcomer can act on. `proof` names a runnable check. `code` lists the locations that carry the annotation (or the shim's files). `owner` is required. `approver` and `decision` are required for retirement evidence (section 7), optional while the entry is live.
+**Entry fields.** `id` MUST match `^[a-z][a-z0-9-]{2,40}$` and be unique. `kind` MUST be one of the seven. `what` and `replace` are the before/after pair (`replace: null` means "nothing replaces it; it just goes"). `since` and `until` use the project's `untilScheme`. `why` is one sentence a newcomer can act on. `proof` names a runnable check. `code` lists the locations that carry the annotation (or the shim's files); a `path:line` entry is checked at that line, and a directory entry owns everything under it. `owner` is required. `approver` and `decision` are required for retirement evidence (section 7), optional while the entry is live.
 
 `until` MUST be present. **An entry without a death date is not legacy, it is the product** - the gate refuses it.
 

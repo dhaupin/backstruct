@@ -69,7 +69,7 @@ nav_order: 3
 
 A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the old flag still parses`). The gate checks that the file exists; the anchor is for the reader.
 
-`code` locations are `path` or `path:line`. A directory is a valid location: the entry then owns every file under it, which is how a shell script or a fixture tree carries an annotation without being matched by a `scan` glob.
+`code` locations are `path` or `path:line`. A `path:line` claim is checked at that line: if the annotation sits elsewhere in the file, the finding names where it is, because a record that writes a line is claiming that line. A directory is a valid location: the entry then owns every file under it, which is how a shell script or a fixture tree carries an annotation without being matched by a `scan` glob.
 
 ## The seven kinds
 
