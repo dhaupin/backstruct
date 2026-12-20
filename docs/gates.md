@@ -19,7 +19,7 @@ A registry finding names the entry id rather than a line number (`back.json:prof
 | `back-dates` | a missing or unparseable `since`/`until`/`deprecatedIn`/`from`/`to`, a record out of order, a passed date with no `decision`, or a kind's own date field missing (`deprecatedIn` on a `surface`, `from`/`to` on a `data` move) | `back-dates: back.json:profile-flag: until 1.9.0 passed (at 2.0.0) with no decision` |
 | `back-code` | a stale entry, an annotation with no entry, an annotation in the wrong form (a live `BACKSTRUCT:` on a retired id, or a tombstone on a live one), or a `shim` with no `code` | `back-code: bin/tool.mjs:88: BACKSTRUCT: profile-flag has no entry` |
 | `back-proof` | no proof, a proof file that does not exist, a `key` move with no `migration`, a declared fixture with no receipt, a fixture that has gone missing, or one whose bytes no longer match its digest | `back-proof: back.json:ledger-rename: proof tests/ledger.test.cjs not found` |
-| `back-target` | a `replace` that points at something itself retired, or a `rename` with no `replace` | `back-target: back.json:cli-page-move: replace "docs/cli.md" is itself retired` |
+| `back-target` | a `replace` that points at something itself retired, a `replace` that names the entry itself, or a `rename` with no `replace` | `back-target: back.json:cli-page-move: replace "docs/cli.md" is itself retired` |
 | `back-silent-alias` | an `alias` that does not declare `resolves`, or one of an owned name that still resolves (a flag, or a name the entry marks `userFacing`, is exempt) | `back-silent-alias: back.json:content-alias: alias of an owned name must not resolve - it must fail and name content` |
 | `back-order` | a tombstone that died before its `until` with no `decision` | `back-order: back.json:profile-flag (tombstone): retired at 1.9.0 before its until 2.0.0, with no decision` |
 | `back-tombstone` | a retired thing with no `what`, no readable `died`, no `replace`, or an id that is both live and dead | `back-tombstone: back.json:profile-flag (tombstone): no died version` |
@@ -38,7 +38,7 @@ A `code` location that is a symlink is its own finding: the scan reads real file
 
 `back-proof` checks that the proof file exists, and that a declared fixture still matches the receipt of the run that materialized it. It cannot know whether the proof still tests the old shape, so a proof that exists but asserts nothing is a review matter. The gate refuses the easy lie, not every lie.
 
-`back-target` catches the chain: a replacement that is itself retired is how an alias ends up pointing at another alias, which points at a name nobody serves any more.
+`back-target` catches the chain: a replacement that is itself retired is how an alias ends up pointing at another alias, which points at a name nobody serves any more. It also refuses a `replace` that names the entry's own id, because a replacement new work can use instead is by definition something else.
 
 `back-silent-alias` is the family rule as a gate. A user-facing flag may resolve and warn, and so may a value-shaped name (a preset, a config value) that the entry marks `userFacing: true` - the marker is what turns a guess about the name's shape into a claim the record makes. A renamed owned name may not resolve silently, because a silent alias is a permanent second name, and the whole point is that the old name fails and names the new one.
 

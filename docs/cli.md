@@ -52,7 +52,7 @@ Five verbs read the registry and act on it.
 | verb | reads | does |
 | --- | --- | --- |
 | `check` | `back.json` + the tree | runs the seven gates and names `file:line` for every finding |
-| `plan` | `back.json` + the version | lists what is retirable now and what blocks each entry |
+| `plan` | `back.json` + the version | lists what is retirable now and every reason `retire` would refuse, not just the first: no `replace`, a proof that still runs, a date not yet due, an early death with no `decision` |
 | `trace <name>` | `back.json` + the tree | answers "what happened to this?" for a live entry or a tombstone, and says why it matched: the id, the old or new name, a code path, a proof, a fixture spec, or the `file:line` an annotation sits on |
 | `fixtures` | entry `fixtures` | materializes the old version itself and records its digest |
 | `retire <id>` | `back.json` + the proof | refuses while the proof still exists, then writes an append-only tombstone |

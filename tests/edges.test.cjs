@@ -501,3 +501,30 @@ test('a registry that is a directory says so in one sentence', () => {
   assert.match(r.stderr, /is a directory - a registry is one JSON file/)
   assert.doesNotMatch(r.stderr, /EISDIR/)
 })
+
+test('plan lists every reason retire would refuse, not just the first it notices', () => {
+  const root = repo({ entries: [entry({ replace: null, proof: 'lib/gone.test.cjs' })] })
+  const out = JSON.parse(run(root, 'plan', '--json', '--version', '2.0.0').stdout)
+  assert.match(out.entries[0].blocked, /no replace/)
+  const early = repo({ entries: [entry({ until: '9.9.9', proof: 'lib/gone.test.cjs' })] })
+  const out2 = JSON.parse(run(early, 'plan', '--json', '--version', '2.0.0').stdout)
+  assert.match(out2.entries[0].blocked, /early death needs --decision/)
+  const decided = repo({ entries: [entry({ until: '9.9.9', decision: 'ADR-1', proof: 'lib/gone.test.cjs' })] })
+  const out3 = JSON.parse(run(decided, 'plan', '--json', '--version', '2.0.0').stdout)
+  assert.equal(out3.entries[0].blocked, null, 'a recorded decision is the record an early death needs')
+})
+
+test('retire keeps the decision the entry already recorded', () => {
+  const root = repo({ entries: [entry({ decision: 'ADR-9', proof: 'lib/gone.test.cjs' })] })
+  const r = run(root, 'retire', 'legacy-thing', '--version', '2.0.0')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+  assert.equal(reg.tombstones[0].decision, 'ADR-9', 'the ledger keeps the justification it was given')
+})
+
+test('a replace that names the entry itself is not a replacement', () => {
+  const root = repo({ entries: [entry({ replace: 'legacy-thing' })] })
+  const r = run(root, 'check')
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /back-target: .*names the entry itself/)
+})

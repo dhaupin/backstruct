@@ -64,7 +64,7 @@ nav_order: 3
 | `proof` | yes | a runnable check that still exercises the old shape |
 | `code` | yes | the locations carrying the annotation, or the shim's files |
 | `owner` | yes | who answers for the entry |
-| `decision` | when past `until` | the issue, ADR, or PR that justifies carrying it longer |
+| `decision` | when past `until` | the issue, ADR, or PR that justifies carrying it longer. `retire` copies it into the tombstone, so an early death that was already argued for does not need the argument twice |
 | `fixtures` | when the proof needs an old artifact | a list of `{ registry, spec }` pairs to materialize |
 
 A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the old flag still parses`). The gate checks that the file exists; the anchor is for the reader.

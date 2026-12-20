@@ -388,7 +388,8 @@ function gates(reg) {
     if (e.kind === 'rename' && !e.replace) add('back-target', at, 'rename with no replace - nothing says where the path moved')
     if (e.replace) {
       const rep = String(e.replace).trim()
-      if (dead.has(rep.replace(/^.*\//, '')) || deadWhat.has(rep)) add('back-target', at, `replace "${e.replace}" is itself retired`)
+      if (rep === e.id) add('back-target', at, `replace "${e.replace}" names the entry itself - a replacement is something new work can use instead`)
+      else if (dead.has(rep.replace(/^.*\//, '')) || deadWhat.has(rep)) add('back-target', at, `replace "${e.replace}" is itself retired`)
     }
     // back-silent-alias
     if (e.kind === 'alias' && typeof e.resolves !== 'boolean') add('back-silent-alias', at, 'alias with no resolves boolean - an alias that does not say whether it resolves is the ambiguity the kind exists to end')
@@ -441,7 +442,12 @@ function plan(reg) {
     const due = c !== null && c >= 0
     const proofPath = e.proof ? e.proof.split('#')[0] : null
     const proofLive = proofPath ? existsSync(join(ROOT, proofPath)) : false
-    rows.push({ id: e.id, kind: e.kind, until: e.until, due, proofLive, blocked: !due ? 'not due' : proofLive ? 'proof still runs' : null })
+    const early = !due && c !== null && version && cmp(version, e.until) !== null
+    const blockers = []
+    if (!e.replace) blockers.push('no replace')
+    if (proofLive) blockers.push('proof still runs')
+    if (!due && !e.decision) blockers.push(early ? `early death needs --decision (due ${e.until})` : 'not due')
+    rows.push({ id: e.id, kind: e.kind, until: e.until, due, proofLive, blocked: blockers.length ? blockers.join('; ') : null })
   }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: true, entries: rows }, null, 2)); return }
   const ready = rows.filter((r) => r.due && !r.blocked)
@@ -489,9 +495,12 @@ function retire(reg, id) {
   if (approver && e.owner && approver === e.owner) refuse(`${id}: the approver must differ from the owner (${approver}) - separation of duties, SPEC 1 section 7.5`)
   const proofPath = e.proof ? e.proof.split('#')[0] : null
   if (proofPath && existsSync(join(ROOT, proofPath)) && !has('--force')) refuse(`proof ${proofPath} still exists - the old path is still exercised; delete the proof first, or --force`)
+  // The entry may already record why it is carried past its date; that record is
+  // the one the tombstone keeps, so it is not asked for twice and not lost.
+  const decision = flag('--decision', e.decision ?? null)
   const early = e.until && inScheme(reg.untilScheme, e.until) && (order(reg.untilScheme, version, e.until) ?? 0) < 0
-  if (early && !flag('--decision')) refuse(`${id} is due at ${e.until}; dying at ${version} is early, and an early death needs --decision <ref> - the record is why the date moved`)
-  reg.tombstones.push({ id: e.id, kind: e.kind, what: e.what, replace: e.replace ?? null, since: e.since ?? null, until: e.until ?? null, died: version, decision: flag('--decision', null), retiredBy: flag('--by', e.owner ?? null), approver: approver || undefined, proof: e.proof ?? null, why: flag('--why', e.why ?? null) })
+  if (early && !decision) refuse(`${id} is due at ${e.until}; dying at ${version} is early, and an early death needs --decision <ref> - the record is why the date moved`)
+  reg.tombstones.push({ id: e.id, kind: e.kind, what: e.what, replace: e.replace ?? null, since: e.since ?? null, until: e.until ?? null, died: version, decision, retiredBy: flag('--by', e.owner ?? null), approver: approver || undefined, proof: e.proof ?? null, why: flag('--why', e.why ?? null) })
   reg.entries.splice(i, 1)
   // A torn registry loses the whole ledger, so the new one lands in one rename.
   const target = existsSync(REGISTRY) && lstatSync(REGISTRY).isSymbolicLink() ? realpathSync(REGISTRY) : REGISTRY
