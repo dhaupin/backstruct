@@ -21,3 +21,4 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 | version | date | title |
 | --- | --- | --- |
 | [0.2.0](/backstruct/discussions/announcing-v0.2.0/) | 2026-12-20 | Evidence you can verify offline |
+| [0.2.1](/backstruct/discussions/announcing-v0.2.1/) | 2026-12-20 | The site has its own address |

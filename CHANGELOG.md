@@ -4,7 +4,11 @@ All notable changes to backstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [0.2.1] - 2026-12-20
+
+### Fixed
+
+- The landing moved to its own host. `site.config.js` carried `https://backstruct.pages.dev` as `url`, so the baked canonical, the sitemap, `robots.txt`, the Open Graph URLs, and the docs footer's Terms/Privacy/Web links all named the Pages subdomain. They name `https://backstruct.creadev.org` now.
 
 ## [0.2.0] - 2026-12-20
 

@@ -12,7 +12,7 @@ Create a Pages project connected to https://github.com/dhaupin/backstruct. Use:
 - Build output directory: `dist`
 - Node version: 20.19 or newer
 
-The build runs `prestruct build`: it prerenders every route into `dist/`, writes `dist/robots.txt` from the `robots` block in `site.config.js`, and repairs the 404. `web/public/_headers` and `web/public/_redirects` are Cloudflare's own files and ship with the build. Set the custom domain in the Pages project (the canonical URL is https://backstruct.pages.dev).
+The build runs `prestruct build`: it prerenders every route into `dist/`, writes `dist/robots.txt` from the `robots` block in `site.config.js`, and repairs the 404. `web/public/_headers` and `web/public/_redirects` are Cloudflare's own files and ship with the build. Set the custom domain in the Pages project (the canonical URL is https://backstruct.creadev.org, and `site.config.js` carries it as `url`).
 
 ## The docs (GitHub Pages, the shared freestruct lane)
 

@@ -58,3 +58,9 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 
 - Filed the two upstream findings: coreforge #322 (a docs identity is never checked against the host that serves it - backstruct shipped a 404 docs URL with every gate green) and coreforge #323 (`check-shipped` prepends the prose pack a tree's own config already names, and poststruct <= 1.6.0 refuses the duplicate).
 - poststruct 1.6.1 landed on staging (the pack self-collision fix). Re-ran the exact reproduction that failed CI - write the root `poststruct.config.json` naming the prose pack, then `coreforge check`: `SHIPPED: PASS` now, and still PASS with the file gone. The tool dedupes by resolved path, so #323 is a hardening ask for the gate rather than a live failure; the duplicate CI step stays gone either way, because the gate owns that audit.
+
+## 2026-12-20 - the site moved to its own host
+
+- The landing serves at `https://backstruct.creadev.org` now. `url` in `site.config.js` was `https://backstruct.pages.dev`, so the change is one field plus `sync`: the baked canonical, `sitemap.xml`, the `robots.txt` `Sitemap:` line, the Open Graph URLs, and the docs footer's Terms/Privacy/Web links (`site_url` in `docs/_config.yml`) all derive from it.
+- The docs stayed where they were (`docs.creadev.org/backstruct`); the site now matches the family's shape rather than carrying the Pages subdomain it was stamped with.
+- The tree's own `release` verb refused the change until it was a release: `Unreleased` cannot carry entries while 0.2.0 is dated. So 0.2.1: both manifests bumped, the notes dated, and `docs/discussions/2026-12-20-v0.2.1.md` written and listed on the discussions index.

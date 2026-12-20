@@ -2,7 +2,7 @@
 
 ## Identity
 - Name: backstruct
-- Site: https://backstruct.pages.dev
+- Site: https://backstruct.creadev.org
 - Docs: https://docs.creadev.org/backstruct
 - Repo: https://github.com/dhaupin/backstruct
 

@@ -40,7 +40,7 @@ export default {
   tagline: 'Every old name gets a date, a proof, and a tombstone.',
   description:
     'One registry, seven gates and eight verbs for everything a repo carries for compatibility: aliases, renames, shims and migrations, each with a proof and a date.',
-  url: 'https://backstruct.pages.dev',
+  url: 'https://backstruct.creadev.org',
   docsOnly: false,
   // Which registries this tree publishes to: npm is the default, and the
   // publish lane is rendered from the set.
