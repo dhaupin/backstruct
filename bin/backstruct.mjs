@@ -4,6 +4,7 @@
 // node:fs. See SPEC.md.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve, dirname, relative, sep } from 'node:path'
+import { spawnSync } from 'node:child_process'
 
 const argv = process.argv.slice(2)
 const verb = argv.find((a) => !a.startsWith('-')) || 'check'
@@ -266,6 +267,36 @@ ${deadRows || '<tr><td colspan="5">nothing retired yet</td></tr>'}
   console.log(`backstruct page: wrote ${htmlOut}`)
 }
 
+function drift(reg) {
+  const statePath = flag('--state')
+  if (!statePath) die('drift needs --state <state-doc.md>')
+  const doc = readFileSync(resolve(ROOT, statePath), 'utf8')
+  const maxBehind = Number(flag('--max-behind', '25'))
+  const findings = []
+  const add = (gate, msg) => findings.push({ gate, where: statePath, msg })
+  const commit = (doc.match(/^\s*(?:stone\s+)?commit:?\s*`?([0-9a-f]{7,40})`?/mi) || [])[1]
+  const version = (doc.match(/^\s*version:?\s*`?v?(\d+\.\d+\.\d+)`?/mi) || [])[1]
+  if (!commit) add('drift-provenance', 'the state doc names no commit - a stone that cannot be compared cannot be trusted')
+  if (!version) add('drift-provenance', 'the state doc names no version')
+  if (commit) {
+    const r = spawnSync('git', ['-C', ROOT, 'rev-list', '--count', `${commit}..HEAD`], { encoding: 'utf8' })
+    if (r.status !== 0) add('drift-commit', `unknown revision ${commit} - it is not in this tree's history`)
+    else {
+      const behind = Number(r.stdout.trim())
+      if (behind > maxBehind) add('drift-commit', `${behind} commit(s) behind HEAD (max ${maxBehind}) - refresh the stone`)
+    }
+  }
+  if (version) {
+    const at = projectVersion()
+    if (at !== version) add('drift-version', `state doc says ${version}, the tree is at ${at}`)
+  }
+  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return findings }
+  if (!findings.length) { console.log(`backstruct drift: ${statePath} agrees with ${ROOT} (commit ${commit}, version ${version})`); return findings }
+  for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
+  console.log(`backstruct drift: ${findings.length} finding(s)`)
+  return findings
+}
+
 const reg = loadRegistry()
 switch (verb) {
   case 'check': { const { findings } = gates(reg); render(findings); process.exit(findings.length ? 1 : 0) }
@@ -273,5 +304,6 @@ switch (verb) {
   case 'trace': { const q = argv[argv.indexOf('trace') + 1]; if (!q) die('trace needs a name'); trace(reg, q); break }
   case 'retire': { const id = argv[argv.indexOf('retire') + 1]; if (!id) die('retire needs an id'); retire(reg, id); break }
   case 'page': page(reg); break
+  case 'drift': { const f = drift(reg); process.exit(f.length ? 1 : 0) }
   default: die(`unknown verb "${verb}" - check, plan, trace, retire, page`)
 }
