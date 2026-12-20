@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve, dirname, relative, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 
 const argv = process.argv.slice(2)
 const verb = argv.find((a) => !a.startsWith('-')) || 'check'
@@ -116,6 +117,16 @@ function gates(reg) {
     else {
       const p = e.proof.split('#')[0]
       if (!/^[a-z]+:\/\//.test(p) && !existsSync(join(ROOT, p)) && !existsSync(join(ROOT, p, 'index.md'))) add('back-proof', at, `proof ${p} not found`)
+    }
+    // back-fixture: a declared fixture must have a receipt, and the receipt must match the bytes
+    for (const f of e.fixtures || []) {
+      const key = `${e.id}:${f.registry}:${f.spec}`
+      const rec = fixtureReceipt().fixtures[key]
+      if (!rec) { add('back-fixture', at, `no receipt for ${f.registry}:${f.spec} - run \`backstruct fixtures\``); continue }
+      const abs = join(ROOT, rec.file)
+      if (!existsSync(abs)) { add('back-fixture', at, `fixture ${rec.file} is gone - re-run \`backstruct fixtures\``); continue }
+      const digest = createHash('sha256').update(readFileSync(abs)).digest('hex')
+      if (digest !== rec.sha256) add('back-fixture', at, `fixture ${rec.file} does not match its receipt (${digest.slice(0, 12)} != ${rec.sha256.slice(0, 12)})`)
     }
     // back-target
     if (e.replace) {
@@ -267,6 +278,46 @@ ${deadRows || '<tr><td colspan="5">nothing retired yet</td></tr>'}
   console.log(`backstruct page: wrote ${htmlOut}`)
 }
 
+const FIXTURE_DIR = () => resolve(ROOT, flag('--dir', '.backstruct/fixtures'))
+function fixtureReceipt() {
+  const p = join(FIXTURE_DIR(), 'receipt.json')
+  try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return { fixtures: {} } }
+}
+
+// A fixture is the old version itself, materialized and digested. The receipt is
+// what makes it checkable offline: the artifact plus the digest it had when it
+// arrived. An unreachable past is a finding, not a skip.
+function fixtures(reg) {
+  const dir = FIXTURE_DIR()
+  mkdirSync(dir, { recursive: true })
+  const receipt = fixtureReceipt()
+  const findings = []
+  for (const e of reg.entries) {
+    for (const f of e.fixtures || []) {
+      const id = `${e.id}--${f.registry}`
+      const target = join(dir, id)
+      mkdirSync(target, { recursive: true })
+      const args = f.registry === 'npm' ? ['pack', f.spec, '--pack-destination', target, '--silent']
+        : f.registry === 'pypi' ? ['download', f.spec, '-d', target, '--no-deps', '-q']
+        : null
+      if (!args) { findings.push({ gate: 'back-fixture', where: e.id, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
+      const bin = f.registry === 'npm' ? 'npm' : 'pip'
+      const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8' })
+      if (r.status !== 0) { findings.push({ gate: 'back-fixture', where: e.id, msg: `cannot materialize ${f.registry}:${f.spec} - ${(r.stderr || r.stdout || r.error || 'no output').toString().trim().split('\n').filter(Boolean).pop()}` }); continue }
+      const file = readdirSync(target).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x)).pop()
+      if (!file) { findings.push({ gate: 'back-fixture', where: e.id, msg: `${bin} produced nothing for ${f.spec}` }); continue }
+      const digest = createHash('sha256').update(readFileSync(join(target, file))).digest('hex')
+      receipt.fixtures[`${e.id}:${f.registry}:${f.spec}`] = { file: relative(ROOT, join(target, file)), sha256: digest, resolvedAt: TODAY }
+      if (!JSON_OUT) console.log(`fixtures: ${e.id} <- ${f.registry}:${f.spec} (${file}, ${digest.slice(0, 12)})`)
+    }
+  }
+  writeFileSync(join(dir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`)
+  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return findings }
+  for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
+  console.log(`backstruct fixtures: ${Object.keys(receipt.fixtures).length} materialized, ${findings.length} finding(s)`)
+  return findings
+}
+
 function drift(reg) {
   const statePath = flag('--state')
   if (!statePath) die('drift needs --state <state-doc.md>')
@@ -306,5 +357,6 @@ switch (verb) {
   case 'retire': { const id = argv[argv.indexOf('retire') + 1]; if (!id) die('retire needs an id'); retire(loadRegistry(), id); break }
   case 'page': page(loadRegistry()); break
   case 'drift': { const f = drift(null); process.exit(f.length ? 1 : 0) }
+  case 'fixtures': { const f = fixtures(loadRegistry()); process.exit(f.length ? 1 : 0) }
   default: die(`unknown verb "${verb}" - check, plan, trace, retire, page`)
 }
