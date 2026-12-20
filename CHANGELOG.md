@@ -4,6 +4,10 @@ All notable changes to backstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [0.9.0] - 2026-12-20
+
+The first version meant to be installed. 0.1.0 through 0.2.8 were built and tested in place, and every fix in them is in this release; the entries below are the record of how it got here. What follows is what changed after 0.2.8, in the rounds that closed the gap between "passes its own gates" and "safe to hand to someone who will not read the source".
+
 ## [0.2.8] - 2026-12-20
 
 ### Fixed

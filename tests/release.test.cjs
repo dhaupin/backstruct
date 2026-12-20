@@ -55,3 +55,16 @@ test('a post that quotes its version, or comments it, still names the version', 
     assert.deepEqual(gates(root), { ok: true, findings: [] }, line)
   }
 })
+
+test('a release candidate is a version, in the notes and in the post', () => {
+  const root = repo({ version: '1.10.0-rc.1', changelog: '# Changelog\n\n## [1.10.0-rc.1] - 2026-12-19\n\n### Added\n\n- a thing\n' })
+  assert.deepEqual(gates(root), { ok: true, findings: [] })
+})
+
+test('a post for another version is not this version\'s announcement', () => {
+  const root = repo({ version: '1.10.0-rc.1', changelog: '# Changelog\n\n## [1.10.0-rc.1] - 2026-12-19\n\n### Added\n\n- a thing\n' })
+  fs.writeFileSync(path.join(root, 'docs', 'discussions', '2026-12-19-v1.10.0-rc.1.md'), '---\nversion: 1.10.0\n---\n')
+  const out = gates(root)
+  assert.equal(out.ok, false)
+  assert.match(out.findings[0].msg, /1\.10\.0-rc\.1/)
+})

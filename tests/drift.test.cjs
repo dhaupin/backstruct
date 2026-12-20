@@ -78,3 +78,14 @@ test('drift does not need a registry - a repo with no back.json can still drift'
   assert.match(r.stdout, /1 commit\(s\) behind HEAD/)
   assert.doesNotMatch(r.stderr, /no registry/)
 })
+
+test('a stone that names a release candidate matches a tree at that candidate', () => {
+  const root = repoWithHistory(1)
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 't', version: '1.10.0-rc.1' }))
+  git(root, 'add', '.')
+  git(root, 'commit', '-q', '-m', 'rc')
+  fs.writeFileSync(path.join(root, 'STATE.md'), `commit: ${sha(root, 'HEAD')}\nversion: 1.10.0-rc.1\n`)
+  const r = run(root, '--state', 'STATE.md')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /agrees with/)
+})

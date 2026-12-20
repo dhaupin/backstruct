@@ -66,7 +66,7 @@ Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daem
 
 ## 4. Annotations
 
-Form: `BACKSTRUCT: <id>` inside a comment, on one line, anywhere in a file matched by `scan`. One annotation may cover a contiguous block; the block's first and last line are its `code` locations.
+Form: `BACKSTRUCT: <id>` inside a comment, on one line, anywhere in a file matched by `scan`, after the comment marker its rule declares. A line scanner cannot see where a block ends, so the only location an annotation satisfies is the line it sits on: `code` names the lines that carry an annotation, not the extent of the code it describes. A scan MUST NOT follow symlinks and MUST NOT enter `node_modules` or `.git`; a `code` location that is a symlink MUST be reported as one rather than as a missing annotation.
 
 Two-directional rule, both halves normative:
 

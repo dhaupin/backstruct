@@ -74,7 +74,9 @@ The code-side half is a comment, on one line, anywhere in a file matched by `sca
 // BACKSTRUCT: profile-flag - reads --profile as --preset until 2.0.0
 ```
 
-One annotation may cover a contiguous block; the block's first and last line are its `code` locations. The rule runs in both directions, and both halves are enforced:
+A line scanner cannot see where a block of code ends, so the only location an annotation satisfies is the line it sits on: `code` names the lines that carry an annotation, not the extent of the code it describes. Listing the last line of a block is a finding, because there is no annotation there. The scan reads real files and does not follow symlinks, and it does not enter `node_modules` or `.git`; a `code` location that is a symlink says so instead of claiming the annotation is missing.
+
+The rule runs in both directions, and both halves are enforced:
 
 1. An annotation whose `id` has no entry fails as undeclared.
 2. An entry whose `code` locations no longer exist, or no longer carry the annotation, fails as stale.

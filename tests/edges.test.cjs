@@ -455,3 +455,49 @@ test('a bundle is written before the verdict, so a PASS always has its evidence'
   assert.ok(fs.existsSync(path.join(root, 'ev', 'manifest.json')))
   assert.match(r.stdout, /PASS/)
 })
+
+test('help is a request, not an error, and it says where the format lives', () => {
+  const long = raw('--help')
+  const short = raw('-h')
+  assert.equal(long.status, 0)
+  assert.equal(short.status, 0)
+  assert.equal(short.stdout, long.stdout, '-h is the same request as --help')
+  assert.match(long.stdout, /docs\.creadev\.org\/backstruct\//)
+  assert.match(long.stdout, /no verb: runs check/)
+})
+
+test('the first error a stranger sees names where to read the format', () => {
+  const root = tmp()
+  const r = raw('check', '--root', root)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /no registry at/)
+  assert.match(r.stderr, /docs\.creadev\.org\/backstruct\/registry\//)
+})
+
+test('a code location that is a symlink says so instead of "no annotation"', () => {
+  const root = repo({ entries: [entry({ code: ['lib/link.mjs'], proof: 'lib/real.mjs' })] },
+    { 'lib/real.mjs': '// BACKSTRUCT: legacy-thing\n' })
+  fs.symlinkSync(path.join(root, 'lib', 'real.mjs'), path.join(root, 'lib', 'link.mjs'))
+  const r = run(root, 'check')
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /lib\/link\.mjs is a symlink - the scan does not follow links/)
+  assert.doesNotMatch(r.stdout, /no BACKSTRUCT: legacy-thing annotation in lib\/link\.mjs/)
+})
+
+test('a root that is a file or missing is an environment error, not a clean tree', () => {
+  const root = repo()
+  const asFile = raw('check', '--root', path.join(root, 'back.json'))
+  assert.equal(asFile.status, 2)
+  assert.match(asFile.stderr, /is a file, not a directory/)
+  const missing = raw('check', '--root', path.join(root, 'nope'))
+  assert.equal(missing.status, 2)
+  assert.match(missing.stderr, /does not exist/)
+})
+
+test('a registry that is a directory says so in one sentence', () => {
+  const root = repo()
+  const r = raw('check', '--root', root, '--registry', 'lib')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /is a directory - a registry is one JSON file/)
+  assert.doesNotMatch(r.stderr, /EISDIR/)
+})

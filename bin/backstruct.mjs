@@ -12,7 +12,7 @@ const argv = process.argv.slice(2)
 // One table of flags: a value flag, a switch, or a verb. An unknown flag is a
 // usage error, because a typo (`--evidance`) must not produce a clean run.
 const VALUE_FLAGS = new Set(['--root', '--registry', '--dir', '--evidence', '--state', '--max-behind', '--md', '--html', '--changelog', '--discussions', '--pkg', '--approver', '--decision', '--by', '--why', '--today', '--version'])
-const SWITCH_FLAGS = new Set(['--json', '--force', '--help'])
+const SWITCH_FLAGS = new Set(['--json', '--force', '--help', '-h'])
 const WANTS_JSON = argv.some((a) => a === '--json' || a.startsWith('--json='))
 
 // The call's fault is usage (2); the tree's fault is a finding (1). Both are
@@ -73,10 +73,13 @@ if (flag('--version') === true && positional.length === 0) {
 }
 if (flag('--version') === true) usage('--version needs a value here - the bare flag prints the tool version')
 
-if (has('--help') || verb === 'help') {
+if (has('--help') || has('-h') || verb === 'help') {
   console.log(`backstruct - the rewind schema (SPEC 1)
 
 usage: backstruct <verb> [--root DIR] [--registry back.json] [--version X.Y.Z] [--json]
+       backstruct            (no verb: runs check)
+
+docs: https://docs.creadev.org/backstruct/ - the registry format, the gates, and the CLI
 
 verbs:
   check                 the seven gates; exit 1 on findings
@@ -182,7 +185,8 @@ function shape(reg) {
 }
 
 function loadRegistry() {
-  if (!existsSync(REGISTRY)) die(`no registry at ${REGISTRY} - SPEC 1 section 2`)
+  if (!existsSync(REGISTRY)) die(`no registry at ${REGISTRY} - SPEC 1 section 2, and the format is at https://docs.creadev.org/backstruct/registry/`)
+  if (statSync(REGISTRY).isDirectory()) die(`${REGISTRY} is a directory - a registry is one JSON file`)
   let raw
   try { raw = readFileSync(REGISTRY, 'utf8') } catch (e) { die(`cannot read ${REGISTRY} (${e.message})`) }
   // A byte-order mark is an editor's signature, not part of the JSON.
@@ -206,6 +210,9 @@ const projectVersion = () => {
   return '0.0.0'
 }
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
+// The same shape found inside a document. A release candidate is a version, and
+// truncating one to its release made a matching stone look wrong.
+const SEMVER_SRC = String.raw`(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)`
 const semver = (v) => {
   const m = SEMVER_RE.exec(String(v ?? '').trim())
   return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] || ''] : null
@@ -334,6 +341,9 @@ function gates(reg) {
       const rel = loc.split(':')[0]
       const path = join(ROOT, rel)
       if (!existsSync(path)) { add('back-code', at, `code location ${loc} does not exist`); continue }
+      // The scan walks real files and refuses to follow links, so an annotation
+      // behind one is invisible. Say that instead of "no annotation here".
+      if (lstatSync(path).isSymbolicLink()) { add('back-code', at, `code location ${loc} is a symlink - the scan does not follow links, so name the file it points at`); continue }
       // A directory entry owns everything under it, and the registry's scan
       // globs need not cover it (a shell script is not a module) - so look
       // there directly instead of consulting the glob scan.
@@ -708,7 +718,7 @@ function release() {
   let cl = ''
   try { cl = readFileSync(join(ROOT, clRel), 'utf8') } catch { add('release-changelog', clRel, 'no changelog - a published version with no notes is a version nobody can trust or find') }
   if (cl) {
-    const top = cl.match(/^##\s*\[?(\d+\.\d+\.\d+)\]?\s*-\s*(\d{4}-\d{2}-\d{2})/m)
+    const top = cl.match(new RegExp(`^##\\s*\\[?${SEMVER_SRC}\\]?\\s*-\\s*(\\d{4}-\\d{2}-\\d{2})`, 'm'))
     if (!top) add('release-changelog', clRel, 'no dated version heading (## [x.y.z] - YYYY-MM-DD)')
     else if (version && top[1] !== version) add('release-changelog', clRel, `top heading is ${top[1]}, the package is ${version}`)
     const un = cl.match(/^##\s*\[?Unreleased\]?\s*$/m)
@@ -728,7 +738,7 @@ function release() {
     if (!hit) add('release-post', discRel, `no post for v${version} - every version gets an announcement`)
     else {
       const body = readFileSync(join(resolve(ROOT, discRel), hit), 'utf8')
-      const said = (body.match(/^version:\s*["'`]?v?(\d+\.\d+\.\d+)["'`]?\s*(?:#.*)?$/m) || [])[1]
+      const said = (body.match(new RegExp(`^version:\\s*["'\`]?v?${SEMVER_SRC}["'\`]?\\s*(?:#.*)?$`, 'm')) || [])[1]
       if (!said) add('release-post', `${discRel}/${hit}`, 'the post names no version in its frontmatter - a post that does not claim a version cannot be the announcement for one')
       else if (said !== version) add('release-post', `${discRel}/${hit}`, `the post says ${said}, the package is ${version}`)
     }
@@ -753,7 +763,7 @@ function drift() {
   const findings = []
   const add = (gate, msg) => findings.push({ gate, where: statePath, msg })
   const commit = (doc.match(/^\s*(?:stone\s+)?commit:?\s*["'`]?([0-9a-f]{7,40})["'`]?/mi) || [])[1]
-  const version = (doc.match(/^\s*version:?\s*["'`]?v?(\d+\.\d+\.\d+)["'`]?/mi) || [])[1]
+  const version = (doc.match(new RegExp(`^\\s*version:?\\s*["'\`]?v?${SEMVER_SRC}`, 'mi')) || [])[1]
   if (!commit) add('drift-provenance', 'the state doc names no commit - a stone that cannot be compared cannot be trusted')
   if (!version) add('drift-provenance', 'the state doc names no version')
   if (commit) {
@@ -781,6 +791,9 @@ function drift() {
 // drift is about a state doc, not a registry: a repo with no back.json can
 // still have a stone that has drifted. Load the registry only where it is used.
 function run() {
+  // A root that is a file walks to nothing, and nothing is a clean tree.
+  if (!existsSync(ROOT)) die(`--root ${ROOT} does not exist - the root is the tree to read`)
+  if (!statSync(ROOT).isDirectory()) die(`--root ${ROOT} is a file, not a directory - the root is the tree to read`)
   switch (verb) {
   case 'check': {
     const reg = loadRegistry()

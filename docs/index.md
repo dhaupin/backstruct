@@ -23,7 +23,7 @@ It exists because legacy is not usually removed - it is forgotten. A flag stays 
 ## Adopt it in four steps
 
 ```bash
-npm i -D github:dhaupin/backstruct
+npm i -D backstruct
 # write back.json: spec, project, untilScheme, scan, and empty lists
 node bin/backstruct.mjs check        # seven gates; an empty registry passes
 node bin/backstruct.mjs page         # writes back/index.md

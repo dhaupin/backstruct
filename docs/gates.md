@@ -32,6 +32,8 @@ Prereleases sort below their release, so `1.0.0-rc.1` has not reached a `until: 
 
 Each kind also carries one field of its own, and the gate that owns the subject enforces it rather than a gate of its own: a `surface` needs `deprecatedIn` and a `data` move needs `from`/`to` (`back-dates`); a `key` needs `migration` (`back-proof`); a `shim` needs `code` (`back-code`); a `rename` needs `replace` (`back-target`); an `alias` needs `resolves` (`back-silent-alias`). A record missing its kind's field cannot be checked, so it is a finding, not a warning.
 
+A `code` location that is a symlink is its own finding: the scan reads real files and does not follow links, so the annotation behind one is invisible, and saying "no annotation" would send you looking for something that is there.
+
 `back-code` runs in both directions, which is the property that makes the registry a claim instead of a list. It also accepts a directory in `code`: the entry then owns every file under it, and one annotation anywhere beneath is enough. That is how a fixture tree or a shell script carries a claim without a `scan` glob that reaches it. A file the scan matches but cannot read is a finding too: a skipped file is an annotation nobody checked.
 
 `back-proof` checks that the proof file exists, and that a declared fixture still matches the receipt of the run that materialized it. It cannot know whether the proof still tests the old shape, so a proof that exists but asserts nothing is a review matter. The gate refuses the easy lie, not every lie.

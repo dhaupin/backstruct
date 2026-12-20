@@ -80,6 +80,7 @@ Every verb reads the same switch set. A flag a verb does not use is ignored, nev
 | flag | verb | what it changes |
 | --- | --- | --- |
 | `--root <dir>` | all | the tree to read (default `.`) |
+| `--help`, `-h` | all | print the verbs and flags and exit 0; `backstruct help` is the same |
 | `--registry <file>` | registry verbs | the registry to read (default `back.json` under `--root`) |
 | `--dir <dir>` | `fixtures`, `check` | where fixture receipts live (default `.backstruct/fixtures`) |
 | `--evidence <dir>` | `check` | write the audit bundle: `manifest.json` and `SHA256SUMS` (empty, or a previous bundle) |

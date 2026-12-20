@@ -9,7 +9,7 @@ Four steps take an empty registry to a green check. Each one is a command, and e
 ## 1. Install it
 
 ```bash
-npm i -D github:dhaupin/backstruct
+npm i -D backstruct
 npx backstruct check
 ```
 
