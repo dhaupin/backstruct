@@ -148,6 +148,8 @@ function loadRegistry() {
   if (!existsSync(REGISTRY)) die(`no registry at ${REGISTRY} - SPEC 1 section 2`)
   let raw
   try { raw = readFileSync(REGISTRY, 'utf8') } catch (e) { die(`cannot read ${REGISTRY} (${e.message})`) }
+  // A byte-order mark is an editor's signature, not part of the JSON.
+  if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1)
   let reg
   try { reg = JSON.parse(raw) } catch (e) { die(`${REGISTRY} is not valid JSON (${e.message})`) }
   if (!reg || typeof reg !== 'object' || Array.isArray(reg)) die(`${REGISTRY}: the registry is not an object`)

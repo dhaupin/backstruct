@@ -80,6 +80,14 @@ test('a refusal is JSON on stdout when --json is set, and prose on stderr when i
   assert.equal(asProse.stdout, '')
 })
 
+test('a registry saved with a byte-order mark still loads', () => {
+  const root = repo({ entries: [entry()] })
+  const p = path.join(root, 'back.json')
+  fs.writeFileSync(p, `\ufeff${fs.readFileSync(p, 'utf8')}`)
+  const r = run(root, 'check')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+})
+
 test('a registry that is not an object, or whose lists are not lists, is refused', () => {
   const notObject = tmp()
   fs.writeFileSync(path.join(notObject, 'back.json'), '[]')
