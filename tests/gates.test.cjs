@@ -75,3 +75,11 @@ test('a directory code entry with no annotation under it fails', () => {
     { 'labs/fixtures/m.sh': '#!/bin/sh\n' })
   assert.match(JSON.stringify(gates(root)), /no BACKSTRUCT: legacy-thing annotation under labs\/fixtures\//)
 })
+test('an id the annotation grammar cannot express fails back-id', () => {
+  const root = repo({ entries: [entry({ id: 'Legacy Thing' })] }, { 'lib/a.mjs': '// BACKSTRUCT: Legacy Thing\nexport {}\n' })
+  assert.match(JSON.stringify(gates(root)), /back-id.*not annotatable/)
+})
+test('a tombstone id with a colon fails back-id', () => {
+  const root = repo({ tombstones: [{ id: 'dead:flag', kind: 'surface', what: '--dead', replace: '--new', died: '1.9.0' }] })
+  assert.match(JSON.stringify(gates(root)), /back-id/)
+})

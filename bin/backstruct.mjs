@@ -87,7 +87,10 @@ function gates(reg) {
   const deadWhat = new Set(reg.tombstones.map((t) => String(t.what ?? '').trim()))
   const annotations = scanAnnotations(reg)
 
+  const ID_OK = /^[a-z0-9][a-z0-9._-]*$/
   for (const e of reg.entries) {
+    if (!ID_OK.test(String(e.id ?? ''))) add('back-id', `back.json:${e.id}`, `id "${e.id}" is not annotatable - BACKSTRUCT: matches lowercase letters, digits, dot, dash, underscore; anything else makes the annotation unwritable and the missing-annotation gate blame the code`)
+
     const at = `${relOf(REGISTRY)}:${e.id}`
     // back-dates
     if (!e.until) add('back-dates', at, 'no until - an entry without a death date is not legacy, it is the product')
@@ -142,6 +145,8 @@ function gates(reg) {
   for (const a of annotations) if (!ids.has(a.id) && !dead.has(a.id)) add('back-code', a.where, `BACKSTRUCT: ${a.id} has no entry`)
 
   for (const t of reg.tombstones) {
+    if (!ID_OK.test(String(t.id ?? ''))) add('back-id', `back.json:${t.id}`, `id "${t.id}" is not annotatable - lowercase letters, digits, dot, dash, underscore only`)
+
     const at = `${relOf(REGISTRY)}:${t.id} (tombstone)`
     if (!t.died) add('back-tombstone', at, 'no died version')
     if (!('replace' in t) || t.replace === null || String(t.replace).trim() === '') add('back-tombstone', at, 'no replace - a tombstone must say what took its place')
