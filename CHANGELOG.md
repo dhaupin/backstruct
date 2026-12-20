@@ -8,6 +8,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 The first version meant to be installed. 0.1.0 through 0.2.8 were built and tested in place, and every fix in them is in this release; the entries below are the record of how it got here. What follows is what changed after 0.2.8, in the rounds that closed the gap between "passes its own gates" and "safe to hand to someone who will not read the source".
 
+### Changed
+
+- `-h` is `--help`. The flag a person types first was the one flag the tool refused, and the refusal arrived as an unknown-verb error. The help text also names the docs and says what a bare invocation does: it runs `check`.
+- `--root` must be a directory that exists. A root that pointed at a file walked to nothing, and nothing is a clean tree, so a typo in a CI variable read as PASS. A `--registry` that is a directory says so in one sentence instead of printing `EISDIR`.
+- `plan` lists every reason `retire` would refuse, not just the first it noticed: no `replace`, a proof that still runs, a date that is not due, and an early death with no `decision`. It used to report `blocked: null` - retirable now - for an entry `retire` refused on the next command.
+- A `code` location that is a symlink is reported as one. The scan does not follow links, so the annotation behind one is invisible; saying "no annotation here" sent you looking for something that was there.
+- `page`, `fixtures` and the evidence bundle refuse a path that is a file where a directory belongs, by name and exit 2. They used to surface it as `internal error: ENOTDIR ... this is a bug in backstruct`, which it is not.
+
+### Fixed
+
+- A prerelease is a version. `release` and `drift` truncated `1.0.0-rc.1` to `1.0.0`, so a tree at a candidate could not have a matching changelog heading, announcement, or stone. One version pattern, prerelease and build metadata included, everywhere a version is read.
+- `retire` keeps the `decision` the entry already recorded. It asked for `--decision` and wrote only what the flag carried, so retiring an entry that had already argued for its own death produced a tombstone with `decision: null` and spliced the entry out - the justification was lost at the moment it mattered most.
+- `release` refuses a manifest with no version. `undefined === undefined` made the comparison pass, and the verb printed `undefined has a dated changelog entry and an announcement` with exit 0: a release gate that passed on the one tree it could not check.
+- `back-target` refuses a `replace` that names the entry's own id. A replacement new work can use instead is by definition something else.
+
+### Docs
+
+- The SPEC, `docs/registry.md` and the landing copy said one annotation may cover a contiguous block and that the block's last line is a `code` location. A line scanner cannot see where a block ends, so that was a promise `check` never kept - listing the last line was a finding. All three say what the scan does now, including that it does not follow symlinks and does not enter `node_modules` or `.git`.
+- The README gained the install line a first published version needs, lost a demo path that only existed after you had installed the package, and lost a claim about this repo's registry that stopped being true when its last entry was retired.
+
 ## [0.2.8] - 2026-12-20
 
 ### Fixed
