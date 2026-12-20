@@ -22,7 +22,11 @@ function repo() {
   fs.writeFileSync(path.join(root, 'oldpkg', 'index.js'), 'module.exports = 1\n// BACKSTRUCT: legacy-thing\n')
   return root
 }
-const run = (root, ...args) => spawnSync(process.execPath, [BIN, ...args, '--root', root, '--version', '1.10.0', '--json'], { encoding: 'utf8' })
+// The suite rides `npm publish` via prepublishOnly, and npm exports its own
+// config to lifecycle scripts: a dry-run would make the nested pack a no-op.
+const env = { ...process.env }
+for (const k of Object.keys(env)) if (k.startsWith('npm_config_') || k.startsWith('npm_lifecycle_')) delete env[k]
+const run = (root, ...args) => spawnSync(process.execPath, [BIN, ...args, '--root', root, '--version', '1.10.0', '--json'], { encoding: 'utf8', env })
 const findings = (root) => JSON.parse(run(root, 'check').stdout).findings.map((f) => `${f.gate} ${f.msg}`).join('\n')
 
 test('a declared fixture with no receipt is a finding, not a skip', () => {
@@ -48,4 +52,12 @@ test('a fixture that changed under its receipt fails the gate', () => {
   const file = path.join(root, receipt.fixtures['legacy-thing:npm:./oldpkg'].file)
   fs.writeFileSync(file, 'tampered')
   assert.match(findings(root), /does not match its receipt/)
+})
+
+test('an ambient npm dry-run does not turn materialization into a no-op', () => {
+  const root = repo()
+  const r = spawnSync(process.execPath, [BIN, 'fixtures', '--root', root, '--version', '1.10.0', '--json'], { encoding: 'utf8', env: { ...env, npm_config_dry_run: 'true' } })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  const receipt = JSON.parse(fs.readFileSync(path.join(root, '.backstruct', 'fixtures', 'receipt.json'), 'utf8'))
+  assert.ok(receipt.fixtures['legacy-thing:npm:./oldpkg'], 'the artifact was really packed')
 })

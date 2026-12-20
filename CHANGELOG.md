@@ -20,6 +20,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 - `fixtures` refuses a `spec` shaped like a flag (`--registry=...`) and passes the spec to `npm pack` after `--`, so a registry entry can never become an argument.
 - `retire` writes through a symlinked registry instead of replacing the link with a regular file.
 - Any unexpected internal error exits 2 with one sentence and a report link, never a stack trace; `BACKSTRUCT_DEBUG=1` restores the stack.
+- `prepublishOnly` runs the tests and `sync:check`, so the battery rides every `npm publish` instead of being remembered.
+- `fixtures` does not inherit an ambient `npm_config_dry_run`: a publish dry run exported to lifecycle scripts turned materialization into a silent no-op, and `npm publish --dry-run` failed its own battery.
 
 ## [0.2.2] - 2026-12-20
 

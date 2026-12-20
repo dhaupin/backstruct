@@ -47,7 +47,8 @@
     "docs": "cd docs && bundle exec jekyll build",
     "update": "coreforge update",
     "update:check": "coreforge update --check",
-    "lint:packs": "packstruct lint packs/"
+    "lint:packs": "packstruct lint packs/",
+    "prepublishOnly": "npm test && npm run sync:check"
   },
   "devDependencies": {
     "coreforge": "^1.9.0",

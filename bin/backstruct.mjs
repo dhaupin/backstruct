@@ -527,7 +527,11 @@ function fixtures(reg) {
         : null
       if (!args) { findings.push({ gate: 'back-fixture', where: e.id, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
       const bin = f.registry === 'npm' ? 'npm' : 'pip'
-      const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8' })
+      // A fixture is a write verb: inheriting an ambient `npm publish --dry-run`
+      // would turn materialization into a silent no-op.
+      const env = { ...process.env }
+      delete env.npm_config_dry_run
+      const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', env })
       if (r.status !== 0) { findings.push({ gate: 'back-fixture', where: e.id, msg: `cannot materialize ${f.registry}:${f.spec} - ${(r.stderr || r.stdout || r.error || 'no output').toString().trim().split('\n').filter(Boolean).pop()}` }); continue }
       const file = readdirSync(target).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x)).pop()
       if (!file) { findings.push({ gate: 'back-fixture', where: e.id, msg: `${bin} produced nothing for ${f.spec}` }); continue }
