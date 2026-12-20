@@ -4,6 +4,14 @@ All notable changes to backstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [0.2.7] - 2026-12-20
+
+### Fixed
+
+- `scan[].comment` is read. The field was documented - "the comment form is the scan rule's business" - and never used: the scan matched `BACKSTRUCT:` anywhere on a line, so a rule could declare `#` for Python and still find the token inside a string literal. The marker is required now (a rule that does not say where a claim lives cannot tell a comment from a string) and enforced: it must appear before the token on the line.
+- A field the tool renders must be a string. `proof` as an object reached `.split()` and surfaced as an internal error - the one thing this tool promises never to do with a bad registry. `what`, `why`, `owner` and `replace` accepted numbers and objects, which render as `[object Object]` on `/back` and in `trace --json`. The loader refuses a non-string in every field it renders, with `null` still meaning "nothing here" for a key move's `replace`.
+- `code` must be an array of locations, not an array of anything: `code: [5]` passed the old shape check. `resolves` and `userFacing` must be booleans - `resolves: "yes"` is not a claim about silence.
+
 ## [0.2.6] - 2026-12-20
 
 ### Changed

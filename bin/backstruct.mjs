@@ -116,6 +116,11 @@ const ARITY = { check: 1, plan: 1, page: 1, fixtures: 1, drift: 1, release: 1, t
 if (ARITY[verb] && positional.length > ARITY[verb]) usage(`unexpected argument "${positional[ARITY[verb]]}" after ${verb}`)
 
 const ID_RE = /^[a-z][a-z0-9-]{2,40}$/
+// Every field the tool renders, compares or hands to a shell is a string. A
+// number or an object in one of them renders as [object Object] in the page and
+// reached .split() in the proof check before this list existed.
+const STRING_FIELDS = ['what', 'why', 'owner', 'replace', 'since', 'until', 'deprecatedIn', 'from', 'to', 'proof', 'migration', 'died', 'decision', 'retiredBy']
+
 const KINDS = ['alias', 'rename', 'key', 'surface', 'shim', 'data', 'artifact']
 
 // SPEC 1 section 2 is the registry's grammar, and every gate reads the registry:
@@ -131,6 +136,7 @@ function shape(reg) {
   if (!['semver', 'date'].includes(reg.untilScheme)) bad(`untilScheme "${reg.untilScheme}" is not semver or date`)
   reg.scan.forEach((rule, i) => {
     if (!rule || typeof rule !== 'object' || typeof rule.glob !== 'string' || !rule.glob) bad(`scan[${i}] has no glob - an annotation nobody scans for is invisible`)
+    if (typeof rule.comment !== 'string' || !rule.comment) bad(`scan[${i}] has no comment marker - an annotation inside a string literal is not a claim, and this rule cannot tell them apart`)
     const glob = rule.glob
     // The engine understands * within a segment and ** across them. Anything
     // else (?, [], {}, !, ..) would be taken literally and match nothing, which
@@ -149,7 +155,11 @@ function shape(reg) {
     if (!KINDS.includes(e.kind)) bad(`${where}: kind ${JSON.stringify(e.kind)} is not one of ${KINDS.join(', ')}`)
     if (!e.what) bad(`${where}: no what - the record does not say what the thing is`)
     if (!e.owner) bad(`${where}: no owner - a record with nobody behind it cannot be approved`)
-    if (e.code !== undefined && !Array.isArray(e.code)) bad(`${where}: code must be an array of locations`)
+    // null is the schema's way of saying "nothing here" (a key move's replace), and every gate reads it that way
+    for (const k of STRING_FIELDS) if (e[k] !== undefined && e[k] !== null && typeof e[k] !== 'string') bad(`${where}: ${k} must be a string, not ${JSON.stringify(e[k])}`)
+    if (e.resolves !== undefined && typeof e.resolves !== 'boolean') bad(`${where}: resolves must be true or false, not ${JSON.stringify(e.resolves)}`)
+    if (e.userFacing !== undefined && typeof e.userFacing !== 'boolean') bad(`${where}: userFacing must be true or false, not ${JSON.stringify(e.userFacing)}`)
+    if (e.code !== undefined && (!Array.isArray(e.code) || e.code.some((c) => typeof c !== 'string' || !c))) bad(`${where}: code must be an array of locations`)
     if (e.fixtures !== undefined) {
       if (!Array.isArray(e.fixtures)) bad(`${where}: fixtures must be an array of { registry, spec }`)
       e.fixtures.forEach((f, j) => {
@@ -164,6 +174,7 @@ function shape(reg) {
     if (!t || typeof t !== 'object' || Array.isArray(t)) bad(`tombstones[${i}] is not an object`)
     const where = `tombstones[${i}]${t.id ? ` (${t.id})` : ''}`
     if (typeof t.id !== 'string' || !ID_RE.test(t.id)) bad(`${where}: id ${JSON.stringify(t.id)} must match [a-z][a-z0-9-]{2,40}`)
+    for (const k of STRING_FIELDS) if (t[k] !== undefined && t[k] !== null && typeof t[k] !== 'string') bad(`${where}: ${k} must be a string, not ${JSON.stringify(t[k])}`)
     if (dead.has(t.id)) bad(`${where}: duplicate tombstone - a tombstone is written once, never re-added`)
     dead.add(t.id)
     if (t.kind !== undefined && !KINDS.includes(t.kind)) bad(`${where}: kind ${JSON.stringify(t.kind)} is not one of ${KINDS.join(', ')}`)
@@ -272,7 +283,12 @@ function scanAnnotations(reg) {
         if (rel.endsWith('.md') && /^\s*```/.test(line)) { fence = !fence; return }
         if (fence) return
         const prose = rel.endsWith('.md') ? line.replace(/`[^`]*`/g, '') : line
-        for (const m of prose.matchAll(/BACKSTRUCT(-TOMBSTONE)?:\s*([a-z][a-z0-9-]{2,40})/g)) found.push({ id: m[2], tomb: Boolean(m[1]), where: `${rel}:${i + 1}` })
+        for (const m of prose.matchAll(/BACKSTRUCT(-TOMBSTONE)?:\s*([a-z][a-z0-9-]{2,40})/g)) {
+          // The rule's marker has to appear before the token: a claim lives in a
+          // comment, and a string that happens to contain one is not a claim.
+          if (!prose.slice(0, m.index).includes(rule.comment)) continue
+          found.push({ id: m[2], tomb: Boolean(m[1]), where: `${rel}:${i + 1}` })
+        }
       })
     }
   }

@@ -40,6 +40,8 @@ Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daem
 }
 ```
 
+**Scan rules.** Each rule is `{ glob, comment }` and both are required. The glob grammar is `*` within a segment and `**` as a segment of its own; any other character (`?`, `[]`, `{}`, `!`) or a `**` inside a segment is refused rather than taken literally, because a rule that matches nothing is indistinguishable from a clean tree. `comment` is the marker a claim must follow on its line: the scan reads a line, not a parse tree, so the marker is what separates an annotation from a name that happens to appear in the text.
+
 **Entry fields.** `id` MUST match `^[a-z][a-z0-9-]{2,40}$` and be unique. `kind` MUST be one of the seven. `what` and `replace` are the before/after pair (`replace: null` means "nothing replaces it; it just goes"). `since` and `until` use the project's `untilScheme`. `why` is one sentence a newcomer can act on. `proof` names a runnable check. `code` lists the locations that carry the annotation (or the shim's files); a `path:line` entry is checked at that line, and a directory entry owns everything under it. `owner` is required. `approver` and `decision` are required for retirement evidence (section 7), optional while the entry is live.
 
 `until` MUST be present. **An entry without a death date is not legacy, it is the product** - the gate refuses it.

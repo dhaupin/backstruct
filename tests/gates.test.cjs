@@ -14,7 +14,7 @@ test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: 
 
 function repo(registry, files = {}) {
   const root = tmp()
-  const base = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs' }], entries: [], tombstones: [] }
+  const base = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }], entries: [], tombstones: [] }
   fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ ...base, ...registry }, null, 2))
   for (const [rel, body] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
@@ -132,7 +132,7 @@ test('findings are ordered by place, so two runs print the same bytes', () => {
   assert.deepEqual(where, [...where].sort())
 })
 test('an annotation inside a markdown fence or an inline span is an example, not a claim', () => {
-  const root = repo({ scan: [{ glob: 'docs/*.md' }] },
+  const root = repo({ scan: [{ glob: 'docs/*.md', comment: '<!--' }] },
     { 'docs/guide.md': '```js\n// BACKSTRUCT: sample-thing\n```\n\nWrite `BACKSTRUCT: other-thing` in the code.\n\n<!-- BACKSTRUCT: real-thing -->\n' })
   const text = JSON.stringify(gates(root))
   assert.doesNotMatch(text, /sample-thing has no entry/)
@@ -172,7 +172,7 @@ test('a code location with a line number is checked at that line', () => {
   const root = tmp()
   fs.mkdirSync(path.join(root, 'lib'))
   fs.writeFileSync(path.join(root, 'lib', 'a.mjs'), 'export {}\n// BACKSTRUCT: legacy-thing\n')
-  const reg = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs' }], tombstones: [],
+  const reg = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }], tombstones: [],
     entries: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs:2'], owner: '@x' }] }
   fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg))
   assert.equal(run(root, 'check').status, 0)
@@ -187,7 +187,7 @@ test('a directory is not a proof unless it carries a page', () => {
   const root = tmp()
   fs.mkdirSync(path.join(root, 'lib'))
   fs.writeFileSync(path.join(root, 'lib', 'a.mjs'), '// BACKSTRUCT: legacy-thing\n')
-  const reg = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs' }], tombstones: [],
+  const reg = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }], tombstones: [],
     entries: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib', code: ['lib/a.mjs'], owner: '@x' }] }
   fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg))
   assert.match(run(root, 'check').stdout, /is a directory with no index\.md/)

@@ -29,7 +29,7 @@ nav_order: 3
 | `spec` | the spec version the tree speaks; the loader refuses anything but `1` |
 | `project` | the name the generated pages and the evidence bundle carry |
 | `untilScheme` | `semver` or `date`, one per project and never mixed |
-| `scan` | the glob and comment-form pairs the annotation scan walks. The glob grammar is `*` within a segment and `**` as a segment of its own - nothing else. `?`, `[]`, `{}`, `!` and `..` are refused, because a rule that matches nothing is indistinguishable from a clean tree |
+| `scan` | the glob and comment-form pairs the annotation scan walks. Both are required: a glob nobody scans is invisible, and a rule that does not say where a claim lives cannot tell a comment from a string. The glob grammar is `*` within a segment and `**` as a segment of its own - nothing else. `?`, `[]`, `{}`, `!` and `..` are refused, because a rule that matches nothing is indistinguishable from a clean tree |
 | `entries` | what the project still carries, each with an `until` |
 | `tombstones` | what the project has retired, each with a `died` version |
 
@@ -99,7 +99,7 @@ The code-side half of a record is a comment on one line, in a file matched by `s
 // BACKSTRUCT: profile-flag - reads --profile as --preset until 2.0.0
 ```
 
-The comment form is the scan rule's business, not the tool's: `//` for JavaScript, `#` for shell and Python, `<!--` for markdown. One annotation may cover a contiguous block, and the block's first and last line are the entry's `code` locations.
+The comment form is the scan rule's business, not the tool's: `//` for JavaScript, `#` for shell and Python, `<!--` for markdown. The rule enforces it - the marker has to appear before the token on the line - so a name that appears in a string with no comment around it is text, not a claim. A line scanner cannot see further than that: a string that contains the whole comment form reads as a comment, and no rule will save you from quoting the annotation. One annotation may cover a contiguous block, and the block's first and last line are the entry's `code` locations.
 
 The rule runs in both directions:
 

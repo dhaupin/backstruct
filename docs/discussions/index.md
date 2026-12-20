@@ -20,6 +20,7 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 
 | version | date | title |
 | --- | --- | --- |
+| [0.2.7](/backstruct/discussions/announcing-v0.2.7/) | 2026-12-20 | The fields the loader did not read |
 | [0.2.6](/backstruct/discussions/announcing-v0.2.6/) | 2026-12-20 | Three surfaces that claimed more than they did |
 | [0.2.5](/backstruct/discussions/announcing-v0.2.5/) | 2026-12-20 | The precision a record claims |
 | [0.2.4](/backstruct/discussions/announcing-v0.2.4/) | 2026-12-20 | Every date, not just the deadline |

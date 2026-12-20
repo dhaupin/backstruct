@@ -13,7 +13,7 @@ const dirs = []
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-dates-')); dirs.push(d); return d }
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }) })
 
-const base = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs' }], entries: [], tombstones: [] }
+const base = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }], entries: [], tombstones: [] }
 const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs'], owner: '@x', ...over })
 
 function repo(registry = {}, files = { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n' }) {

@@ -13,7 +13,7 @@ const dirs = []
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-edge-')); dirs.push(d); return d }
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }) })
 
-const base = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs' }], entries: [], tombstones: [] }
+const base = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }], entries: [], tombstones: [] }
 const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs'], owner: '@x', ...over })
 const tree = { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing - old flag\nexport {}\n' }
 
@@ -123,6 +123,24 @@ test('two entries with one id, or two tombstones, are refused', () => {
   const dead = { id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', died: '1.9.0' }
   const twiceDead = repo({ entries: [], tombstones: [dead, dead] })
   assert.match(raw('check', '--root', twiceDead).stderr, /duplicate tombstone/)
+})
+
+test('a field the tool renders must be a string, and null still means absent', () => {
+  const err = (over) => raw('check', '--root', repo({ entries: [entry(over)] })).stderr
+  assert.match(err({ what: 5 }), /what must be a string, not 5/)
+  assert.match(err({ owner: ['@x'] }), /owner must be a string/)
+  assert.match(err({ why: { a: 1 } }), /why must be a string/)
+  assert.match(err({ code: [5] }), /code must be an array of locations/)
+  assert.match(err({ resolves: 'yes' }), /resolves must be true or false/)
+  // proof as an object used to reach .split() and surface as an internal error
+  const proof = raw('check', '--root', repo({ entries: [entry({ proof: { a: 1 } })] }))
+  assert.equal(proof.status, 2)
+  assert.match(proof.stderr, /proof must be a string/)
+  assert.doesNotMatch(proof.stderr, /internal error/)
+
+  // a key move's replace may be null: the key is gone, which is a claim, not a type error
+  const gone = raw('check', '--root', repo({ entries: [entry({ kind: 'key', replace: null, migration: 'lib/m.mjs' })] }))
+  assert.equal(gone.status, 0, gone.stderr + gone.stdout)
 })
 
 test('a kind outside the closed set, or a record with no what or owner, is refused', () => {
@@ -378,17 +396,33 @@ test('fixtures that are not an array are refused, not an internal error', () => 
 
 test('a glob the engine cannot read is refused instead of matching nothing', () => {
   for (const glob of ['lib/*.{mjs,js}', '!lib/a.mjs', '../outside/*.mjs', 'lib/**a/*.mjs', '/etc/*.mjs', 'lib/?.mjs']) {
-    const root = repo({ scan: [{ glob }], entries: [entry()] })
+    const root = repo({ scan: [{ glob, comment: '//' }], entries: [entry()] })
     const r = run(root, 'check')
     assert.equal(r.status, 2, `${glob} was accepted`)
     assert.match(r.stderr, /glob/)
   }
 })
 
+test('a claim lives in a comment, and the rule has to say which marker', () => {
+  assert.match(raw('check', '--root', repo({ scan: [{ glob: 'lib/*.mjs' }], entries: [entry()] })).stderr, /no comment marker/)
+
+  // a token with no marker in front of it is text, not a claim
+  const quoted = repo({ entries: [entry({ code: ['lib/a.mjs'] })] },
+    { 'lib/a.mjs': "export const note = 'BACKSTRUCT: legacy-thing'\n" })
+  const r = run(quoted, 'check')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout, /no BACKSTRUCT: legacy-thing annotation in lib\/a\.mjs/)
+
+  // and the comment form it declares is the one it reads
+  const python = repo({ scan: [{ glob: 'lib/*.py', comment: '#' }], entries: [entry({ code: ['lib/a.py'], proof: 'lib/a.py' })] },
+    { 'lib/a.py': '# BACKSTRUCT: legacy-thing\n' })
+  assert.equal(run(python, 'check').status, 0)
+})
+
 test('** scans at any depth, including none', () => {
-  const deep = repo({ scan: [{ glob: 'lib/**/*.mjs' }], entries: [entry({ code: [], proof: 'lib/deep/b.mjs' })] }, { 'lib/deep/b.mjs': '// BACKSTRUCT: legacy-thing\n' })
+  const deep = repo({ scan: [{ glob: 'lib/**/*.mjs', comment: '//' }], entries: [entry({ code: [], proof: 'lib/deep/b.mjs' })] }, { 'lib/deep/b.mjs': '// BACKSTRUCT: legacy-thing\n' })
   assert.equal(run(deep, 'check').status, 0)
-  const shallow = repo({ scan: [{ glob: 'lib/**/*.mjs' }], entries: [entry({ code: [], proof: 'lib/a.mjs' })] }, { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n' })
+  const shallow = repo({ scan: [{ glob: 'lib/**/*.mjs', comment: '//' }], entries: [entry({ code: [], proof: 'lib/a.mjs' })] }, { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n' })
   assert.equal(run(shallow, 'check').status, 0)
 })
 
