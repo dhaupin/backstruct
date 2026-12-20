@@ -108,7 +108,9 @@ flags:
   --force               with retire: retire while the proof still exists
   --today YYYY-MM-DD    the date the gates compare against (default: today)
   --json                print the data the human output renders, refusals included
-  --version             with no value: print the tool's own version and exit
+  --version X.Y.Z       the version this tree is at (check, release, drift), or the
+                        one that removes the entry (retire); with no value, print
+                        the tool's own version and exit
 
 A flag takes its value as --flag value or --flag=value. Exit codes: 0 clean,
 1 findings or a refusal the tree caused, 2 usage or environment.`)
@@ -487,12 +489,14 @@ function trace(reg, q) {
 }
 
 function retire(reg, id) {
+  // The id is the operand: an unknown one is answered first, or a typo costs
+  // two round trips - add --version, then learn the entry was never there.
+  const i = reg.entries.findIndex((e) => e.id === id)
+  if (i < 0) die(`no entry "${id}" - try \`backstruct trace ${id}\``)
   const version = flag('--version')
   if (typeof version !== 'string' || !version) usage('retire needs --version <the version that removes it>')
   const dated = inScheme(reg.untilScheme, version)
   if (!dated) usage(`--version "${version}" is not a ${reg.untilScheme} - a tombstone is dated in the project's own scheme`)
-  const i = reg.entries.findIndex((e) => e.id === id)
-  if (i < 0) die(`no entry "${id}" - try \`backstruct trace ${id}\``)
   if (!reg.entries[i].replace) refuse(`${id} has no replace - a tombstone must say what took its place; add one to the entry first`)
   const e = reg.entries[i]
   const approver = flag('--approver')

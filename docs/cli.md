@@ -83,8 +83,8 @@ Every verb reads the same switch set. A flag a verb does not use is ignored, nev
 | `--help`, `-h` | all | print the verbs and flags and exit 0; `backstruct help` is the same |
 | `--registry <file>` | registry verbs | the registry to read (default `back.json` under `--root`) |
 | `--dir <dir>` | `fixtures`, `check` | where fixture receipts live (default `.backstruct/fixtures`) |
-| `--evidence <dir>` | `check` | write the audit bundle: `manifest.json` and `SHA256SUMS` (empty, or a previous bundle) |
-| `--version <x.y.z>` | `retire`, `drift` | the version that removes the entry (in the project's `untilScheme`), or the version to compare against |
+| `--evidence <dir>` | `check` | write the audit bundle: the registry, the fixture receipts, the report, `manifest.json` and `SHA256SUMS` (an empty directory, or a previous bundle) |
+| `--version <x.y.z>` | `check`, `release`, `drift`, `retire` | the version this tree is at - the one a gate compares a date against, and the one `drift` compares a stone with; `retire` reads it as the version that removes the entry |
 | `--approver <who>` | `retire` | record who signed; refuses when the approver is the owner |
 | `--by <who>` | `retire` | who signs the retirement (default: the entry's `owner`) |
 | `--decision <ref>` | `retire` | the issue, ADR, or PR that justifies the removal |
@@ -92,16 +92,16 @@ Every verb reads the same switch set. A flag a verb does not use is ignored, nev
 | `--force` | `retire` | retire while the proof still exists |
 | `--html <file>` | `page` | also write the HTML surface |
 | `--md <file>` | `page` | also write the docs page, frontmatter included |
-
-Every path a flag names resolves against `--root`, not the directory you happen to be in, so `page --root ../tree --md docs/back.md` writes into that tree.
 | `--state <doc>` | `drift` | the point-in-time document to compare against the tree |
 | `--max-behind <n>` | `drift` | how far behind HEAD a stone may sit, as a whole number (default 25) |
 | `--changelog <file>` | `release` | the notes to read (default `CHANGELOG.md`) |
 | `--pkg <file>` | `release` | the manifest carrying the version (default `package.json`) |
 | `--discussions <dir>` | `release` | where announcement posts live (default `docs/discussions`) |
-| `--today <yyyy-mm-dd>` | `check` | the date the gates compare against (default: today); a date the calendar does not have is usage, same as inside `back.json` |
+| `--today <yyyy-mm-dd>` | `check`, `plan`, `fixtures` | the date a gate compares against and the date a receipt carries (default: today); a date the calendar does not have is usage, same as inside `back.json` |
 | `--json` | all | print the data the human output renders |
-| `--version` | none | with no value, print the tool's own version and exit; with a value, it is the version that removes the entry (`retire`) |
+| `--version` | none | with no value, print the tool's own version and exit |
+
+Every path a flag names resolves against `--root`, not the directory you happen to be in, so `page --root ../tree --md docs/back.md` writes into that tree.
 
 `--today` exists so a gate can be tested against a fixed date instead of the clock, and so a backfill can ask what a tree looked like on the day an entry died. The receipts print the date they used.
 
