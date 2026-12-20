@@ -3,7 +3,7 @@
 ## Identity
 - Name: backstruct
 - Site: https://backstruct.pages.dev
-- Docs: https://docs.backstruct.pages.dev/backstruct
+- Docs: https://docs.creadev.org/backstruct
 - Repo: https://github.com/dhaupin/backstruct
 
 This is a site built on the struct-family shell. `site.config.js` is the one identity file.
@@ -17,11 +17,13 @@ This is a site built on the struct-family shell. `site.config.js` is the one ide
     .coreforge/      the stamp receipt (`stamp.json`); `updates/` is the conflict drop
 
 ## Commands
-    npm test             the gates (`coreforge check`)
-    npm run check        the gates directly
+    npm test             the tool's own battery (node --test tests/*.test.cjs)
+    npm run check        the registry gates on this repo (backstruct check)
+    npm run gates        the shell's gates (coreforge check)
     npm run sync         regenerate the derived surfaces
     npm run sync:check   refuse drift
-    npm run build        prerender the landing
+    npm run page         regenerate back/index.md and docs/back.md
+    npm run build        prerender the landing (web/)
     npm run docs         build the docs
     npm run update       move the shell to the installed coreforge
     npm run update:check report what an update would do (exit 1 when behind)

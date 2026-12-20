@@ -1,0 +1,110 @@
+---
+permalink: evidence/
+layout: default
+title: Evidence and tombstones
+description: Run receipts, the decision that moves a date, separation of duties, and the audit bundle a reader can verify offline with sha256sum.
+nav_order: 8
+---
+
+# Evidence and tombstones
+
+An auditor does not ask whether something is deprecated. They ask four questions: who decided, when, on what evidence, and can you prove the record was not edited afterwards. backstruct answers all four from files in the repo, with no database, account, or service in the loop.
+
+| question | the file that answers it |
+| --- | --- |
+| who decided | `owner` on the entry, `approver` and `retiredBy` on the tombstone |
+| when | `since`, `until`, and the `died` version |
+| on what evidence | `proof`, the fixture receipt, and the run's `report.json` |
+| was it edited afterwards | the sha256 digests in the evidence bundle |
+
+## Every entry is a record
+
+An entry has an id, a before and after, a start, a death date, a reason, an owner, a proof, and the code that carries the claim. Nothing enters the registry without all of them, which is why the registry cannot become a list of names somebody meant to look at later.
+
+## Run receipts
+
+`backstruct fixtures` materializes each declared old version and writes a receipt:
+
+```json
+{
+  "fixtures": {
+    "legacy-thing:npm:left-pad@1.3.0": {
+      "file": ".backstruct/fixtures/legacy-thing--npm/left-pad-1.3.0.tgz",
+      "sha256": "6d1f...",
+      "resolvedAt": "2026-12-20"
+    }
+  }
+}
+```
+
+`check` reads that receipt and recomputes the digest, so a fixture that changed under its receipt is a finding. This is the difference between a claim that a shape still works and a claim that somebody ran it once. The receipt is also the reason an airgapped tree can prove what it carries: only materializing a new fixture needs a registry.
+
+## The decision that moves a date
+
+A passed `until` fails the gate unless the entry carries a `decision`: an issue, an ADR, or a pull request that says why the thing is still being carried. Carrying something longer is allowed. Carrying it because nobody noticed is not.
+
+The decision field is the record; the diff of `back.json` is the audit trail. A date that moves in a commit with no decision in the same commit is a drift a reviewer can see, and the gate refuses the case where the date has already passed.
+
+## Separation of duties
+
+A solo repo is lean by default: `retire` records the owner as `retiredBy` and moves on. A team turns the rule on by passing `--approver <who>`:
+
+```bash
+backstruct retire profile-flag --version 2.0.0 --decision dhaupin/backstruct#412 --approver @reviewer
+```
+
+The verb refuses when the approver and the owner are the same person, and the tombstone records both names. That is the check an auditor actually looks for: the person who decided to remove something is not the only person who agreed.
+
+## The evidence bundle
+
+`check --evidence <dir>` writes the bundle an audit wants:
+
+```bash
+backstruct check --evidence evidence/
+cd evidence && sha256sum -c SHA256SUMS
+```
+
+| file | what it is |
+| --- | --- |
+| `back.json` | the registry as it stood at the run |
+| `receipts/fixtures.json` | the fixture receipts, when the tree has any |
+| `report.json` | the run's findings, the version, and the date |
+| `manifest.json` | the project, the spec, the version, and a sha256 per file |
+| `SHA256SUMS` | the same digests in the form `sha256sum -c` reads |
+
+Tampering shows up as a digest mismatch, and nothing about the check needs a server. The bundle is a point-in-time record, so it carries the run date; every other generated surface is deterministic.
+
+## Tombstones
+
+Deleting a legacy thing leaves a hole, and a hole is where the next person wastes a day: they search for the old name, find nothing, and conclude either that it never existed or that it still works. A tombstone is the record left at the site of the removal, so the old name resolves to an explanation instead of to silence.
+
+Three forms, all required where they apply:
+
+1. **Registry tombstone.** `retire` appends the id, the kind, the `what`, the `replace`, the `died` version, the `decision`, the people, and the proof that justified the removal.
+2. **Code tombstone.** A one-line comment where the code was, or at the top of the file that replaced it: `BACKSTRUCT-TOMBSTONE: profile-flag -> --preset, died 2.0.0`. It is a comment, not a shim, so it costs nothing at runtime and it is what a grep for the old name finds.
+3. **Surface tombstone.** A `rename` or an `alias` whose old name is still served is already a tombstone with a redirect. When the old name is no longer served, the docs page keeps a stub: the old permalink, one sentence, and a link to the replacement. A 404 is a tombstone with the inscription sanded off.
+
+The rules that keep a tombstone trustworthy:
+
+- It is append-only. A tombstone is never edited, only superseded by a later one.
+- It names the `died` version and the `replace`, and the gate refuses one that cannot.
+- `trace <old name>` finds it, because the whole point is that the old name still answers "what happened to me".
+- It is not an entry. It has no `until`, because it is already dead, and `plan` never lists it.
+
+## Traceability of a version
+
+A release that retires something should name it in the changelog:
+
+```text
+## [2.0.0] - 2026-12-19
+
+### Removed
+
+- `--profile` is gone; `--preset` replaced it in 1.10.0. retires: profile-flag
+```
+
+That convention turns "which version removed this, and on whose decision" into a grep. The [/back](/backstruct/back/) page is the other half: the generated list of what this project carries and what it has buried, built from the registry on every run, so it cannot disagree with the gate.
+
+## The point
+
+None of this needs a database. It is files, digests, and a gate, which is why it can live in the repo next to the code it describes and outlive the person who wrote it.

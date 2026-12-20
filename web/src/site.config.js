@@ -6,8 +6,8 @@ const site = {
     "rest": "struct"
   },
   "badge": "",
-  "tagline": "A struct-family site.",
-  "description": "backstruct is a site built on the struct-family shell: a landing, a docs rig, and a CI lane.",
+  "tagline": "Every old name gets a date, a proof, and a tombstone.",
+  "description": "One registry, seven gates and eight verbs for everything a repo carries for compatibility: aliases, renames, shims and migrations, each with a proof and a date.",
   "url": "https://backstruct.pages.dev",
   "docsOnly": false,
   "release": {
@@ -18,7 +18,7 @@ const site = {
   "npm": "",
   "author": "backstruct",
   "license": "MIT",
-  "keywords": "backstruct",
+  "keywords": "backstruct, legacy, deprecation, compatibility, registry, tombstones, semver",
   "robots": {
     "aeo": {
       "aiBots": "allow"
@@ -26,11 +26,11 @@ const site = {
   },
   "maker": {
     "label": "backstruct",
-    "url": "https://github.com/dhaupin"
+    "url": "https://github.com/dhaupin/backstruct"
   },
   "org": {
     "name": "backstruct",
-    "url": "https://github.com/dhaupin"
+    "url": "https://github.com/dhaupin/backstruct"
   },
   "profile": "landing",
   "mount": {
@@ -40,8 +40,8 @@ const site = {
   "docs": {
     "enabled": true,
     "title": "backstruct docs",
-    "url": "https://docs.backstruct.pages.dev/backstruct",
-    "host": "https://docs.backstruct.pages.dev",
+    "url": "https://docs.creadev.org/backstruct",
+    "host": "https://docs.creadev.org",
     "baseurl": "/backstruct"
   },
   "layout": {
@@ -86,7 +86,7 @@ const site = {
       "group": "site"
     },
     {
-      "label": "Kit",
+      "label": "Style guide",
       "to": "/kit",
       "group": "site"
     },
@@ -113,8 +113,8 @@ const site = {
       "priority": "1.0",
       "changefreq": "monthly",
       "meta": {
-        "title": "backstruct",
-        "description": "backstruct is a site built on the struct-family shell: a landing, a docs rig, and a CI lane."
+        "title": "backstruct - the rewind schema",
+        "description": "Every old name gets a date, a proof and a tombstone: backstruct is a registry, a gate set and a verb set for the compatibility a repo still carries."
       }
     },
     {
@@ -122,8 +122,8 @@ const site = {
       "priority": "0.8",
       "changefreq": "monthly",
       "meta": {
-        "title": "Why a shell - one identity, not three copies",
-        "description": "A site is built by three tools and the identity is copied into each. What that costs a team, and the four things the shell does about it."
+        "title": "Why backstruct - legacy is forgotten, not removed",
+        "description": "Legacy is rarely deleted on purpose, it is forgotten. Why a registry with a death date and a runnable proof beats a DEPRECATED.md nobody reads."
       }
     },
     {
@@ -131,8 +131,8 @@ const site = {
       "priority": "0.8",
       "changefreq": "monthly",
       "meta": {
-        "title": "What the shell is - identity, pack, generated set, gates",
-        "description": "The parts: one identity file, one theme pack, the surfaces sync generates from them, the gates that refuse drift, and the six hooks a site owns."
+        "title": "What backstruct is - a registry, gates, and verbs",
+        "description": "The parts: one registry, one annotation form, seven gates, eight verbs, and a tombstone left at every removal site."
       }
     },
     {
@@ -140,8 +140,8 @@ const site = {
       "priority": "0.8",
       "changefreq": "monthly",
       "meta": {
-        "title": "How a site joins the shell - five steps to a green check",
-        "description": "Stamp, rebrand, write, gate, ship: one command per step, and the receipt each one should print."
+        "title": "How to adopt backstruct - four steps to a green check",
+        "description": "Install it, write the registry, annotate the code you carry, and gate it in CI. One command per step, and the receipt each one prints when it passes."
       }
     },
     {
@@ -149,8 +149,8 @@ const site = {
       "priority": "0.6",
       "changefreq": "monthly",
       "meta": {
-        "title": "Style guide - every primitive the shell ships",
-        "description": "Color, type, forms, feedback, overlays, media, tooltips, and icons on one page: the theme as a contract you can look at."
+        "title": "Style guide - every primitive the theme ships",
+        "description": "Color, type, forms, feedback, overlays, media, tooltips and icons on one page: the theme as a contract you can look at."
       }
     },
     {
@@ -158,8 +158,8 @@ const site = {
       "priority": "0.3",
       "changefreq": "yearly",
       "meta": {
-        "title": "Terms | backstruct",
-        "description": "Terms of use for the shell and this site: what you may build with it, and the warranty it does not carry."
+        "title": "Terms - the license, in plain words",
+        "description": "Terms of use for backstruct: what you may build with it, the license it ships under, and the warranty it does not carry."
       }
     },
     {
@@ -167,7 +167,7 @@ const site = {
       "priority": "0.3",
       "changefreq": "yearly",
       "meta": {
-        "title": "Privacy | backstruct",
+        "title": "Privacy - no accounts, no analytics, no cookies",
         "description": "What this site collects: nothing hidden, no tracking states to find, and no third-party script reading your page."
       }
     }

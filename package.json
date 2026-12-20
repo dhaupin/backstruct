@@ -1,6 +1,6 @@
 {
   "name": "backstruct",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The rewind schema: a registry, a gate and a verb set for everything a project carries for compatibility's sake - with tombstones.",
   "type": "module",
   "bin": {
@@ -8,7 +8,6 @@
   },
   "files": [
     "bin",
-    "lib",
     "SPEC.md",
     "README.md",
     "labs",
@@ -20,9 +19,16 @@
   "license": "MIT",
   "scripts": {
     "test": "node --test tests/*.test.cjs",
-    "lint:packs": "packstruct lint packs/",
-    "build": "node bin/backstruct.mjs check && mkdir -p dist && node bin/backstruct.mjs page --html dist/index.html --md docs/back.md",
-    "page": "node bin/backstruct.mjs page"
+    "check": "node bin/backstruct.mjs check",
+    "gates": "coreforge check",
+    "sync": "coreforge sync",
+    "sync:check": "coreforge sync --check",
+    "page": "node bin/backstruct.mjs page --md docs/back.md",
+    "build": "npm run check && npm run build --prefix web",
+    "docs": "cd docs && bundle exec jekyll build",
+    "update": "coreforge update",
+    "update:check": "coreforge update --check",
+    "lint:packs": "packstruct lint packs/"
   },
   "devDependencies": {
     "coreforge": "^1.9.0",

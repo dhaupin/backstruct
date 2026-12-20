@@ -64,6 +64,16 @@ jobs:
       - name: Battery (npm test)
         run: npm test
 
+      # The registry gate over this repo's own back.json: every entry needs a
+      # date, a code claim, and a proof that still exists. `npm test` covers
+      # the tool; this is the tool judging the tree that ships it.
+      - name: Registry gate (backstruct check)
+        run: node bin/backstruct.mjs check
+
+      # The version has to agree with its notes and its announcement.
+      - name: Release receipts (backstruct release)
+        run: node bin/backstruct.mjs release
+
       # The derived surfaces must be current: docs/_config.yml,
       # docs/freestruct.config.yml, web/ssr.config.js, robots.txt,
       # site.webmanifest. `--check` refuses drift (run `coreforge sync` locally).
@@ -118,11 +128,12 @@ jobs:
       # filename in prose dies here instead of in a scraper. The budget is
       # zero: the voice rules report as warns by default, and this lane is
       # where they become errors.
-      - name: poststruct audit web/dist (the shipped tree)
-        if: ${{ hashFiles('web/package.json') != '' }}
-        run: |
-          printf '{"packs":["node_modules/poststruct/packs/public/prose"]}\n' > poststruct.config.json
-          node node_modules/poststruct/bin/cli.mjs audit web/dist --max-warnings 0
+      #
+      # That audit is the SHIPPED gate in `coreforge check` below: it arms the
+      # prose pack itself and holds it to zero warnings. Running it here too
+      # meant writing a poststruct.config.json at the root to arm the pack,
+      # which the gate then read as well - the same pack, twice, which
+      # poststruct refuses as a name collision. One owner, one audit.
 
       # The tree gate over YOUR source: routes/sitemap agreement, the head
       # contract, token and theme-pack ownership, a11y and contrast, icons,

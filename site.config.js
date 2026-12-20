@@ -37,9 +37,9 @@ export default {
   name: 'backstruct',
   wordmark: { accent: 'back', rest: 'struct' },
   badge: '',
-  tagline: 'A struct-family site.',
+  tagline: 'Every old name gets a date, a proof, and a tombstone.',
   description:
-    'backstruct is a site built on the struct-family shell: a landing, a docs rig, and a CI lane.',
+    'One registry, seven gates and eight verbs for everything a repo carries for compatibility: aliases, renames, shims and migrations, each with a proof and a date.',
   url: 'https://backstruct.pages.dev',
   docsOnly: false,
   // Which registries this tree publishes to: npm is the default, and the
@@ -52,14 +52,14 @@ export default {
   author: 'backstruct',
   license: 'MIT',
   keywords:
-    'backstruct',
+    'backstruct, legacy, deprecation, compatibility, registry, tombstones, semver',
 
   // AI-crawler policy: prestruct writes dist/robots.txt from this block.
   robots: { aeo: { aiBots: 'allow' } },
 
   // The maker line + org (footer + the docs layout's provenance row).
-  maker: { label: 'backstruct', url: 'https://github.com/dhaupin' },
-  org: { name: 'backstruct', url: 'https://github.com/dhaupin' },
+  maker: { label: 'backstruct', url: 'https://github.com/dhaupin/backstruct' },
+  org: { name: 'backstruct', url: 'https://github.com/dhaupin/backstruct' },
 
   // --- docs ---------------------------------------------------------------
   // docsUrl is the full public docs URL; docsHost is the Jekyll `url` (the
@@ -74,8 +74,8 @@ export default {
   docs: {
     enabled: true,
     title: 'backstruct docs',
-    url: 'https://docs.backstruct.pages.dev/backstruct',
-    host: 'https://docs.backstruct.pages.dev',
+    url: 'https://docs.creadev.org/backstruct',
+    host: 'https://docs.creadev.org',
     baseurl: '/backstruct',
   },
 
@@ -118,7 +118,7 @@ export default {
     { label: 'Why', to: '/why', group: 'site' },
     { label: 'What', to: '/what', group: 'site' },
     { label: 'How', to: '/how', group: 'site' },
-    { label: 'Kit', to: '/kit', group: 'site' },
+    { label: 'Style guide', to: '/kit', group: 'site' },
     ...(npmUrl ? [{ label: 'npm', href: npmUrl, group: 'out' }] : []),
     { label: 'GitHub', href: 'https://github.com/dhaupin/backstruct', group: 'out' },
   ],
@@ -144,9 +144,9 @@ export default {
       priority: '1.0',
       changefreq: 'monthly',
       meta: {
-        title: 'backstruct',
+        title: 'backstruct - the rewind schema',
         description:
-          'backstruct is a site built on the struct-family shell: a landing, a docs rig, and a CI lane.',
+          'Every old name gets a date, a proof and a tombstone: backstruct is a registry, a gate set and a verb set for the compatibility a repo still carries.',
       },
     },
     {
@@ -154,9 +154,9 @@ export default {
       priority: '0.8',
       changefreq: 'monthly',
       meta: {
-        title: 'Why a shell - one identity, not three copies',
+        title: 'Why backstruct - legacy is forgotten, not removed',
         description:
-          'A site is built by three tools and the identity is copied into each. What that costs a team, and the four things the shell does about it.',
+          'Legacy is rarely deleted on purpose, it is forgotten. Why a registry with a death date and a runnable proof beats a DEPRECATED.md nobody reads.',
       },
     },
     {
@@ -164,9 +164,9 @@ export default {
       priority: '0.8',
       changefreq: 'monthly',
       meta: {
-        title: 'What the shell is - identity, pack, generated set, gates',
+        title: 'What backstruct is - a registry, gates, and verbs',
         description:
-          'The parts: one identity file, one theme pack, the surfaces sync generates from them, the gates that refuse drift, and the six hooks a site owns.',
+          'The parts: one registry, one annotation form, seven gates, eight verbs, and a tombstone left at every removal site.',
       },
     },
     {
@@ -174,9 +174,9 @@ export default {
       priority: '0.8',
       changefreq: 'monthly',
       meta: {
-        title: 'How a site joins the shell - five steps to a green check',
+        title: 'How to adopt backstruct - four steps to a green check',
         description:
-          'Stamp, rebrand, write, gate, ship: one command per step, and the receipt each one should print.',
+          'Install it, write the registry, annotate the code you carry, and gate it in CI. One command per step, and the receipt each one prints when it passes.',
       },
     },
     {
@@ -184,9 +184,9 @@ export default {
       priority: '0.6',
       changefreq: 'monthly',
       meta: {
-        title: 'Style guide - every primitive the shell ships',
+        title: 'Style guide - every primitive the theme ships',
         description:
-          'Color, type, forms, feedback, overlays, media, tooltips, and icons on one page: the theme as a contract you can look at.',
+          'Color, type, forms, feedback, overlays, media, tooltips and icons on one page: the theme as a contract you can look at.',
       },
     },
     {
@@ -194,8 +194,8 @@ export default {
       priority: '0.3',
       changefreq: 'yearly',
       meta: {
-        title: 'Terms | backstruct',
-        description: 'Terms of use for the shell and this site: what you may build with it, and the warranty it does not carry.',
+        title: 'Terms - the license, in plain words',
+        description: 'Terms of use for backstruct: what you may build with it, the license it ships under, and the warranty it does not carry.',
       },
     },
     {
@@ -203,7 +203,7 @@ export default {
       priority: '0.3',
       changefreq: 'yearly',
       meta: {
-        title: 'Privacy | backstruct',
+        title: 'Privacy - no accounts, no analytics, no cookies',
         description: 'What this site collects: nothing hidden, no tracking states to find, and no third-party script reading your page.',
       },
     },

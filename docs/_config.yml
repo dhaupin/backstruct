@@ -3,8 +3,8 @@
 
 title: backstruct
 baseurl: /backstruct # the docs deploy path (GitHub Pages project path)
-url: https://docs.backstruct.pages.dev
-description: "backstruct is a site built on the struct-family shell: a landing, a docs rig, and a CI lane."
+url: https://docs.creadev.org
+description: "One registry, seven gates and eight verbs for everything a repo carries for compatibility: aliases, renames, shims and migrations, each with a proof and a date."
 
 # Identity the layout renders (docs/_layouts/default.html reads these; the
 # brand census gate keeps the layout from hardcoding any of them).
@@ -13,14 +13,14 @@ edit_url: https://github.com/dhaupin/backstruct/edit/main/docs
 brand_accent: back
 brand_rest: struct
 maker_label: backstruct
-maker_url: https://github.com/dhaupin
+maker_url: https://github.com/dhaupin/backstruct
 org_name: backstruct
-org_url: https://github.com/dhaupin
+org_url: https://github.com/dhaupin/backstruct
 site_url: https://backstruct.pages.dev
 # The suite launcher: docs/_includes/apps-menu.html reads this list; the web
 # header reads the same list straight from site.config.js.
 apps: []
-docs_url: https://docs.backstruct.pages.dev/backstruct
+docs_url: https://docs.creadev.org/backstruct
 theme_key: site-theme
 scheme_key: site-paint-scheme
 default_mode: light

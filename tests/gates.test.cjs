@@ -5,6 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
+const { createHash } = require('node:crypto')
 
 const BIN = path.join(__dirname, '..', 'bin', 'backstruct.mjs')
 const dirs = []
@@ -42,19 +43,36 @@ test('id both entry and tombstone fails', () => assert.match(JSON.stringify(gate
 test('retire refuses while the proof exists, then takes a decision', () => {
   const root = repo({ entries: [entry({ proof: 'lib/a.mjs' })] }, tree)
   const refused = run(root, 'retire', 'legacy-thing')
-  assert.equal(refused.status, 2)
+  assert.equal(refused.status, 1)
   assert.match(refused.stderr, /still exists/)
   assert.equal(run(root, 'retire', 'legacy-thing', '--force', '--decision', 'x#2').status, 0)
   const after = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
   assert.equal(after.entries.length, 0)
   assert.equal(after.tombstones[0].died, '1.10.0')
 })
+test('page and retire answer in JSON like every other verb', () => {
+  const root = repo({ entries: [entry({ proof: 'lib/missing.test.cjs' })] }, tree)
+  const page = JSON.parse(run(root, 'page').stdout)
+  assert.deepEqual(page.wrote, ['back/index.md'])
+  assert.equal(page.entries, 1)
+  const retired = JSON.parse(run(root, 'retire', 'legacy-thing', '--decision', 'x#1').stdout)
+  assert.equal(retired.retired.id, 'legacy-thing')
+  assert.equal(retired.retired.died, '1.10.0')
+})
+
 test('page writes markdown and html', () => {
   const root = repo({ entries: [entry()] }, tree)
   assert.equal(run(root, 'page', '--html', path.join(root, 'out.html')).status, 0)
   assert.match(fs.readFileSync(path.join(root, 'back', 'index.md'), 'utf8'), /legacy-thing/)
   assert.match(fs.readFileSync(path.join(root, 'out.html'), 'utf8'), /legacy-thing/)
 })
+test('an empty table still renders - a placeholder row of hyphens is a paragraph to kramdown', () => {
+  const root = repo({ entries: [], tombstones: [] })
+  run(root, 'page')
+  const md = fs.readFileSync(path.join(root, 'back', 'index.md'), 'utf8')
+  assert.equal(md.match(/\| none \| - \| - \| - \| - \|/g).length, 2)
+})
+
 test('a tombstone with a null replace fails - key presence is not a claim', () => {
   const root = repo({ tombstones: [{ id: 'dead', kind: 'surface', what: '--dead', replace: null, died: '1.9.0' }] })
   assert.match(JSON.stringify(gates(root)), /no replace/)
@@ -62,9 +80,17 @@ test('a tombstone with a null replace fails - key presence is not a claim', () =
 test('retire refuses an entry with no replace', () => {
   const root = repo({ entries: [entry({ replace: null })] }, tree)
   const r = run(root, 'retire', 'legacy-thing')
-  assert.equal(r.status, 2)
+  assert.equal(r.status, 1)
   assert.match(r.stderr, /no replace/)
 })
+test('a wrong call exits 2, a refusal the tree caused exits 1', () => {
+  const root = repo({ entries: [entry()] }, tree)
+  const noVersion = spawnSync(process.execPath, [BIN, 'retire', 'legacy-thing', '--root', root], { encoding: 'utf8' })
+  assert.equal(noVersion.status, 2)
+  assert.equal(run(root, 'retire', 'not-in-the-registry').status, 2)
+  assert.equal(run(root, 'retire', 'legacy-thing').status, 1)
+})
+
 test('a directory code entry finds the annotation anywhere under it', () => {
   const root = repo({ entries: [entry({ code: ['labs/fixtures/'], proof: 'labs/fixtures/m.sh' })] },
     { 'labs/fixtures/m.sh': '#!/bin/sh\n# BACKSTRUCT: legacy-thing - the harness\n' })
@@ -74,4 +100,68 @@ test('a directory code entry with no annotation under it fails', () => {
   const root = repo({ entries: [entry({ code: ['labs/fixtures/'], proof: 'labs/fixtures/m.sh' })] },
     { 'labs/fixtures/m.sh': '#!/bin/sh\n' })
   assert.match(JSON.stringify(gates(root)), /no BACKSTRUCT: legacy-thing annotation under labs\/fixtures\//)
+})
+test('--help names the verbs and the flags, and exits 0', () => {
+  const r = run(repo({ entries: [] }), '--help')
+  assert.equal(r.status, 0)
+  assert.match(r.stdout, /check/)
+  assert.match(r.stdout, /--evidence/)
+})
+test('a live annotation on a retired id fails - a shim must not outlive its entry', () => {
+  const root = repo({ entries: [], tombstones: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', died: '1.9.0' }] }, tree)
+  assert.match(JSON.stringify(gates(root)), /is retired - the annotation must be BACKSTRUCT-TOMBSTONE/)
+})
+
+test('a tombstone annotation on a live id fails', () => {
+  const root = repo({ entries: [entry()] }, { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n// BACKSTRUCT-TOMBSTONE: legacy-thing -> --new, died 1.9.0\n' })
+  assert.match(JSON.stringify(gates(root)), /is a live entry - the tombstone form belongs to a retired id/)
+})
+
+test('a tombstone annotation on a retired id passes, and a tombstone annotation is not a code claim', () => {
+  const dead = { entries: [], tombstones: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', died: '1.9.0' }] }
+  assert.equal(gates(repo(dead, { 'lib/a.mjs': '// BACKSTRUCT-TOMBSTONE: legacy-thing -> --new, died 1.9.0\n' })).ok, true)
+  const live = repo({ entries: [entry()] }, { 'lib/a.mjs': '// BACKSTRUCT-TOMBSTONE: legacy-thing -> --new, died 1.9.0\n' })
+  assert.match(JSON.stringify(gates(live)), /no BACKSTRUCT: legacy-thing annotation/)
+})
+
+test('findings are ordered by place, so two runs print the same bytes', () => {
+  const root = repo({ entries: [entry({ id: 'zzz-thing', until: '1.9.0' }), entry({ id: 'aaa-thing', until: '1.9.0' })] }, tree)
+  const where = gates(root).findings.map((f) => f.where)
+  assert.deepEqual(where, [...where].sort())
+})
+test('an annotation inside a markdown fence or an inline span is an example, not a claim', () => {
+  const root = repo({ scan: [{ glob: 'docs/*.md' }] },
+    { 'docs/guide.md': '```js\n// BACKSTRUCT: sample-thing\n```\n\nWrite `BACKSTRUCT: other-thing` in the code.\n\n<!-- BACKSTRUCT: real-thing -->\n' })
+  const text = JSON.stringify(gates(root))
+  assert.doesNotMatch(text, /sample-thing has no entry/)
+  assert.doesNotMatch(text, /other-thing has no entry/)
+  assert.match(text, /real-thing has no entry/)
+})
+test('retire refuses an approver who is also the owner', () => {
+  const root = repo({ entries: [entry({ owner: '@x' })] }, tree)
+  const r = run(root, 'retire', 'legacy-thing', '--force', '--approver', '@x')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /separation of duties/)
+})
+test('check --evidence writes a bundle whose digests match the files', () => {
+  const root = repo({ entries: [entry()] }, tree)
+  const out = path.join(root, 'evidence')
+  const r = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--version', '1.10.0', '--evidence', out], { encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  const manifest = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8'))
+  assert.ok(manifest.files.length >= 2, 'the registry and the report')
+  for (const f of manifest.files) {
+    const digest = createHash('sha256').update(fs.readFileSync(path.join(out, f.name))).digest('hex')
+    assert.equal(digest, f.sha256, f.name)
+  }
+  assert.match(fs.readFileSync(path.join(out, 'SHA256SUMS'), 'utf8'), /back\.json/)
+})
+test('the evidence bundle records findings instead of hiding them', () => {
+  const root = repo({ entries: [entry({ until: '1.9.0' })] }, tree)
+  const out = path.join(root, 'evidence')
+  const r = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--version', '1.10.0', '--evidence', out], { encoding: 'utf8' })
+  assert.equal(r.status, 1)
+  const report = JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8'))
+  assert.equal(report.ok, false)
+  assert.match(JSON.stringify(report.findings), /until 1\.9\.0 passed/)
 })

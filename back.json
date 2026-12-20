@@ -2,7 +2,23 @@
   "spec": 1,
   "project": "backstruct",
   "untilScheme": "semver",
-  "scan": [{ "glob": "bin/**/*.mjs", "comment": "//" }],
-  "entries": [],
+  "scan": [
+    { "glob": "bin/**/*.mjs", "comment": "//" },
+    { "glob": "docs/**/*.md", "comment": "<!--" }
+  ],
+  "entries": [
+    {
+      "id": "cli-page-rename",
+      "kind": "rename",
+      "what": "docs/shell-cli.md",
+      "replace": "docs/cli.md",
+      "since": "0.1.0",
+      "until": "1.0.0",
+      "why": "the page documents backstruct's own verbs, not the shell's; the old /shell-cli/ permalink redirects so inbound links keep working",
+      "proof": "tests/docs.test.cjs",
+      "code": ["docs/cli.md"],
+      "owner": "@dhaupin"
+    }
+  ],
   "tombstones": []
 }

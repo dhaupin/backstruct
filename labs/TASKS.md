@@ -5,3 +5,46 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 ## Initial stamp
 
 - Stamped from the coreforge shell. Replace the landing (`web/src/pages/Home.jsx`), the docs home (`docs/index.md`), and the tagline/description in `site.config.js`.
+
+## 2026-12-20 - the site says what the tool does
+
+- Identity: tagline, description (inside the 165-char meta window), and the wordmark accent; nav relabelled `Kit` to `Style guide`.
+- Landing rewritten: hero, the registry/annotation code sample, three claims, the seven gates, the tombstone, the verbs, and the closing CTA.
+- Shared why/what/how pages rewritten for backstruct; the landing links to docs-only pages by absolute URL, because a `/registry/` link is a dead route on the landing.
+- Docs: new `registry.md`, `gates.md`, `evidence.md`, `cli.md`; overview rewritten; nav grouped; `shell-cli.md` became `cli.md` with `redirect_from: shell-cli/`.
+- CLI: `check --evidence <dir>` writes the audit bundle (`manifest.json` + `SHA256SUMS`); `retire --approver` refuses when the approver is the owner; findings sorted by place; the annotation scan ignores markdown fences and inline code spans.
+- Registry: the first real entry, `cli-page-rename`, proven by `tests/docs.test.cjs`; `page` regenerated `back/index.md` and `docs/back.md`.
+- Release: 0.2.0, dated changelog, `docs/discussions/2026-12-20-v0.2.0.md`.
+- Fixed the CI hole: `poststruct` is pinned in devDependencies, so the shipped-tree audit step can install it. The audit is clean at `--max-warnings 0`.
+- SPEC: gate count and conformance path corrected; `page`, `drift`, `release` named as additive surface verbs.
+
+## 2026-12-20 - the docs build ran, and it found lies
+
+- Ruby 3.3.14 + bundler now live at `/workspace/.tools/ruby` (micromamba, conda-forge, plus the conda gcc toolchain so `bigdecimal` and `json` build), gems at `/workspace/.tools/gems`. `npm run docs` builds; the sandbox needs `PATH=/workspace/.tools/ruby/bin:$PATH` and `BUNDLE_PATH=/workspace/.tools/gems`.
+- Docs lane verified locally: 12 pages, and `/shell-cli/` emits a canonical + meta-refresh redirect to `/cli/`. No broken internal links (the only hits are template strings in the search script).
+- `docs/Gemfile.lock` is committed, with `ruby` and `x86_64-linux` added to PLATFORMS so the CI lane resolves on any runner. `docs/_site` and `.jekyll-cache` are ignored.
+- Corrections the build exposed: `check --evidence` tells you to run `sha256sum -c` *inside* the bundle directory (the names are relative, so the old hint failed from the repo root); the registry example said `"project": "coreforge"`; `back-silent-alias` was described as catching renames, which the gate does not; the fixture example now uses `left-pad@1.3.0` instead of this family's own package.
+
+## 2026-12-20 - the pages a reader actually sees
+
+- Served the landing and the built docs and read them: the defects were all rendering, not prose.
+- Landing: the shared-content renderer had no table support, so `/what` printed a page of pipes where the field and gate tables should be. `web/src/components/markdown.js` now draws tables (header row + separator, `.table-scroll` wrapper), with `tests/markdown.test.cjs` pinning the shape and the "a pipe in prose is not a table" case.
+- Docs: `* { margin: 0 }` in the layout left every paragraph flush against the next; `docs/assets/site.css` restores the rhythm and lets a table fit a phone.
+- Docs: five pages began with prose and no `h1`. All eleven now open with their title.
+- `page`: the empty-table placeholder was a row of hyphens, which kramdown reads as prose - `/back/` printed the tombstone header as a paragraph. The placeholder is `| none | ... |`, and the docs copy of the page keeps its own heading.
+- Count coherence: the CLI has eight verbs, and the site said five. Taglines, chips, README, SPEC, and the home page now say eight, with the five-registry/three-surface split spelled out; `docs/cli.md` groups `page` with `drift` and `release` as the surface verbs, matching SPEC section 5.
+- `_headers`: the CSP is same-origin only now (no Cloudflare Insights, no Google Fonts), which is what the privacy page claims.
+- Gates: 50 tests, `coreforge check` 30 gates green, `sync:check` clean, prerender audit clean.
+
+## 2026-12-20 - CI disagreed with the gates, and CI was right about where to look
+
+- The push went to `staging` and then `main`, and both `test` runs failed at the tree gates while `npm run gates` passed locally. The difference was a step, not the code: `test.yml` wrote `poststruct.config.json` at the repo root to arm the prose pack for its own poststruct audit, and the `SHIPPED` gate reads that file too, so the pack loaded twice and poststruct refused the collision. Reproduced locally by writing the same file: the gate fails; delete it and it passes.
+- The duplicate audit step is gone. The `SHIPPED` gate arms the pack and holds it to `--max-warnings 0`, so the lane loses nothing but the collision.
+- Worth passing upstream: the shell template ships that step, so every site stamped from this coreforge hits the same collision on its first CI run.
+
+## 2026-12-20 - the docs URL was a link to nothing
+
+- With both lanes green, checked the published URLs: `https://docs.backstruct.pages.dev` answers GitHub Pages' 404 for every path, and the deploy log names its environment as `https://docs.creadev.org/backstruct/` - the family's Pages site, where a project lives under its repo name.
+- Fixed the identity, not the DNS: `docs.host` is `https://docs.creadev.org`, `docs.baseurl` is `/backstruct`, and `docs.url` is the two joined - the shape the DOCS URL gate documents for a Pages project site. `npm run sync` writes the baseurl into `docs/_config.yml`.
+- That exposed the second half: with a non-empty baseurl, every root-absolute link in `docs/` is missing its prefix. The DOCS LINKS gate refused all 21 by name. The docs-only pages now carry `/backstruct/...`, which is what the shell's own template pages do (`__DOCS_BASEURL__/...`), and the shared pages keep `/x/` because sync prefixes them for the docs copy and the landing needs the landing form.
+- Verified in the browser at the real baseurl (`/tmp/preview/backstruct` -> the built site): sidebar, assets, the `/back` page, and the `/shell-cli/` redirect all resolve.

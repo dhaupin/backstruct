@@ -1,1 +1,14 @@
 /* site.css - this tree's own styles. coreforge sync wrote this stub once and never touches it again; the shell loads it after its own stylesheets. */
+
+/* The layout's reset zeroes every margin and nothing restores the prose
+   rhythm, so two paragraphs read as one block. The element selector wins
+   over `*` on specificity, not on order. */
+.main p { margin: 0 0 var(--space-14); }
+.main p:last-child { margin-bottom: 0; }
+.main li > p { margin-bottom: 0; }
+
+/* A table has no scroll wrapper in this lane (kramdown emits a bare <table>),
+   so it has to fit: unbreakable code tokens are what push one past the
+   viewport on a phone. */
+.main table { max-width: 100%; }
+.main td code, .main th code { overflow-wrap: anywhere; }
