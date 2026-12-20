@@ -4,16 +4,31 @@
 #
 # Replace this starter nav with your own groups as your pages land.
 
-- title: Getting Started
+- title: Start
   items:
   - title: Overview
     url: /
-  - title: CLI
-    url: /shell-cli/
+  - title: Why
+    url: /why/
+  - title: What
+    url: /what/
+  - title: How
+    url: /how/
 
 - title: Reference
   items:
-  - title: Release Posts
-    url: /discussions/
+  - title: CLI
+    url: /cli/
+  - title: The registry file
+    url: /registry/
+  - title: The gates
+    url: /gates/
+  - title: Evidence and tombstones
+    url: /evidence/
+
+- title: This project
+  items:
   - title: /back
     url: /back/
+  - title: Release Posts
+    url: /discussions/

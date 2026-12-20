@@ -2,7 +2,7 @@
 permalink: discussions/
 layout: default
 title: Release Posts
-description: Release posts for backstruct.
+description: Release posts for backstruct, one per version, beside the changelog they summarize.
 ---
 
 # Release posts
@@ -14,8 +14,10 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 - One file per release, named after the version.
 - Frontmatter carries `permalink`, `layout`, `title`, `description`, plus `version`; the permalink is `discussions/announcing-vX.Y.Z/` with the trailing slash.
 - Write the post against the released version, not the dev tree.
-- `npm run lint:docs` gates these pages like every other docs page.
+- The docs gates read these pages like every other docs page, and `backstruct release` refuses a version with no post.
 
-## The index
+## The posts
 
-Add a row here for each release post as it ships.
+| version | date | title |
+| --- | --- | --- |
+| [0.2.0](/discussions/announcing-v0.2.0/) | 2026-12-20 | Evidence you can verify offline |

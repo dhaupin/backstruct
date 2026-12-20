@@ -18,18 +18,27 @@ It exists because legacy is not usually removed - it is forgotten. A flag stays 
 | `BACKSTRUCT: <id>` | a comment at the code location, so `grep` finds the claim where the code is |
 | `back/index.md` | the human surface, generated - what we carry and what we have retired |
 
-## Adopt it in three steps
+## Adopt it in four steps
 
 ```bash
 npm i -D github:dhaupin/backstruct
-node bin/backstruct.mjs page          # writes back/index.md - start with an empty registry
-node bin/backstruct.mjs check         # seven gates, and it will tell you what is missing
+# write back.json: spec, project, untilScheme, scan, and empty lists
+node bin/backstruct.mjs check        # seven gates; an empty registry passes
+node bin/backstruct.mjs page         # writes back/index.md
 ```
 
-An empty registry passes. That is deliberate: the format asks only for what a new project can honestly say on day one, which is the only day anyone ever adopts a tool like this.
+An empty registry passes. That is deliberate: the format asks only for what a new project can honestly say on day one, which is the only day anyone ever adopts a tool like this. [How to adopt it](/how/) walks the four steps with the receipt each one prints.
 
 ## What it will not do
 
 It will not delete your legacy for you, and it will not decide what is safe to remove. `retire` refuses while the proof still exists, because **you cannot retire what something still proves is alive** - and when you overrule it, it writes a tombstone naming the version it died in, so the next person finds an answer instead of a 404.
 
-Read the [CLI](/shell-cli/) for the verbs, or the [/back](/back/) page for this project's own inventory.
+## Where to go next
+
+- [Why backstruct exists](/why/): the receipt from a real audit, and why a registry beats a DEPRECATED.md.
+- [What it is](/what/): the registry, the annotation, the gates, the verbs, the tombstone.
+- [The registry file](/registry/): the field-by-field reference and the seven kinds.
+- [The gates](/gates/): every refusal and the message it prints.
+- [Evidence and tombstones](/evidence/): receipts, decisions, separation of duties, and the audit bundle.
+- [The CLI](/cli/): every verb, flag, and exit code.
+- [/back](/back/): this project's own inventory, generated from its registry.

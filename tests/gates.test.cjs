@@ -5,6 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
+const { createHash } = require('node:crypto')
 
 const BIN = path.join(__dirname, '..', 'bin', 'backstruct.mjs')
 const dirs = []
@@ -74,4 +75,51 @@ test('a directory code entry with no annotation under it fails', () => {
   const root = repo({ entries: [entry({ code: ['labs/fixtures/'], proof: 'labs/fixtures/m.sh' })] },
     { 'labs/fixtures/m.sh': '#!/bin/sh\n' })
   assert.match(JSON.stringify(gates(root)), /no BACKSTRUCT: legacy-thing annotation under labs\/fixtures\//)
+})
+test('--help names the verbs and the flags, and exits 0', () => {
+  const r = run(repo({ entries: [] }), '--help')
+  assert.equal(r.status, 0)
+  assert.match(r.stdout, /check/)
+  assert.match(r.stdout, /--evidence/)
+})
+test('findings are ordered by place, so two runs print the same bytes', () => {
+  const root = repo({ entries: [entry({ id: 'zzz-thing', until: '1.9.0' }), entry({ id: 'aaa-thing', until: '1.9.0' })] }, tree)
+  const where = gates(root).findings.map((f) => f.where)
+  assert.deepEqual(where, [...where].sort())
+})
+test('an annotation inside a markdown fence or an inline span is an example, not a claim', () => {
+  const root = repo({ scan: [{ glob: 'docs/*.md' }] },
+    { 'docs/guide.md': '```js\n// BACKSTRUCT: sample-thing\n```\n\nWrite `BACKSTRUCT: other-thing` in the code.\n\n<!-- BACKSTRUCT: real-thing -->\n' })
+  const text = JSON.stringify(gates(root))
+  assert.doesNotMatch(text, /sample-thing has no entry/)
+  assert.doesNotMatch(text, /other-thing has no entry/)
+  assert.match(text, /real-thing has no entry/)
+})
+test('retire refuses an approver who is also the owner', () => {
+  const root = repo({ entries: [entry({ owner: '@x' })] }, tree)
+  const r = run(root, 'retire', 'legacy-thing', '--force', '--approver', '@x')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /separation of duties/)
+})
+test('check --evidence writes a bundle whose digests match the files', () => {
+  const root = repo({ entries: [entry()] }, tree)
+  const out = path.join(root, 'evidence')
+  const r = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--version', '1.10.0', '--evidence', out], { encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  const manifest = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8'))
+  assert.ok(manifest.files.length >= 2, 'the registry and the report')
+  for (const f of manifest.files) {
+    const digest = createHash('sha256').update(fs.readFileSync(path.join(out, f.name))).digest('hex')
+    assert.equal(digest, f.sha256, f.name)
+  }
+  assert.match(fs.readFileSync(path.join(out, 'SHA256SUMS'), 'utf8'), /back\.json/)
+})
+test('the evidence bundle records findings instead of hiding them', () => {
+  const root = repo({ entries: [entry({ until: '1.9.0' })] }, tree)
+  const out = path.join(root, 'evidence')
+  const r = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--version', '1.10.0', '--evidence', out], { encoding: 'utf8' })
+  assert.equal(r.status, 1)
+  const report = JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8'))
+  assert.equal(report.ok, false)
+  assert.match(JSON.stringify(report.findings), /until 1\.9\.0 passed/)
 })

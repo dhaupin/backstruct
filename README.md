@@ -1,6 +1,6 @@
 # backstruct
 
-**The rewind schema.** One registry, one annotation form, six gates, five verbs - for everything a project carries for compatibility's sake: aliases, renames, moved config keys, shims, data migrations, and the frozen fixtures that keep the old shapes runnable.
+**The rewind schema.** One registry, one annotation form, seven gates, five verbs - for everything a project carries for compatibility's sake: aliases, renames, moved config keys, shims, data migrations, and the frozen fixtures that keep the old shapes runnable.
 
 The point is not to keep legacy alive. It is to make legacy **findable, provable and finite**: every entry names its replacement, a proof that still runs, and the date it dies. A passed date fails the build; moving that date later needs a recorded decision.
 
@@ -11,7 +11,7 @@ The point is not to keep legacy alive. It is to make legacy **findable, provable
 | **[examples/coreforge.back.json](./examples/coreforge.back.json)** | a real eight-entry registry, from coreforge's own legacy |
 
 ```bash
-backstruct check                 # the six gates: dates, code<->registry, proofs, targets, silent aliases, order
+backstruct check                 # the seven gates: dates, code<->registry, proofs, targets, silent aliases, order, tombstones
 backstruct plan                  # what is safe to retire now, and what blocks each item
 backstruct trace <thing>         # who still touches this
 backstruct fixtures              # materialize old shapes, run the proofs, write run receipts
@@ -24,13 +24,16 @@ Retirement leaves a **tombstone** at the site of the removal - a registry record
 
 Traceability is files, not a service: entries are records, `fixtures` writes run receipts, `retire` appends to an append-only history, `check --evidence <dir>` writes an audit bundle with sha256 digests, and a release that retires something names it in the changelog. That is the ISO/enterprise half, and it needs no database - see SPEC 1 section 7.
 
-Status: **implemented, v0.1.0.** `bin/backstruct.mjs` - one file, no dependencies - runs the seven gates, `plan`, `trace`, `retire` (which writes a tombstone) and `page` (which generates the human `/back` surface). The SPEC is the contract; the code is the proof that the contract is executable.
+Status: **implemented, v0.2.0.** `bin/backstruct.mjs` - one file, no dependencies - runs the seven gates, `plan`, `trace`, `retire` (which writes a tombstone), `page` (which generates the human `/back` surface), `check --evidence` (which writes an offline-verifiable audit bundle), and the two receipt verbs, `drift` and `release`. The SPEC is the contract; the code is the proof that the contract is executable.
 
 ```bash
 node bin/backstruct.mjs check --root /path/to/project --registry /path/to/back.json --version 1.9.0
 node bin/backstruct.mjs plan  --root /path/to/project --registry /path/to/back.json --version 1.9.0
 node bin/backstruct.mjs trace profile --root ...
-node bin/backstruct.mjs retire profile-flag --version 2.0.0 --decision dhaupin/coreforge#412
+node bin/backstruct.mjs retire profile-flag --version 2.0.0 --decision dhaupin/coreforge#412 --approver @reviewer
 node bin/backstruct.mjs page  --root ...            # writes back/index.md
+node bin/backstruct.mjs check --evidence evidence/  # registry + receipts + report + sha256 manifest
 node bin/backstruct.mjs drift --root ... --state STATE.md --max-behind 25   # does the stone still describe this tree?
 ```
+
+The docs live at https://docs.backstruct.pages.dev, and this repo's own registry is the `/back` page there: one entry today, a rename with a redirect and a proof.

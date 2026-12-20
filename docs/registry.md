@@ -1,0 +1,128 @@
+---
+permalink: registry/
+layout: default
+title: The registry file
+description: The back.json grammar, the fields every record carries, and the seven kinds with the requirement each one adds.
+nav_order: 3
+---
+
+`back.json` at the repo root is the only file backstruct reads for state. It is plain JSON, because a schema a machine cannot parse is a wish, and the file is meant to be read by a gate on every push.
+
+```jsonc
+{
+  "spec": 1,
+  "project": "coreforge",
+  "untilScheme": "semver",
+  "scan": [
+    { "glob": "bin/**/*.mjs", "comment": "//" },
+    { "glob": "docs/**/*.md", "comment": "<!--" }
+  ],
+  "entries": [],
+  "tombstones": []
+}
+```
+
+| key | what it is |
+| --- | --- |
+| `spec` | the spec version the tree speaks; the loader refuses anything but `1` |
+| `project` | the name the generated pages and the evidence bundle carry |
+| `untilScheme` | `semver` or `date`, one per project and never mixed |
+| `scan` | the glob and comment-form pairs the annotation scan walks |
+| `entries` | what the project still carries, each with an `until` |
+| `tombstones` | what the project has retired, each with a `died` version |
+
+`scan` is declared in the file rather than inferred, so the scan is inspectable: a reader can see which files the tool reads before trusting its silence about the rest.
+
+## The entry
+
+```json
+{
+  "id": "profile-flag",
+  "kind": "surface",
+  "what": "--profile <name>",
+  "replace": "--preset <name>",
+  "since": "1.10.0",
+  "until": "2.0.0",
+  "why": "the preset frame replaced the profile enum; the flag stays readable for one minor",
+  "proof": "tests/presets.test.cjs",
+  "code": ["bin/tool.mjs:612", "lib/presets.mjs:88"],
+  "owner": "@dhaupin"
+}
+```
+
+| field | required | meaning |
+| --- | --- | --- |
+| `id` | yes | unique across entries and tombstones; the annotation matches `^[a-z][a-z0-9-]{2,40}$` |
+| `kind` | yes | one of the seven kinds below |
+| `what` | yes | the old thing, as a reader would search for it |
+| `replace` | yes | what new work uses, or `null` when nothing replaces it |
+| `since` | yes | the version the thing started being carried |
+| `until` | yes | the version or date it dies; an entry without one fails the gate |
+| `why` | yes | one sentence a newcomer can act on |
+| `proof` | yes | a runnable check that still exercises the old shape |
+| `code` | yes | the locations carrying the annotation, or the shim's files |
+| `owner` | yes | who answers for the entry |
+| `decision` | when past `until` | the issue, ADR, or PR that justifies carrying it longer |
+| `fixtures` | when the proof needs an old artifact | a list of `{ registry, spec }` pairs to materialize |
+
+A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the old flag still parses`). The gate checks that the file exists; the anchor is for the reader.
+
+`code` locations are `path` or `path:line`. A directory is a valid location: the entry then owns every file under it, which is how a shell script or a fixture tree carries an annotation without being matched by a `scan` glob.
+
+## The seven kinds
+
+| kind | `what` | `replace` | the requirement it adds |
+| --- | --- | --- | --- |
+| `alias` | the old name | the new name | `resolves` is a boolean; a renamed owned name must be `false` |
+| `rename` | the old path | the new path | the old path is still served: a stub, a redirect, or a moved-link rewrite |
+| `key` | the old config path | the new config path, or `null` | `migration` names the code that reads the old shape |
+| `surface` | the verb, flag, or export | its replacement, or `null` | `deprecatedIn` names the version the warning started |
+| `shim` | the translation it performs | `null` | `code` lists exactly the shim's files, and the proof exercises both sides |
+| `data` | the schema version | the migration id | `from` and `to` versions; the migration is idempotent or refuses |
+| `artifact` | the frozen fixture path | `null` | the proof is the run that uses it, and the fixture is committed or reproducible |
+
+The two alias-shaped kinds behave differently on purpose. A user-facing flag that resolves, warns, and dies on schedule is an `alias`. A renamed owned name that resolves silently is a bug, because it becomes a permanent second name, so a `rename` of an owned name fails and names the replacement instead.
+
+The gate enforces what it can read from the tree: the code claim, the proof, the alias rule, and a fixture's digest. The rest is review matter, which the spec names so a reviewer knows what to look for.
+
+## The annotation
+
+The code-side half of a record is a comment on one line, in a file matched by `scan`:
+
+```js
+// BACKSTRUCT: profile-flag - reads --profile as --preset until 2.0.0
+```
+
+The comment form is the scan rule's business, not the tool's: `//` for JavaScript, `#` for shell and Python, `<!--` for markdown. One annotation may cover a contiguous block, and the block's first and last line are the entry's `code` locations.
+
+The rule runs in both directions:
+
+1. An annotation whose id has no entry fails as undeclared.
+2. An entry whose `code` locations no longer exist, or no longer carry the annotation, fails as stale.
+
+That is what makes the file honest. A registry that only a human reads drifts; a registry the code has to agree with cannot drift quietly.
+
+## The tombstone
+
+A retired entry moves to `tombstones`, with the version it died in and the thing that replaced it:
+
+```json
+{
+  "id": "profile-flag",
+  "kind": "surface",
+  "what": "--profile <name>",
+  "replace": "--preset <name>",
+  "died": "2.0.0",
+  "decision": "dhaupin/coreforge#412",
+  "retiredBy": "@dhaupin",
+  "approver": "@reviewer",
+  "proof": "runs/receipts/2026-12-19T22-10-profile-flag.json",
+  "why": "one minor of warning was enough; no tree in the matrix used it"
+}
+```
+
+A tombstone is append-only, has no `until` because it is already dead, and `plan` never lists it. `retire` is the only writer. [Evidence and tombstones](/evidence/) covers the three forms a tombstone takes and the rules that keep it trustworthy.
+
+## A real registry
+
+[`examples/coreforge.back.json`](https://github.com/dhaupin/backstruct/blob/main/examples/coreforge.back.json) is the eight-entry registry that started the tool: a flag alias, two renames, two config keys, a data migration, an alias, and the upgrade matrix that proves them. It is the best answer to "what does a filled-in registry look like", because it came from a real audit rather than a demo.

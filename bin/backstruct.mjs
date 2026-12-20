@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // backstruct - the rewind schema (SPEC 1). One registry, one annotation form,
-// seven gates, six verbs. No dependencies: the whole tool is this file plus
-// node:fs. See SPEC.md.
+// seven gates, five verbs, and three surface verbs (page, drift, release). No
+// dependencies: the whole tool is this file plus node:fs. See SPEC.md.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve, dirname, relative, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -18,6 +18,31 @@ const JSON_OUT = has('--json')
 const VERSION = (() => { try { return JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version } catch { return '0.0.0' } })()
 
 const die = (msg, code = 2) => { console.error(`backstruct: ${msg}`); process.exit(code) }
+
+if (has('--help') || verb === 'help') {
+  console.log(`backstruct - the rewind schema (SPEC 1)
+
+usage: backstruct <verb> [--root DIR] [--registry back.json] [--version X.Y.Z] [--json]
+
+verbs:
+  check                 the seven gates; exit 1 on findings
+  plan                  what is retirable now, and what blocks each item
+  trace <name>          who still touches a name, and where it went
+  fixtures              materialize declared old versions; write run receipts
+  retire <id>           remove an entry and write its tombstone
+  page                  render the registry (--html FILE, --md FILE)
+  drift                 compare a state document with this tree
+  release               check the version against its notes and announcement
+
+flags:
+  --evidence DIR        with check: write the audit bundle (manifest + SHA256SUMS)
+  --approver WHO        with retire: record who signed; refuses when WHO is the owner
+  --decision REF        with retire: the issue, ADR, or PR that justifies it
+  --force               with retire: retire while the proof still exists
+  --today YYYY-MM-DD    the date the gates compare against (default: today)
+  --json                print the data the human output renders`)
+  process.exit(0)
+}
 
 function loadRegistry() {
   if (!existsSync(REGISTRY)) die(`no registry at ${REGISTRY} - SPEC 1 section 2`)
@@ -70,8 +95,16 @@ function scanAnnotations(reg) {
       const rel = relOf(f)
       if (!rx.test(rel)) continue
       const text = readFileSync(f, 'utf8')
+      // In markdown, a fenced block or an inline code span is an example of
+      // the form, not a claim in the tree: a docs page that teaches the
+      // annotation has to be able to show one. A real docs claim sits outside
+      // both, as an HTML comment.
+      let fence = false
       text.split('\n').forEach((line, i) => {
-        for (const m of line.matchAll(/BACKSTRUCT(?:-TOMBSTONE)?:\s*([a-z][a-z0-9-]{2,40})/g)) found.push({ id: m[1], where: `${rel}:${i + 1}` })
+        if (rel.endsWith('.md') && /^\s*```/.test(line)) { fence = !fence; return }
+        if (fence) return
+        const prose = rel.endsWith('.md') ? line.replace(/`[^`]*`/g, '') : line
+        for (const m of prose.matchAll(/BACKSTRUCT(?:-TOMBSTONE)?:\s*([a-z][a-z0-9-]{2,40})/g)) found.push({ id: m[1], where: `${rel}:${i + 1}` })
       })
     }
   }
@@ -147,6 +180,9 @@ function gates(reg) {
     if (!('replace' in t) || t.replace === null || String(t.replace).trim() === '') add('back-tombstone', at, 'no replace - a tombstone must say what took its place')
     if (t.died && t.until && cmp(t.died, t.until) < 0 && !t.decision) add('back-order', at, `retired at ${t.died} before its until ${t.until}, with no decision`)
   }
+  // Two runs over the same tree must print the same bytes, so the report is
+  // ordered by place and then by gate rather than by walk order.
+  findings.sort((a, b) => (a.where === b.where ? a.gate.localeCompare(b.gate) : a.where.localeCompare(b.where)))
   return { findings, version, annotations }
 }
 
@@ -189,9 +225,11 @@ function retire(reg, id) {
   if (i < 0) die(`no entry "${id}" - try \`backstruct trace ${id}\``)
   if (!reg.entries[i].replace) die(`${id} has no replace - a tombstone must say what took its place; add one to the entry first`)
   const e = reg.entries[i]
+  const approver = flag('--approver')
+  if (approver && e.owner && approver === e.owner) die(`${id}: the approver must differ from the owner (${approver}) - separation of duties, SPEC 1 section 7.5`)
   const proofPath = e.proof ? e.proof.split('#')[0] : null
   if (proofPath && existsSync(join(ROOT, proofPath)) && !has('--force')) die(`proof ${proofPath} still exists - the old path is still exercised; delete the proof first, or --force`)
-  reg.tombstones.push({ id: e.id, kind: e.kind, what: e.what, replace: e.replace ?? null, died: version, decision: flag('--decision', null), retiredBy: flag('--by', e.owner ?? null), proof: e.proof ?? null, why: flag('--why', e.why ?? null) })
+  reg.tombstones.push({ id: e.id, kind: e.kind, what: e.what, replace: e.replace ?? null, died: version, decision: flag('--decision', null), retiredBy: flag('--by', e.owner ?? null), approver: approver || undefined, proof: e.proof ?? null, why: flag('--why', e.why ?? null) })
   reg.entries.splice(i, 1)
   writeFileSync(REGISTRY, `${JSON.stringify(reg, null, 2)}\n`)
   console.log(`backstruct retire: ${id} died at ${version}; tombstone written`)
@@ -318,6 +356,32 @@ function fixtures(reg) {
   return findings
 }
 
+// The evidence bundle: the registry, its receipts, and the run's findings,
+// copied into one directory with a digest per file. An auditor recomputes the
+// digests with sha256sum; no server, account, or network is involved.
+function evidence(reg, findings) {
+  const out = flag('--evidence')
+  if (!out) die('--evidence needs a directory')
+  const dir = resolve(ROOT, out)
+  mkdirSync(dir, { recursive: true })
+  const files = []
+  const put = (name, body) => {
+    const target = join(dir, name)
+    mkdirSync(dirname(target), { recursive: true })
+    writeFileSync(target, body)
+    files.push({ name, sha256: createHash('sha256').update(body).digest('hex') })
+  }
+  put('back.json', readFileSync(REGISTRY))
+  const receipt = join(FIXTURE_DIR(), 'receipt.json')
+  if (existsSync(receipt)) put('receipts/fixtures.json', readFileSync(receipt))
+  const report = { project: reg.project, spec: reg.spec, version: projectVersion(), at: TODAY, ok: findings.length === 0, findings }
+  put('report.json', `${JSON.stringify(report, null, 2)}\n`)
+  const manifest = { spec: reg.spec, project: reg.project, version: projectVersion(), generatedAt: TODAY, files }
+  writeFileSync(join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  writeFileSync(join(dir, 'SHA256SUMS'), `${files.map((f) => `${f.sha256}  ${f.name}`).join('\n')}\n`)
+  if (!JSON_OUT) console.log(`backstruct evidence: wrote ${relOf(dir)} (${files.length} file(s); verify with \`sha256sum -c SHA256SUMS\`)`)
+}
+
 // A release is a claim (the version) with a receipt (the notes and the post).
 // Same shape as a stamp receipt: the claim and the receipt cannot disagree.
 function release() {
@@ -388,7 +452,7 @@ function drift(reg) {
 // drift is about a state doc, not a registry: a repo with no back.json can
 // still have a stone that has drifted. Load the registry only where it is used.
 switch (verb) {
-  case 'check': { const { findings } = gates(loadRegistry()); render(findings); process.exit(findings.length ? 1 : 0) }
+  case 'check': { const reg = loadRegistry(); const { findings } = gates(reg); render(findings); if (has('--evidence')) evidence(reg, findings); process.exit(findings.length ? 1 : 0) }
   case 'plan': plan(loadRegistry()); break
   case 'trace': { const q = argv[argv.indexOf('trace') + 1]; if (!q) die('trace needs a name'); trace(loadRegistry(), q); break }
   case 'retire': { const id = argv[argv.indexOf('retire') + 1]; if (!id) die('retire needs an id'); retire(loadRegistry(), id); break }
@@ -396,5 +460,5 @@ switch (verb) {
   case 'drift': { const f = drift(null); process.exit(f.length ? 1 : 0) }
   case 'fixtures': { const f = fixtures(loadRegistry()); process.exit(f.length ? 1 : 0) }
   case 'release': { const f = release(); process.exit(f.length ? 1 : 0) }
-  default: die(`unknown verb "${verb}" - check, plan, trace, retire, page`)
+  default: die(`unknown verb "${verb}" - check, plan, trace, retire, page, fixtures, drift, release`)
 }

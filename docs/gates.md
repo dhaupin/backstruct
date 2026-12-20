@@ -1,0 +1,93 @@
+---
+permalink: gates/
+layout: default
+title: The gates
+description: Seven registry gates and four receipt gates, each with what it refuses, the message it prints, and the exit code it ends in.
+nav_order: 7
+---
+
+`backstruct check` runs seven gates over the registry and the tree. Each finding names a place and a cause, and the report is ordered by place, so two runs over the same tree print the same bytes.
+
+A registry finding names the entry id rather than a line number (`back.json:profile-flag`), because a JSON line moves whenever an entry above it changes and the id does not. A tree finding names `file:line`, because that is where a reader has to look.
+
+## The seven registry gates
+
+| gate | refuses | example message |
+| --- | --- | --- |
+| `back-dates` | a missing or unparseable `until`, or a passed date with no `decision` | `back-dates: back.json:profile-flag: until 1.9.0 passed (at 2.0.0) with no decision` |
+| `back-code` | a stale entry, or an annotation with no entry | `back-code: bin/tool.mjs:88: BACKSTRUCT: profile-flag has no entry` |
+| `back-proof` | no proof, or a proof file that does not exist | `back-proof: back.json:ledger-rename: proof tests/ledger.test.cjs not found` |
+| `back-target` | a `replace` that points at something itself retired | `back-target: back.json:cli-page-move: replace "docs/cli.md" is itself retired` |
+| `back-silent-alias` | a renamed owned name, or a silent alias of one | `back-silent-alias: back.json:ledger-rename: alias of an owned name must not resolve - it must fail and name coreforge-ledger` |
+| `back-order` | a tombstone that died before its `until` with no `decision` | `back-order: back.json:profile-flag (tombstone): retired at 1.9.0 before its until 2.0.0, with no decision` |
+| `back-tombstone` | a retired thing with no `died`, no `replace`, or an id that is both live and dead | `back-tombstone: back.json:profile-flag (tombstone): no died version` |
+
+`back-dates` compares `until` with the packaged version (or `--version`), and with `--today` when the scheme is `date`. A passed date is not a warning: it is the anti-graveyard rule, and the fix is either to retire the entry or to record a `decision` and keep it deliberately.
+
+`back-code` runs in both directions, which is the property that makes the registry a claim instead of a list. It also accepts a directory in `code`: the entry then owns every file under it, and one annotation anywhere beneath is enough. That is how a fixture tree or a shell script carries a claim without a `scan` glob that reaches it.
+
+`back-proof` checks that the proof file exists. It cannot know whether the proof still tests the old shape, so a proof that exists but asserts nothing is a review matter. The gate refuses the easy lie, not every lie.
+
+`back-target` catches the chain: a replacement that is itself retired is how an alias ends up pointing at another alias, which points at a name nobody serves any more.
+
+`back-silent-alias` is the family rule as a gate. A user-facing flag may resolve and warn. A renamed owned name may not resolve silently, because a silent alias is a permanent second name, and the whole point is that the old name fails and names the new one.
+
+`back-order` fires when a tombstone died before its entry's `until` and no decision records why the date moved in. Retiring early is allowed; retiring early by accident is not.
+
+`back-tombstone` refuses a tombstone that cannot say when the thing died or what replaced it, and an id that is both a live entry and a tombstone. A tombstone is a record, and a record with no date is a hole with a label.
+
+## The fixture gate
+
+`back-fixture` is a registry gate too, and it is the one that makes a compatibility claim testable offline. An entry with `fixtures` declares an old artifact to materialize:
+
+```json
+"fixtures": [{ "registry": "npm", "spec": "coreforge@1.6.0" }]
+```
+
+`backstruct fixtures` downloads the artifact, writes it under `.backstruct/fixtures/`, and records its sha256 in a receipt. `check` then refuses an entry with no receipt, a fixture that has gone missing, or a fixture whose bytes no longer match the digest. Materializing needs a registry; verifying does not, which is what lets an airgapped tree prove what it carries.
+
+## The receipt gates
+
+`drift` and `release` are not registry verbs, and their gates are named for what they compare.
+
+| gate | refuses |
+| --- | --- |
+| `drift-provenance` | a state document with no `commit:` line or no `version:` line |
+| `drift-commit` | a revision that is not in the tree's history, or a document more than `--max-behind` commits behind HEAD |
+| `drift-version` | a document whose version disagrees with the packaged version |
+| `release-pkg` | no `package.json` version to check against |
+| `release-changelog` | no changelog, no dated version heading, or a top heading that names another version |
+| `release-unreleased` | entries left in `Unreleased` while a dated version exists |
+| `release-post` | a version with no announcement post in `docs/discussions/` |
+
+A stone is point-in-time, and `drift` is what keeps it from lying quietly. A release is a claim with a receipt, and `release` is what keeps the claim and the receipt from disagreeing.
+
+## Exit codes and output
+
+| code | meaning |
+| --- | --- |
+| `0` | clean: every gate passed |
+| `1` | findings: the run is a report, not a crash |
+| `2` | usage or environment: an unreadable registry, a missing argument, a missing tool |
+
+`--json` prints the same data the human output renders. For `check` the shape is:
+
+```json
+{
+  "ok": false,
+  "findings": [
+    { "gate": "back-dates", "where": "back.json:profile-flag", "msg": "until 1.9.0 passed (at 2.0.0) with no decision" }
+  ]
+}
+```
+
+The human output is one line per finding, `gate: where: message`, followed by a count of findings and gates. A clean run is one line.
+
+## What the gates do not decide
+
+Two things in the spec are review matter rather than gates, because a gate cannot see them from the tree alone:
+
+- **A date moved later.** The gate refuses a passed `until` with no decision, and it refuses a tombstone that died early with no decision. A date moved later before it passed is visible in the diff of `back.json` and in the `decision` field, which is the record an auditor reads.
+- **A release that retires something.** The convention is that the changelog names what it retired (`retires: profile-flag`), so the version that removed a thing is a grep rather than an archaeology dig. The `release` verb checks the version, the dated heading, and the announcement; it does not read the registry.
+
+Both are stated in the spec so that a reviewer knows what to look for, and both are cheap to add later without changing the grammar. [Evidence and tombstones](/evidence/) is where the review half is written down.

@@ -4,7 +4,7 @@ Status: draft for ratification, 2026-12-19. **Normative.** Where [the PRD](./lab
 
 ## 0. Scope, and the non-goals that keep it lean
 
-In scope, and nothing else: **one registry file**, **one annotation form**, **six gates**, **five verbs**, **one report format**, **one append-only history**.
+In scope, and nothing else: **one registry file**, **one annotation form**, **seven gates**, **five verbs**, **one report format**, **one append-only history**.
 
 Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daemon, a database, a UI, network calls at check time, codemods that rewrite your tree, version resolution, dependency graphs, per-language SDKs (the annotation is a *comment*; the scanner is a glob list). If a proposal needs any of those, it is a different tool.
 
@@ -71,7 +71,7 @@ This is the property that makes the registry honest: it is not a list you mainta
 
 | verb | does | writes |
 | --- | --- | --- |
-| `backstruct check` | runs the six gates | nothing |
+| `backstruct check` | runs the seven gates | nothing |
 | `backstruct plan` | lists what is retirable now, and what blocks each item | nothing |
 | `backstruct trace <thing>` | who still touches this: annotations, proofs, fixtures, other entries | nothing |
 | `backstruct fixtures` | materializes old shapes and runs the proofs | run receipts |
@@ -79,9 +79,11 @@ This is the property that makes the registry honest: it is not a list you mainta
 
 **Exit codes:** `0` clean, `1` findings (the run is a report, not a crash), `2` usage or environment (unreadable registry, missing tool). **`--json`** MUST be available on every verb and MUST be the same data the human output renders. **Human output MUST name `file:line`** for every finding - a gate that cannot point at a place is a rumour.
 
-**Determinism:** identical inputs produce byte-identical output. Sort by id, then by location. No wall clock in generated surfaces; the only timestamps are in run receipts, which exist to record a moment.
+**Determinism:** identical inputs produce byte-identical output. Findings are sorted by place, then by gate. No wall clock in generated surfaces; the only timestamps are in run receipts, which exist to record a moment.
 
-## 6. Gates (six, exact semantics)
+Three surface verbs are additive to this contract and change none of it: `page` renders the registry as a human page, `drift` compares a state document with the tree it describes, and `release` checks a version against its notes and announcement.
+
+## 6. Gates (seven, exact semantics)
 
 | gate | fails when | message shape |
 | --- | --- | --- |
@@ -100,10 +102,10 @@ An auditor does not ask "is this deprecated". They ask **who decided, when, on w
 1. **Every entry is a record.** `id`, `what` → `replace`, `since`, `until`, `why`, `owner`, `proof`, `code`. No entry exists without an owner and a reason.
 2. **Run receipts.** `fixtures` writes one per run: the proof id, the input shape (version, digest of the tree), the result, the timestamp. Receipts are the evidence that a compatibility claim was *tested*, not asserted.
 3. **Append-only history.** `retire` appends a record: the entry as it stood, the proof run that justified removal, the `approver`, the version the thing left in. History is never rewritten, only appended - so the diff of a retirement is auditable and the registry stays small.
-4. **Change control on the date.** Moving an `until` **later** requires a `decision` (issue/ADR/PR link) in the same commit. The gate refuses a date bump without one. This is the anti-graveyard rule: carrying something longer is allowed, but it must be a decision somebody signed, not a drift nobody noticed.
+4. **Change control on the date.** Moving an `until` **later** requires a `decision` (issue/ADR/PR link) in the same commit. The gate refuses a passed `until` with no decision; a bump made before the date passes is visible in the diff of `back.json` and carries its decision in that commit. This is the anti-graveyard rule: carrying something longer is allowed, but it must be a decision somebody signed, not a drift nobody noticed.
 5. **Separation of duties.** When `approver` is set, `retire` MUST refuse if `approver === owner`. Off by default (a solo repo is lean); on for a team, which is where an auditor looks.
-6. **Evidence bundle.** `check --evidence <dir>` writes the bundle an audit wants: `back.json`, the history, the receipts, and a `manifest.json` of sha256 digests over all of them. Tampering shows up as a digest mismatch without any server, account or SaaS.
-7. **Traceability of a version.** A release's CHANGELOG entry MUST name the entries it retires (`retires: profile-flag`), so "which version removed X, on whose decision" is a grep, not an archaeology dig.
+6. **Evidence bundle.** `check --evidence <dir>` writes the bundle an audit wants: `back.json`, the receipts, the run's `report.json`, and a `manifest.json` of sha256 digests over all of them, plus the same digests in a `SHA256SUMS` file that `sha256sum -c` reads. Tampering shows up as a digest mismatch without any server, account or SaaS.
+7. **Traceability of a version.** A release's CHANGELOG entry MUST name the entries it retires (`retires: profile-flag`), so "which version removed X, on whose decision" is a grep, not an archaeology dig. This one is a review convention: the `release` verb checks the version, the dated heading, and the announcement, not the registry.
 
 ### 7.8 Tombstones - the record where the thing used to be
 
@@ -139,7 +141,7 @@ None of this needs a database. It is files, digests, and a gate - which is why i
 
 ## 8. Conformance
 
-A conforming implementation MUST pass the conformance fixtures in `conformance/` (added with the first implementation): one registry per gate that must fail, one that must pass, one `retire` that must refuse, one `plan` that must list a blocker, and one `--json` shape check. **No partial credit**: `check`, `plan`, `retire`, `report` all conform, or the implementation is not SPEC 1.
+A conforming implementation MUST pass the conformance fixtures in `tests/` (added with the first implementation): one registry per gate that must fail, one that must pass, one `retire` that must refuse, one `plan` that must list a blocker, and one `--json` shape check. **No partial credit**: `check`, `plan`, `trace`, `fixtures`, and `retire` all conform, or the implementation is not SPEC 1.
 
 ## 9. Versioning
 

@@ -4,7 +4,7 @@
 title: backstruct
 baseurl: "" # the docs deploy path (GitHub Pages project path)
 url: https://docs.backstruct.pages.dev
-description: "backstruct is a site built on the struct-family shell: a landing, a docs rig, and a CI lane."
+description: "One registry, seven gates and five verbs for everything a repo carries for compatibility: aliases, renames, shims and migrations, each with a proof and a date."
 
 # Identity the layout renders (docs/_layouts/default.html reads these; the
 # brand census gate keeps the layout from hardcoding any of them).
