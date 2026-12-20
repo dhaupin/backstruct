@@ -55,3 +55,13 @@ test('page writes markdown and html', () => {
   assert.match(fs.readFileSync(path.join(root, 'back', 'index.md'), 'utf8'), /legacy-thing/)
   assert.match(fs.readFileSync(path.join(root, 'out.html'), 'utf8'), /legacy-thing/)
 })
+test('a tombstone with a null replace fails - key presence is not a claim', () => {
+  const root = repo({ tombstones: [{ id: 'dead', kind: 'surface', what: '--dead', replace: null, died: '1.9.0' }] })
+  assert.match(JSON.stringify(gates(root)), /no replace/)
+})
+test('retire refuses an entry with no replace', () => {
+  const root = repo({ entries: [entry({ replace: null })] }, tree)
+  const r = run(root, 'retire', 'legacy-thing')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /no replace/)
+})

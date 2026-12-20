@@ -56,7 +56,7 @@ function walk(dir, out = []) {
   }
   return out
 }
-const relOf = (f) => relative(ROOT, f).split(sep).join('/')
+const relOf = (f) => { const r = relative(ROOT, f).split(sep).join('/'); return r.startsWith('..') ? f : r }
 
 // Every BACKSTRUCT annotation in the tree, with the line it sits on.
 function scanAnnotations(reg) {
@@ -122,7 +122,7 @@ function gates(reg) {
   for (const t of reg.tombstones) {
     const at = `${relOf(REGISTRY)}:${t.id} (tombstone)`
     if (!t.died) add('back-tombstone', at, 'no died version')
-    if (!('replace' in t)) add('back-tombstone', at, 'no replace - a tombstone must say what took its place')
+    if (!('replace' in t) || t.replace === null || String(t.replace).trim() === '') add('back-tombstone', at, 'no replace - a tombstone must say what took its place')
     if (t.died && t.until && cmp(t.died, t.until) < 0 && !t.decision) add('back-order', at, `retired at ${t.died} before its until ${t.until}, with no decision`)
   }
   return { findings, version, annotations }
@@ -165,6 +165,7 @@ function retire(reg, id) {
   if (!version) die('retire needs --version <the version that removes it>')
   const i = reg.entries.findIndex((e) => e.id === id)
   if (i < 0) die(`no entry "${id}" - try \`backstruct trace ${id}\``)
+  if (!reg.entries[i].replace) die(`${id} has no replace - a tombstone must say what took its place; add one to the entry first`)
   const e = reg.entries[i]
   const proofPath = e.proof ? e.proof.split('#')[0] : null
   if (proofPath && existsSync(join(ROOT, proofPath)) && !has('--force')) die(`proof ${proofPath} still exists - the old path is still exercised; delete the proof first, or --force`)
