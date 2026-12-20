@@ -24,6 +24,8 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 - `release` refuses a manifest with no version. `undefined === undefined` made the comparison pass, and the verb printed `undefined has a dated changelog entry and an announcement` with exit 0: a release gate that passed on the one tree it could not check.
 - `back-target` refuses a `replace` that names the entry's own id. A replacement new work can use instead is by definition something else.
 - `back-tombstone` refuses a `died` that is before the tombstone's `since`. An entry could not die before its own `until` without a `decision`, and a tombstone could be dated before the thing it records was carried - the same impossible life, uncaught, in the form that is meant to be the permanent record.
+- A corrupt fixture receipt deleted the artifacts it was the evidence for. `receipt.json` was read with a bare `try`/`catch` that returned an empty receipt, and the prune deletes every directory the receipt does not account for - so one truncated file (a crash mid-write, a merge conflict) turned `fixtures` into a delete of every materialized tarball, a rewrite of the receipt as empty, exit 0, and no message. A missing receipt is still a first run; an unreadable one is a refusal that names the file and touches nothing.
+- A failed fixture said `no output`. `npm pack --silent` suppresses npm's diagnosis along with its progress, so a package that is not on the registry exited 1 with empty stdout and stderr and the gate named no cause. `--loglevel=error` keeps the reason in, and the message picks npm's sentence (`404 Not Found`, `notarget No matching version`, `Could not read package.json`) rather than the last line, which is the path to npm's log.
 
 ### Docs
 
