@@ -19,7 +19,7 @@
   },
   "license": "MIT",
   "scripts": {
-    "test": "node --test tests/",
+    "test": "node --test tests/*.test.cjs",
     "build": "node bin/backstruct.mjs check && mkdir -p dist && node bin/backstruct.mjs page --html dist/index.html --md docs/back.md",
     "page": "node bin/backstruct.mjs page"
   },
