@@ -297,13 +297,14 @@ function drift(reg) {
   return findings
 }
 
-const reg = loadRegistry()
+// drift is about a state doc, not a registry: a repo with no back.json can
+// still have a stone that has drifted. Load the registry only where it is used.
 switch (verb) {
-  case 'check': { const { findings } = gates(reg); render(findings); process.exit(findings.length ? 1 : 0) }
-  case 'plan': plan(reg); break
-  case 'trace': { const q = argv[argv.indexOf('trace') + 1]; if (!q) die('trace needs a name'); trace(reg, q); break }
-  case 'retire': { const id = argv[argv.indexOf('retire') + 1]; if (!id) die('retire needs an id'); retire(reg, id); break }
-  case 'page': page(reg); break
-  case 'drift': { const f = drift(reg); process.exit(f.length ? 1 : 0) }
+  case 'check': { const { findings } = gates(loadRegistry()); render(findings); process.exit(findings.length ? 1 : 0) }
+  case 'plan': plan(loadRegistry()); break
+  case 'trace': { const q = argv[argv.indexOf('trace') + 1]; if (!q) die('trace needs a name'); trace(loadRegistry(), q); break }
+  case 'retire': { const id = argv[argv.indexOf('retire') + 1]; if (!id) die('retire needs an id'); retire(loadRegistry(), id); break }
+  case 'page': page(loadRegistry()); break
+  case 'drift': { const f = drift(null); process.exit(f.length ? 1 : 0) }
   default: die(`unknown verb "${verb}" - check, plan, trace, retire, page`)
 }

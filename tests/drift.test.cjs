@@ -69,3 +69,12 @@ test('a state doc with no provenance is not checkable, and says so', () => {
   assert.match(r.stdout, /names no commit/)
   assert.match(r.stdout, /names no version/)
 })
+test('drift does not need a registry - a repo with no back.json can still drift', () => {
+  const root = repoWithHistory(2)
+  fs.rmSync(path.join(root, 'back.json'))
+  fs.writeFileSync(path.join(root, 'STATE.md'), `commit: ${sha(root, 'HEAD~1')}\nversion: 1.10.0\n`)
+  const r = run(root, '--state', 'STATE.md', '--max-behind', '0')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout, /1 commit\(s\) behind HEAD/)
+  assert.doesNotMatch(r.stderr, /no registry/)
+})
