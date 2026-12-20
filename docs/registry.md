@@ -11,7 +11,7 @@ nav_order: 3
 ```jsonc
 {
   "spec": 1,
-  "project": "coreforge",
+  "project": "backstruct",
   "untilScheme": "semver",
   "scan": [
     { "glob": "bin/**/*.mjs", "comment": "//" },
@@ -125,4 +125,4 @@ A tombstone is append-only, has no `until` because it is already dead, and `plan
 
 ## A real registry
 
-[`examples/coreforge.back.json`](https://github.com/dhaupin/backstruct/blob/main/examples/coreforge.back.json) is the eight-entry registry that started the tool: a flag alias, two renames, two config keys, a data migration, an alias, and the upgrade matrix that proves them. It is the best answer to "what does a filled-in registry look like", because it came from a real audit rather than a demo.
+[`examples/coreforge.back.json`](https://github.com/dhaupin/backstruct/blob/main/examples/coreforge.back.json) is the eight-entry registry that started the tool: a flag alias, two renames, two config keys, a data migration, an alias, and the upgrade matrix that proves them. It is the best answer to "what does a filled-in registry look like", because it came from a real audit rather than a demo. Copy the shape, not the paths: the proofs in it point at the tree it was audited in.

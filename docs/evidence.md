@@ -26,8 +26,8 @@ An entry has an id, a before and after, a start, a death date, a reason, an owne
 ```json
 {
   "fixtures": {
-    "legacy-thing:npm:coreforge@1.6.0": {
-      "file": ".backstruct/fixtures/legacy-thing--npm/coreforge-1.6.0.tgz",
+    "legacy-thing:npm:left-pad@1.3.0": {
+      "file": ".backstruct/fixtures/legacy-thing--npm/left-pad-1.3.0.tgz",
       "sha256": "6d1f...",
       "resolvedAt": "2026-12-20"
     }
@@ -48,7 +48,7 @@ The decision field is the record; the diff of `back.json` is the audit trail. A 
 A solo repo is lean by default: `retire` records the owner as `retiredBy` and moves on. A team turns the rule on by passing `--approver <who>`:
 
 ```bash
-backstruct retire profile-flag --version 2.0.0 --decision dhaupin/coreforge#412 --approver @reviewer
+backstruct retire profile-flag --version 2.0.0 --decision dhaupin/backstruct#412 --approver @reviewer
 ```
 
 The verb refuses when the approver and the owner are the same person, and the tombstone records both names. That is the check an auditor actually looks for: the person who decided to remove something is not the only person who agreed.
@@ -59,7 +59,7 @@ The verb refuses when the approver and the owner are the same person, and the to
 
 ```bash
 backstruct check --evidence evidence/
-sha256sum -c evidence/SHA256SUMS
+cd evidence && sha256sum -c SHA256SUMS
 ```
 
 | file | what it is |

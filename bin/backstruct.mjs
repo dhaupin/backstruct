@@ -379,7 +379,7 @@ function evidence(reg, findings) {
   const manifest = { spec: reg.spec, project: reg.project, version: projectVersion(), generatedAt: TODAY, files }
   writeFileSync(join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   writeFileSync(join(dir, 'SHA256SUMS'), `${files.map((f) => `${f.sha256}  ${f.name}`).join('\n')}\n`)
-  if (!JSON_OUT) console.log(`backstruct evidence: wrote ${relOf(dir)} (${files.length} file(s); verify with \`sha256sum -c SHA256SUMS\`)`)
+  if (!JSON_OUT) console.log(`backstruct evidence: wrote ${relOf(dir)} (${files.length} file(s); verify with \`cd ${relOf(dir)} && sha256sum -c SHA256SUMS\`)`)
 }
 
 // A release is a claim (the version) with a receipt (the notes and the post).

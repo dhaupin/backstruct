@@ -17,3 +17,10 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - Release: 0.2.0, dated changelog, `docs/discussions/2026-12-20-v0.2.0.md`.
 - Fixed the CI hole: `poststruct` is pinned in devDependencies, so the shipped-tree audit step can install it. The audit is clean at `--max-warnings 0`.
 - SPEC: gate count and conformance path corrected; `page`, `drift`, `release` named as additive surface verbs.
+
+## 2026-12-20 - the docs build ran, and it found lies
+
+- Ruby 3.3.14 + bundler now live at `/workspace/.tools/ruby` (micromamba, conda-forge, plus the conda gcc toolchain so `bigdecimal` and `json` build), gems at `/workspace/.tools/gems`. `npm run docs` builds; the sandbox needs `PATH=/workspace/.tools/ruby/bin:$PATH` and `BUNDLE_PATH=/workspace/.tools/gems`.
+- Docs lane verified locally: 12 pages, and `/shell-cli/` emits a canonical + meta-refresh redirect to `/cli/`. No broken internal links (the only hits are template strings in the search script).
+- `docs/Gemfile.lock` is committed, with `ruby` and `x86_64-linux` added to PLATFORMS so the CI lane resolves on any runner. `docs/_site` and `.jekyll-cache` are ignored.
+- Corrections the build exposed: `check --evidence` tells you to run `sha256sum -c` *inside* the bundle directory (the names are relative, so the old hint failed from the repo root); the registry example said `"project": "coreforge"`; `back-silent-alias` was described as catching renames, which the gate does not; the fixture example now uses `left-pad@1.3.0` instead of this family's own package.

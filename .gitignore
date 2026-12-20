@@ -3,3 +3,6 @@ dist/
 .backstruct/
 evidence/
 poststruct.config.json
+docs/_site/
+docs/.jekyll-cache/
+docs/.jekyll-metadata

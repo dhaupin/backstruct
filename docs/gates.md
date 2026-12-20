@@ -18,7 +18,7 @@ A registry finding names the entry id rather than a line number (`back.json:prof
 | `back-code` | a stale entry, or an annotation with no entry | `back-code: bin/tool.mjs:88: BACKSTRUCT: profile-flag has no entry` |
 | `back-proof` | no proof, or a proof file that does not exist | `back-proof: back.json:ledger-rename: proof tests/ledger.test.cjs not found` |
 | `back-target` | a `replace` that points at something itself retired | `back-target: back.json:cli-page-move: replace "docs/cli.md" is itself retired` |
-| `back-silent-alias` | a renamed owned name, or a silent alias of one | `back-silent-alias: back.json:ledger-rename: alias of an owned name must not resolve - it must fail and name coreforge-ledger` |
+| `back-silent-alias` | an `alias` of an owned name that still resolves (a flag is exempt: it may resolve and warn) | `back-silent-alias: back.json:content-alias: alias of an owned name must not resolve - it must fail and name content` |
 | `back-order` | a tombstone that died before its `until` with no `decision` | `back-order: back.json:profile-flag (tombstone): retired at 1.9.0 before its until 2.0.0, with no decision` |
 | `back-tombstone` | a retired thing with no `died`, no `replace`, or an id that is both live and dead | `back-tombstone: back.json:profile-flag (tombstone): no died version` |
 
@@ -41,10 +41,10 @@ A registry finding names the entry id rather than a line number (`back.json:prof
 `back-fixture` is a registry gate too, and it is the one that makes a compatibility claim testable offline. An entry with `fixtures` declares an old artifact to materialize:
 
 ```json
-"fixtures": [{ "registry": "npm", "spec": "coreforge@1.6.0" }]
+"fixtures": [{ "registry": "npm", "spec": "left-pad@1.3.0" }]
 ```
 
-`backstruct fixtures` downloads the artifact, writes it under `.backstruct/fixtures/`, and records its sha256 in a receipt. `check` then refuses an entry with no receipt, a fixture that has gone missing, or a fixture whose bytes no longer match the digest. Materializing needs a registry; verifying does not, which is what lets an airgapped tree prove what it carries.
+`backstruct fixtures` downloads the artifact with `npm pack` or `pip download`, writes it under `.backstruct/fixtures/`, and records its sha256 in a receipt. A registry it does not know is a finding, not a skip. `check` then refuses an entry with no receipt, a fixture that has gone missing, or a fixture whose bytes no longer match the digest. Materializing needs a registry; verifying does not, which is what lets an airgapped tree prove what it carries.
 
 ## The receipt gates
 
