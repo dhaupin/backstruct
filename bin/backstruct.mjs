@@ -318,6 +318,43 @@ function fixtures(reg) {
   return findings
 }
 
+// A release is a claim (the version) with a receipt (the notes and the post).
+// Same shape as a stamp receipt: the claim and the receipt cannot disagree.
+function release() {
+  const pkgRel = flag('--pkg', 'package.json')
+  const clRel = flag('--changelog', 'CHANGELOG.md')
+  const discRel = flag('--discussions', 'docs/discussions')
+  const findings = []
+  const add = (gate, where, msg) => findings.push({ gate, where, msg })
+  let version = null
+  try { version = JSON.parse(readFileSync(join(ROOT, pkgRel), 'utf8')).version } catch { add('release-pkg', pkgRel, 'no package.json version to check against') }
+  let cl = ''
+  try { cl = readFileSync(join(ROOT, clRel), 'utf8') } catch { add('release-changelog', clRel, 'no changelog - a published version with no notes is a version nobody can trust or find') }
+  if (cl) {
+    const top = cl.match(/^##\s*\[?(\d+\.\d+\.\d+)\]?\s*-\s*(\d{4}-\d{2}-\d{2})/m)
+    if (!top) add('release-changelog', clRel, 'no dated version heading (## [x.y.z] - YYYY-MM-DD)')
+    else if (version && top[1] !== version) add('release-changelog', clRel, `top heading is ${top[1]}, the package is ${version}`)
+    const un = cl.match(/^##\s*\[?Unreleased\]?\s*$/m)
+    if (un) {
+      const rest = cl.slice(un.index + un[0].length)
+      const next = rest.search(/^##\s/m)
+      const body = (next < 0 ? rest : rest.slice(0, next)).replace(/^###.*$/gm, '').replace(/\s+/g, '')
+      if (body.length > 0 && /^##\s*\[?\d/m.test(cl.slice(un.index))) add('release-unreleased', clRel, 'Unreleased still carries entries while a dated version exists - move them or drop them')
+    }
+  }
+  if (version) {
+    const want = version.replace(/\./g, '-')
+    let hit = false
+    try { hit = readdirSync(resolve(ROOT, discRel)).some((f) => f.includes(`v${version}`) || f.includes(`v${want}`)) } catch { /* no dir */ }
+    if (!hit) add('release-post', discRel, `no post for v${version} - every version gets an announcement`)
+  }
+  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return findings }
+  if (!findings.length) { console.log(`backstruct release: ${version} has a dated changelog entry and an announcement`); return findings }
+  for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
+  console.log(`backstruct release: ${findings.length} finding(s)`)
+  return findings
+}
+
 function drift(reg) {
   const statePath = flag('--state')
   if (!statePath) die('drift needs --state <state-doc.md>')
@@ -358,5 +395,6 @@ switch (verb) {
   case 'page': page(loadRegistry()); break
   case 'drift': { const f = drift(null); process.exit(f.length ? 1 : 0) }
   case 'fixtures': { const f = fixtures(loadRegistry()); process.exit(f.length ? 1 : 0) }
+  case 'release': { const f = release(); process.exit(f.length ? 1 : 0) }
   default: die(`unknown verb "${verb}" - check, plan, trace, retire, page`)
 }
