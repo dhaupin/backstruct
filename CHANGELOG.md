@@ -30,6 +30,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 - `drift` threw a stack trace when the state document did not exist, and accepted `--max-behind lots` as `NaN`.
 - The annotation walk read symlinked directories as files and crashed on them.
 - A registry saved with a byte-order mark was refused as invalid JSON; a BOM is an editor's signature, not part of the registry.
+- The SPEC said `retire` deletes the shim. It never did, and it should not: it removes the entry and writes the tombstone, and the tree cannot quietly keep the shim because a live annotation on a retired id is a `back-code` finding. The SPEC says that now.
 - `trace` printed `undefined` for a tombstone that carried no `what`.
 - The coreforge example registry was not conformant with its own spec: `tree-1.5-1.7` broke the id pattern, and two `key` entries named no `migration`. The demo's `surface` had no `deprecatedIn`.
 
