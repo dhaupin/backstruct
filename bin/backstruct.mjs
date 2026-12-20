@@ -126,10 +126,18 @@ function shape(reg) {
   const bad = (msg) => die(`${at}: ${msg}`)
   if (!Array.isArray(reg.entries)) bad('entries must be an array')
   if (!Array.isArray(reg.tombstones)) bad('tombstones must be an array')
+  if (typeof reg.project !== 'string' || !reg.project.trim()) bad('no project - the registry does not say whose compatibility this is')
   if (!Array.isArray(reg.scan)) bad('scan must be an array of { glob, comment }')
   if (!['semver', 'date'].includes(reg.untilScheme)) bad(`untilScheme "${reg.untilScheme}" is not semver or date`)
   reg.scan.forEach((rule, i) => {
     if (!rule || typeof rule !== 'object' || typeof rule.glob !== 'string' || !rule.glob) bad(`scan[${i}] has no glob - an annotation nobody scans for is invisible`)
+    const glob = rule.glob
+    // The engine understands * within a segment and ** across them. Anything
+    // else (?, [], {}, !, ..) would be taken literally and match nothing, which
+    // is a rule that looks like it scans and does not.
+    if (!/^[A-Za-z0-9._*/-]+$/.test(glob)) bad(`scan[${i}] glob "${glob}" uses characters this engine does not read - it understands * and ** only, so ${JSON.stringify(glob)} would match nothing`)
+    if (glob.startsWith('/') || glob.split('/').includes('..') || glob.split('/').includes('')) bad(`scan[${i}] glob "${glob}" is not a path inside the tree`)
+    if (glob.split('/').some((s2) => s2.includes('**') && s2 !== '**')) bad(`scan[${i}] glob "${glob}" has ** inside a segment - ** is a segment of its own`)
   })
   const seen = new Set()
   reg.entries.forEach((e, i) => {
@@ -142,6 +150,14 @@ function shape(reg) {
     if (!e.what) bad(`${where}: no what - the record does not say what the thing is`)
     if (!e.owner) bad(`${where}: no owner - a record with nobody behind it cannot be approved`)
     if (e.code !== undefined && !Array.isArray(e.code)) bad(`${where}: code must be an array of locations`)
+    if (e.fixtures !== undefined) {
+      if (!Array.isArray(e.fixtures)) bad(`${where}: fixtures must be an array of { registry, spec }`)
+      e.fixtures.forEach((f, j) => {
+        if (!f || typeof f !== 'object' || Array.isArray(f)) bad(`${where}: fixtures[${j}] is not an object`)
+        if (typeof f.registry !== 'string' || !f.registry) bad(`${where}: fixtures[${j}] has no registry`)
+        if (typeof f.spec !== 'string' || !f.spec) bad(`${where}: fixtures[${j}] has no spec`)
+      })
+    }
   })
   const dead = new Set()
   reg.tombstones.forEach((t, i) => {
@@ -163,10 +179,9 @@ function loadRegistry() {
   let reg
   try { reg = JSON.parse(raw) } catch (e) { die(`${REGISTRY} is not valid JSON (${e.message})`) }
   if (!reg || typeof reg !== 'object' || Array.isArray(reg)) die(`${REGISTRY}: the registry is not an object`)
-  if (reg.spec !== 1) die(`${REGISTRY}: spec ${reg.spec} is not SPEC 1`)
+  if (reg.spec !== 1) die(`${relOf(REGISTRY)}: spec ${reg.spec} is not SPEC 1`)
   reg.entries ||= []
   reg.tombstones ||= []
-  reg.scan ||= []
   reg.untilScheme ||= 'semver'
   shape(reg)
   return reg
@@ -179,9 +194,45 @@ const projectVersion = () => {
   if (existsSync(p)) { try { return JSON.parse(readFileSync(p, 'utf8')).version || '0.0.0' } catch { /* ignore */ } }
   return '0.0.0'
 }
-const semver = (v) => String(v ?? '').split('-')[0].split('.').map((n) => Number(n) || 0)
-const cmp = (a, b) => { const x = semver(a); const y = semver(b); for (let i = 0; i < 3; i += 1) { if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1 } return 0 }
-const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? ''))
+const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
+const semver = (v) => {
+  const m = SEMVER_RE.exec(String(v ?? '').trim())
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] || ''] : null
+}
+// A release outranks any of its prereleases: 1.0.0-rc.1 has not reached 1.0.0.
+const preCmp = (a, b) => {
+  if (a === b) return 0
+  if (!a) return 1
+  if (!b) return -1
+  const x = a.split('.'); const y = b.split('.')
+  for (let i = 0; i < Math.max(x.length, y.length); i += 1) {
+    if (x[i] === undefined) return -1
+    if (y[i] === undefined) return 1
+    const nx = /^\d+$/.test(x[i]); const ny = /^\d+$/.test(y[i])
+    if (nx && ny) { const d = Number(x[i]) - Number(y[i]); if (d) return d > 0 ? 1 : -1 }
+    else if (nx !== ny) return nx ? -1 : 1
+    else if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1
+  }
+  return 0
+}
+// null when either side is not a version. The old [0,0,0] fallback made an
+// unreadable date compare as "long ago" and a typo pass for a deadline.
+const cmp = (a, b) => {
+  const x = semver(a); const y = semver(b)
+  if (!x || !y) return null
+  for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1
+  return preCmp(x[3], y[3])
+}
+const isDate = (v) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v ?? ''))
+  if (!m) return false
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  if (mo < 1 || mo > 12 || d < 1) return false
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
+  return d <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1]
+}
+const inScheme = (scheme, v) => (scheme === 'date' ? isDate(v) : semver(v) !== null)
+const order = (scheme, a, b) => (scheme === 'date' ? (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0) : cmp(a, b))
 
 const seg = (s) => (s === '**' ? '\u0000' : s.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*'))
 const globRe = (glob) => new RegExp(`^${glob.split('/').map(seg).join('/').replace(/\u0000\/?/g, '(?:[^/]+/)*')}$`)
@@ -241,11 +292,26 @@ function gates(reg) {
   for (const e of reg.entries) {
     const at = `${relOf(REGISTRY)}:${e.id}`
     // back-dates
+    const scheme = reg.untilScheme
+    if (!e.since) add('back-dates', at, 'no since - a deprecation that never started cannot be ordered against the version that ends it')
+    else if (!inScheme(scheme, e.since)) add('back-dates', at, `since "${e.since}" is not a ${scheme}`)
     if (!e.until) add('back-dates', at, 'no until - an entry without a death date is not legacy, it is the product')
-    else if (reg.untilScheme === 'date' ? !isDate(e.until) : !/^\d+\.\d+\.\d+$/.test(String(e.until))) add('back-dates', at, `until "${e.until}" is not a ${reg.untilScheme}`)
+    else if (!inScheme(scheme, e.until)) add('back-dates', at, `until "${e.until}" is not a ${scheme}`)
     else if (!e.decision) {
-      const passed = reg.untilScheme === 'date' ? String(e.until) <= TODAY : cmp(version, e.until) >= 0
-      if (passed) add('back-dates', at, `until ${e.until} passed (at ${reg.untilScheme === 'date' ? TODAY : version}) with no decision`)
+      const c = scheme === 'date' ? (String(e.until) <= TODAY ? 1 : -1) : cmp(version, e.until)
+      if (c !== null && c >= 0) add('back-dates', at, `until ${e.until} passed (at ${scheme === 'date' ? TODAY : version}) with no decision`)
+    }
+    if (e.deprecatedIn && !inScheme(scheme, e.deprecatedIn)) add('back-dates', at, `deprecatedIn "${e.deprecatedIn}" is not a ${scheme}`)
+    if (e.kind === 'data') {
+      for (const k of ['from', 'to']) if (e[k] && !inScheme(scheme, e[k])) add('back-dates', at, `${k} "${e[k]}" is not a ${scheme}`)
+    }
+    if (e.since && e.until && inScheme(scheme, e.since) && inScheme(scheme, e.until)) {
+      const c = order(scheme, e.since, e.until)
+      if (c !== null && c >= 0) add('back-dates', at, `since ${e.since} is not before until ${e.until} - an entry that dies in the version it was born is not a deprecation`)
+    }
+    if (e.deprecatedIn && e.until && inScheme(scheme, e.deprecatedIn) && inScheme(scheme, e.until)) {
+      const c = order(scheme, e.deprecatedIn, e.until)
+      if (c !== null && c > 0) add('back-dates', at, `deprecatedIn ${e.deprecatedIn} is after until ${e.until} - the warning cannot start after the thing is gone`)
     }
     // back-code: both directions
     for (const loc of e.code || []) {
@@ -273,6 +339,7 @@ function gates(reg) {
     for (const f of e.fixtures || []) {
       const key = `${e.id}:${f.registry}:${f.spec}`
       const rec = fixtureReceipt().fixtures[key]
+      if (!rec && !['npm', 'pypi'].includes(f.registry)) { add('back-fixture', at, `${f.registry} is not a registry this tool knows (npm, pypi) - no fixture can be materialized for it`); continue }
       if (!rec) { add('back-fixture', at, `no receipt for ${f.registry}:${f.spec} - run \`backstruct fixtures\``); continue }
       const abs = join(ROOT, rec.file)
       if (!existsSync(abs)) { add('back-fixture', at, `fixture ${rec.file} is gone - re-run \`backstruct fixtures\``); continue }
@@ -313,8 +380,13 @@ function gates(reg) {
   for (const t of reg.tombstones) {
     const at = `${relOf(REGISTRY)}:${t.id} (tombstone)`
     if (!t.died) add('back-tombstone', at, 'no died version')
+    else if (!inScheme(reg.untilScheme, t.died)) add('back-tombstone', at, `died "${t.died}" is not a ${reg.untilScheme} - a tombstone whose date cannot be read cannot be ordered or compared`)
+    if (!t.what) add('back-tombstone', at, 'no what - a tombstone has to name the thing that died')
     if (!('replace' in t) || t.replace === null || String(t.replace).trim() === '') add('back-tombstone', at, 'no replace - a tombstone must say what took its place')
-    if (t.died && t.until && cmp(t.died, t.until) < 0 && !t.decision) add('back-order', at, `retired at ${t.died} before its until ${t.until}, with no decision`)
+    if (t.died && t.until && inScheme(reg.untilScheme, t.died) && inScheme(reg.untilScheme, t.until)) {
+      const c = order(reg.untilScheme, t.died, t.until)
+      if (c !== null && c < 0 && !t.decision) add('back-order', at, `retired at ${t.died} before its until ${t.until}, with no decision`)
+    }
   }
   // Two runs over the same tree must print the same bytes, so the report is
   // ordered by place and then by gate rather than by walk order.
@@ -333,7 +405,8 @@ function plan(reg) {
   const { version } = gates(reg)
   const rows = []
   for (const e of reg.entries) {
-    const due = reg.untilScheme === 'date' ? String(e.until) <= TODAY : cmp(version, e.until) >= 0
+    const c = reg.untilScheme === 'date' ? (String(e.until) <= TODAY ? 1 : -1) : cmp(version, e.until)
+    const due = c !== null && c >= 0
     const proofPath = e.proof ? e.proof.split('#')[0] : null
     const proofLive = proofPath ? existsSync(join(ROOT, proofPath)) : false
     rows.push({ id: e.id, kind: e.kind, until: e.until, due, proofLive, blocked: !due ? 'not due' : proofLive ? 'proof still runs' : null })
@@ -360,7 +433,7 @@ function trace(reg, q) {
     for (const c of h.code || []) if (String(c).includes(needle)) matched.push(`code ${c}`)
     if (h.proof && String(h.proof).includes(needle)) matched.push(`proof ${h.proof}`)
     for (const f of h.fixtures || []) if (`${f.registry}:${f.spec}`.includes(needle)) matched.push(`fixture ${f.registry}:${f.spec}`)
-    for (const a of annotations) if (a.id === h.id) matched.push(`annotation ${a.where}`)
+    for (const a of annotations) if (a.id === h.id && a.where.includes(needle)) matched.push(`annotation ${a.where}`)
     if (matched.length) hits.push({ ...h, matched })
   }
   if (JSON_OUT) { console.log(JSON.stringify(hits, null, 2)); return }
@@ -374,7 +447,7 @@ function trace(reg, q) {
 function retire(reg, id) {
   const version = flag('--version')
   if (typeof version !== 'string' || !version) usage('retire needs --version <the version that removes it>')
-  const dated = reg.untilScheme === 'date' ? isDate(version) : /^\d+\.\d+\.\d+$/.test(version)
+  const dated = inScheme(reg.untilScheme, version)
   if (!dated) usage(`--version "${version}" is not a ${reg.untilScheme} - a tombstone is dated in the project's own scheme`)
   const i = reg.entries.findIndex((e) => e.id === id)
   if (i < 0) die(`no entry "${id}" - try \`backstruct trace ${id}\``)
@@ -384,7 +457,7 @@ function retire(reg, id) {
   if (approver && e.owner && approver === e.owner) refuse(`${id}: the approver must differ from the owner (${approver}) - separation of duties, SPEC 1 section 7.5`)
   const proofPath = e.proof ? e.proof.split('#')[0] : null
   if (proofPath && existsSync(join(ROOT, proofPath)) && !has('--force')) refuse(`proof ${proofPath} still exists - the old path is still exercised; delete the proof first, or --force`)
-  const early = e.until && (reg.untilScheme === 'date' ? String(version) < String(e.until) : cmp(version, e.until) < 0)
+  const early = e.until && inScheme(reg.untilScheme, e.until) && (order(reg.untilScheme, version, e.until) ?? 0) < 0
   if (early && !flag('--decision')) refuse(`${id} is due at ${e.until}; dying at ${version} is early, and an early death needs --decision <ref> - the record is why the date moved`)
   reg.tombstones.push({ id: e.id, kind: e.kind, what: e.what, replace: e.replace ?? null, since: e.since ?? null, until: e.until ?? null, died: version, decision: flag('--decision', null), retiredBy: flag('--by', e.owner ?? null), approver: approver || undefined, proof: e.proof ?? null, why: flag('--why', e.why ?? null) })
   reg.entries.splice(i, 1)
@@ -556,6 +629,7 @@ function evidence(reg, findings) {
   const out = flag('--evidence')
   if (!out) usage('--evidence needs a directory')
   const dir = resolve(ROOT, out)
+  if (existsSync(dir) && !statSync(dir).isDirectory()) usage(`--evidence ${relOf(dir)} is a file - the bundle needs a directory`)
   if (existsSync(dir)) {
     const stray = walk(dir).map((f) => relative(dir, f).split(sep).join('/')).filter((f) => !BUNDLE_FILES.includes(f))
     if (stray.length) usage(`${relOf(dir)} holds files this bundle does not own (${stray.slice(0, 3).join(', ')}${stray.length > 3 ? ', ...' : ''}) - point --evidence at an empty directory`)
@@ -613,7 +687,7 @@ function release() {
     if (!hit) add('release-post', discRel, `no post for v${version} - every version gets an announcement`)
     else {
       const body = readFileSync(join(resolve(ROOT, discRel), hit), 'utf8')
-      const said = (body.match(/^version:\s*`?v?(\d+\.\d+\.\d+)`?\s*$/m) || [])[1]
+      const said = (body.match(/^version:\s*["'`]?v?(\d+\.\d+\.\d+)["'`]?\s*(?:#.*)?$/m) || [])[1]
       if (!said) add('release-post', `${discRel}/${hit}`, 'the post names no version in its frontmatter - a post that does not claim a version cannot be the announcement for one')
       else if (said !== version) add('release-post', `${discRel}/${hit}`, `the post says ${said}, the package is ${version}`)
     }
@@ -637,8 +711,8 @@ function drift() {
   try { doc = readFileSync(docPath, 'utf8') } catch (e) { die(`cannot read ${statePath} (${e.message})`) }
   const findings = []
   const add = (gate, msg) => findings.push({ gate, where: statePath, msg })
-  const commit = (doc.match(/^\s*(?:stone\s+)?commit:?\s*`?([0-9a-f]{7,40})`?/mi) || [])[1]
-  const version = (doc.match(/^\s*version:?\s*`?v?(\d+\.\d+\.\d+)`?/mi) || [])[1]
+  const commit = (doc.match(/^\s*(?:stone\s+)?commit:?\s*["'`]?([0-9a-f]{7,40})["'`]?/mi) || [])[1]
+  const version = (doc.match(/^\s*version:?\s*["'`]?v?(\d+\.\d+\.\d+)["'`]?/mi) || [])[1]
   if (!commit) add('drift-provenance', 'the state doc names no commit - a stone that cannot be compared cannot be trusted')
   if (!version) add('drift-provenance', 'the state doc names no version')
   if (commit) {
@@ -667,7 +741,15 @@ function drift() {
 // still have a stone that has drifted. Load the registry only where it is used.
 function run() {
   switch (verb) {
-  case 'check': { const reg = loadRegistry(); const { findings } = gates(reg); render(findings); if (has('--evidence')) evidence(reg, findings); process.exit(findings.length ? 1 : 0) }
+  case 'check': {
+    const reg = loadRegistry()
+    const { findings } = gates(reg)
+    // The bundle is written before the verdict is printed: a PASS followed by
+    // "cannot write the bundle" reads like a clean run that also failed.
+    if (has('--evidence')) evidence(reg, findings)
+    render(findings)
+    process.exit(findings.length ? 1 : 0)
+  }
   case 'plan': plan(loadRegistry()); break
   case 'trace': { const q = positional[1]; if (!q) usage('trace needs a name'); trace(loadRegistry(), q); break }
   case 'retire': { const id = positional[1]; if (!id) usage('retire needs an id'); retire(loadRegistry(), id); break }

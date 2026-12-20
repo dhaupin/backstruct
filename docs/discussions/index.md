@@ -21,6 +21,7 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 | version | date | title |
 | --- | --- | --- |
 | [0.2.0](/backstruct/discussions/announcing-v0.2.0/) | 2026-12-20 | Evidence you can verify offline |
+| [0.2.4](/backstruct/discussions/announcing-v0.2.4/) | 2026-12-20 | Every date, not just the deadline |
 | [0.2.3](/backstruct/discussions/announcing-v0.2.3/) | 2026-12-20 | Stable enough to publish |
 | [0.2.2](/backstruct/discussions/announcing-v0.2.2/) | 2026-12-20 | The edges: the loader refuses what it cannot check |
 | [0.2.1](/backstruct/discussions/announcing-v0.2.1/) | 2026-12-20 | The site has its own address |

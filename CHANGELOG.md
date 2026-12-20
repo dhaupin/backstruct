@@ -4,6 +4,23 @@ All notable changes to backstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [0.2.4] - 2026-12-20
+
+### Fixed
+
+- Every version-shaped field is read, not only `until`. `since` was neither required nor parsed, `deprecatedIn` and a `data` move's `from`/`to` were unchecked, and a tombstone's `died` was never read, so `since: "soon"` passed a clean run. Each is now a `back-dates` (or `back-tombstone`) finding in the project's own scheme.
+- A value the scheme cannot parse no longer compares as `0.0.0`. The old fallback made an unreadable `until` look like a deadline long past and an unreadable `since` look like it had not started - silently, in both directions. `cmp` returns `null`, and a comparison that cannot be made is never reported as one that says "equal".
+- The order of a record is checked: `since` before `until`, and `deprecatedIn` no later than `until`. An entry that dies in the version it was born is not a deprecation, and a warning that starts after the thing is gone is not a warning.
+- A date has to exist on the calendar. `2026-02-30` and `2026-13-45` were accepted because the check was a regex; `2024-02-29` still is.
+- A prerelease has not reached its release: `1.0.0-rc.1` no longer counts as due at `until: 1.0.0`. Build metadata (`2.0.0+build.5`) is valid semver and is now read rather than refused.
+- A glob the engine cannot read is refused instead of silently matching nothing. `?`, `[a-z]`, `{a,b}`, `!` and `..` are read as literals by the two-character grammar, so a rule using them scanned nothing and the run looked clean. The grammar is now stated where it is enforced.
+- `project` is required (the page printed `undefined`), `scan` is required (a registry without rules reported a clean tree while seeing no annotations), and `fixtures` must be an array of `{ registry, spec }` (a wrong type reached the iteration and came out as an internal error).
+- A tombstone has to name what died: `what` and a readable `died` are now findings under `back-tombstone`.
+- A post that quotes its version - `version: "0.2.4"` - or comments it was reported as naming no version, so a correctly announced release failed. YAML quoting is normal and is read now.
+- `--evidence` pointed at a file printed `PASS` and then `internal error: EEXIST ... this is a bug in backstruct`. It is a usage error, named before any verdict, and the bundle is written before the verdict is printed so a PASS always has its evidence next to it.
+- `trace` no longer returns every annotated entry for any needle: an annotation matches when the needle names its location. That was a regression introduced in 0.2.3.
+- A fixture registry the tool does not know (`cargo`) said "no receipt - run backstruct fixtures", which cannot work. It names the registries that exist.
+
 ## [0.2.3] - 2026-12-20
 
 ### Added

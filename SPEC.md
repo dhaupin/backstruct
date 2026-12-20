@@ -44,7 +44,11 @@ Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daem
 
 `until` MUST be present. **An entry without a death date is not legacy, it is the product** - the gate refuses it.
 
-**The loader enforces this section** (exit 2, naming the record) before any gate runs: `spec` is `1`, `entries` and `tombstones` are arrays, every `scan` rule has a `glob`, `untilScheme` is `semver` or `date`, an `id` matches the pattern above and is unique within its list, `kind` is one of the seven, and an entry names its `what` and its `owner`. The gates report on the tree; a registry the loader cannot trust has no tree to report on. An id outside the pattern is refused rather than tolerated, because no annotation could ever match it - the entry would sit in the registry looking healthy and enforcing nothing.
+`since`, `until`, `deprecatedIn`, a `data` migration's `from`/`to`, and a tombstone's `died` are all versions in the project's scheme, and the gates read them: a value the scheme cannot parse is a `back-dates` (or `back-tombstone`) finding, not a date that compares as "long ago". The order is checked too - `since` before `until`, `deprecatedIn` no later than `until` - because an entry that dies in the version it was born is not a deprecation. Under `date`, a date has to be on the calendar: `2026-02-30` is not a deadline.
+
+**The loader enforces this section** (exit 2, naming the record) before any gate runs: `spec` is `1`, `project` names something, `entries` and `tombstones` are arrays, `scan` is an array, every `scan` rule has a `glob`, `untilScheme` is `semver` or `date`, an `id` matches the pattern above and is unique within its list, `kind` is one of the seven, an entry names its `what` and its `owner`, and `fixtures` - when present - is an array of `{ registry, spec }`.
+
+**The glob grammar is two characters.** A rule reads `*` within a segment and `**` as a segment of its own; nothing else. `?`, `[a-z]`, `{a,b}`, `!` and `..` are refused rather than read as literals, because a rule that matches nothing looks exactly like a rule that matches something and finds no annotations - the tool would be blind and report a clean tree. A glob is a path inside the tree: no leading `/`, no empty segment. The gates report on the tree; a registry the loader cannot trust has no tree to report on. An id outside the pattern is refused rather than tolerated, because no annotation could ever match it - the entry would sit in the registry looking healthy and enforcing nothing.
 
 ## 3. Kinds (closed set, required fields each)
 
@@ -91,13 +95,13 @@ Three surface verbs are additive to this contract and change none of it: `page` 
 
 | gate | fails when | message shape |
 | --- | --- | --- |
-| `back-dates` | `until` missing, unparseable, or in the past (with no `decision`); a kind's own date field missing (`deprecatedIn`, `from`/`to`) | `back.json:12 profile-flag: until 2.0.0 passed 2026-12-01` |
+| `back-dates` | `since` or `until` missing or unparseable in the project's scheme; `since` not before `until`; a kind's own date field missing or unparseable (`deprecatedIn`, `from`/`to`); `until` in the past with no `decision` | `back.json:12 profile-flag: until 2.0.0 passed 2026-12-01` |
 | `back-code` | stale entry, undeclared annotation, a scanned file that cannot be read, or a `shim` with no `code` | `lib/x.mjs:88: BACKSTRUCT: foo has no entry` |
 | `back-proof` | no proof, a proof that no longer exercises the old shape, or a `key` move with no `migration` | `back.json:20 ledger-rename: proof tests/x.test.cjs not found` |
 | `back-target` | `replace` points at something that itself was retired (a chain), or a `rename` names no `replace` | `back.json:31: replace "coreforge-foo" is itself retired` |
 | `back-silent-alias` | a `rename` or an owned `alias` that resolves silently, or an `alias` that declares no `resolves` | `back.json:44: alias of an owned name must not resolve` |
 | `back-order` | a removal before `until`, or a version bump that deletes an entry with no history record | `CHANGELOG.md:30: v1.9.1 removed "profile" before its 2.0.0 date` |
-| `back-tombstone` | a retired entry with no tombstone; a tombstone with no `died` version, no `replace`, or older than its entry | `back.json:88 profile-flag: retired at 2.0.0 with no tombstone` |
+| `back-tombstone` | a retired entry with no tombstone; a tombstone with no `what`, no readable `died`, no `replace`, or older than its entry | `back.json:88 profile-flag: retired at 2.0.0 with no tombstone` |
 
 ## 7. Evidence and traceability (the ISO / enterprise half)
 

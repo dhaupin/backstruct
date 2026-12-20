@@ -16,15 +16,19 @@ A registry finding names the entry id rather than a line number (`back.json:prof
 
 | gate | refuses | example message |
 | --- | --- | --- |
-| `back-dates` | a missing or unparseable `until`, a passed date with no `decision`, or a kind's own date field missing (`deprecatedIn` on a `surface`, `from`/`to` on a `data` move) | `back-dates: back.json:profile-flag: until 1.9.0 passed (at 2.0.0) with no decision` |
+| `back-dates` | a missing or unparseable `since`/`until`/`deprecatedIn`/`from`/`to`, a record out of order, a passed date with no `decision`, or a kind's own date field missing (`deprecatedIn` on a `surface`, `from`/`to` on a `data` move) | `back-dates: back.json:profile-flag: until 1.9.0 passed (at 2.0.0) with no decision` |
 | `back-code` | a stale entry, an annotation with no entry, an annotation in the wrong form (a live `BACKSTRUCT:` on a retired id, or a tombstone on a live one), or a `shim` with no `code` | `back-code: bin/tool.mjs:88: BACKSTRUCT: profile-flag has no entry` |
 | `back-proof` | no proof, a proof file that does not exist, or a `key` move with no `migration` | `back-proof: back.json:ledger-rename: proof tests/ledger.test.cjs not found` |
 | `back-target` | a `replace` that points at something itself retired, or a `rename` with no `replace` | `back-target: back.json:cli-page-move: replace "docs/cli.md" is itself retired` |
 | `back-silent-alias` | an `alias` that does not declare `resolves`, or one of an owned name that still resolves (a flag, or a name the entry marks `userFacing`, is exempt) | `back-silent-alias: back.json:content-alias: alias of an owned name must not resolve - it must fail and name content` |
 | `back-order` | a tombstone that died before its `until` with no `decision` | `back-order: back.json:profile-flag (tombstone): retired at 1.9.0 before its until 2.0.0, with no decision` |
-| `back-tombstone` | a retired thing with no `died`, no `replace`, or an id that is both live and dead | `back-tombstone: back.json:profile-flag (tombstone): no died version` |
+| `back-tombstone` | a retired thing with no `what`, no readable `died`, no `replace`, or an id that is both live and dead | `back-tombstone: back.json:profile-flag (tombstone): no died version` |
 
 `back-dates` compares `until` with the packaged version (or `--version`), and with `--today` when the scheme is `date`. A passed date is not a warning: it is the anti-graveyard rule, and the fix is either to retire the entry or to record a `decision` and keep it deliberately.
+
+Every date-shaped field is read, not just `until`. `since`, `deprecatedIn`, a `data` move's `from`/`to`, and a tombstone's `died` must parse in the project's scheme, or the gate says so - an unreadable date used to compare as `0.0.0`, which meant "long ago" for a deadline and "not yet" for a `since`, silently, in both directions. The order is checked as well: `since` must be before `until`, and `deprecatedIn` no later than it. An entry that dies in the version it was born is not a deprecation, and a warning that starts after the thing is gone is not a warning. Under `date`, a date has to exist on the calendar: `2026-02-30` is refused, `2024-02-29` is not.
+
+Prereleases sort below their release, so `1.0.0-rc.1` has not reached a `until: 1.0.0` deadline; build metadata (`1.0.0+build.5`) is read and ignored, as semver says it should be.
 
 Each kind also carries one field of its own, and the gate that owns the subject enforces it rather than a gate of its own: a `surface` needs `deprecatedIn` and a `data` move needs `from`/`to` (`back-dates`); a `key` needs `migration` (`back-proof`); a `shim` needs `code` (`back-code`); a `rename` needs `replace` (`back-target`); an `alias` needs `resolves` (`back-silent-alias`). A record missing its kind's field cannot be checked, so it is a finding, not a warning.
 
@@ -38,7 +42,7 @@ Each kind also carries one field of its own, and the gate that owns the subject 
 
 `back-order` fires when a tombstone died before its entry's `until` and no decision records why the date moved in. Retiring early is allowed; retiring early by accident is not. `retire` writes `until` into the tombstone it leaves, so the gate judges what the entry said at the moment it died instead of a field that has since vanished.
 
-`back-tombstone` refuses a tombstone that cannot say when the thing died or what replaced it, and an id that is both a live entry and a tombstone. A tombstone is a record, and a record with no date is a hole with a label.
+`back-tombstone` refuses a tombstone that cannot say what died, when, or what replaced it, and an id that is both a live entry and a tombstone. A tombstone is a record, and a record with no date is a hole with a label - so `died` is read in the project's scheme, and `what` has to name the thing.
 
 ## The fixture gate
 

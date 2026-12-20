@@ -47,3 +47,11 @@ test('entries left in Unreleased fail once a dated version exists', () => {
   const root = repo({ changelog: '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- something new\n\n## [1.10.0] - 2026-12-19\n\n- a thing\n' })
   assert.match(JSON.stringify(gates(root)), /Unreleased still carries entries/)
 })
+
+test('a post that quotes its version, or comments it, still names the version', () => {
+  for (const line of ['version: "1.10.0"', "version: '1.10.0'", 'version: 1.10.0  # the release', 'version: v1.10.0']) {
+    const root = repo()
+    fs.writeFileSync(path.join(root, 'docs', 'discussions', '2026-12-19-v1.10.0.md'), `---\ntitle: v\n${line}\n---\n`)
+    assert.deepEqual(gates(root), { ok: true, findings: [] }, line)
+  }
+})

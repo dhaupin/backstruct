@@ -346,3 +346,76 @@ test('the audit bundle names the tool that wrote it', () => {
   assert.equal(manifest.tool.name, 'backstruct')
   assert.match(manifest.tool.version, /^\d+\.\d+\.\d+$/)
 })
+
+test('a registry without a project name is refused - the page would print undefined', () => {
+  const root = repo({ project: undefined, entries: [entry()] })
+  const r = run(root, 'check')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /no project/)
+})
+
+test('a registry without scan rules is refused - no annotation could be seen', () => {
+  const root = tmp()
+  fs.mkdirSync(path.join(root, 'lib'))
+  fs.writeFileSync(path.join(root, 'lib', 'a.mjs'), '// BACKSTRUCT: legacy-thing\n')
+  const reg = { ...base, entries: [entry()] }
+  delete reg.scan
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg))
+  const r = run(root, 'check')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /scan must be an array/)
+})
+
+test('fixtures that are not an array are refused, not an internal error', () => {
+  const root = repo({ entries: [entry({ fixtures: { registry: 'npm', spec: 'x' } })] })
+  const r = run(root, 'check')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /fixtures must be an array/)
+  assert.doesNotMatch(r.stderr, /internal error/)
+})
+
+test('a glob the engine cannot read is refused instead of matching nothing', () => {
+  for (const glob of ['lib/*.{mjs,js}', '!lib/a.mjs', '../outside/*.mjs', 'lib/**a/*.mjs', '/etc/*.mjs', 'lib/?.mjs']) {
+    const root = repo({ scan: [{ glob }], entries: [entry()] })
+    const r = run(root, 'check')
+    assert.equal(r.status, 2, `${glob} was accepted`)
+    assert.match(r.stderr, /glob/)
+  }
+})
+
+test('** scans at any depth, including none', () => {
+  const deep = repo({ scan: [{ glob: 'lib/**/*.mjs' }], entries: [entry({ code: [], proof: 'lib/deep/b.mjs' })] }, { 'lib/deep/b.mjs': '// BACKSTRUCT: legacy-thing\n' })
+  assert.equal(run(deep, 'check').status, 0)
+  const shallow = repo({ scan: [{ glob: 'lib/**/*.mjs' }], entries: [entry({ code: [], proof: 'lib/a.mjs' })] }, { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n' })
+  assert.equal(run(shallow, 'check').status, 0)
+})
+
+test('a fixture registry the tool does not know says so instead of asking for a receipt', () => {
+  const root = repo({ entries: [entry({ fixtures: [{ registry: 'cargo', spec: 'serde' }] })] })
+  const f = findings(root)
+  assert.equal(f.length, 1)
+  assert.match(f[0].msg, /not a registry this tool knows/)
+})
+
+test('trace matches nothing when the needle names nothing', () => {
+  const root = repo({ entries: [entry()] })
+  const r = jrun(root, 'trace', 'zzz-nothing')
+  assert.deepEqual(JSON.parse(r.stdout), [])
+})
+
+test('--evidence pointed at a file is the caller\'s mistake, named before any verdict', () => {
+  const root = repo({ entries: [entry()] })
+  fs.writeFileSync(path.join(root, 'notadir'), 'x')
+  const r = run(root, 'check', '--evidence', 'notadir')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /is a file - the bundle needs a directory/)
+  assert.equal(r.stdout.trim(), '', 'no PASS is printed for a run whose bundle could not be written')
+})
+
+test('a bundle is written before the verdict, so a PASS always has its evidence', () => {
+  const root = repo({ entries: [entry()] })
+  const r = run(root, 'check', '--evidence', 'ev')
+  assert.equal(r.status, 0)
+  assert.ok(fs.existsSync(path.join(root, 'ev', 'manifest.json')))
+  assert.match(r.stdout, /PASS/)
+})

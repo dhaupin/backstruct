@@ -97,3 +97,13 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 
 - Publish-path work: added `prepublishOnly` (`npm test && npm run sync:check`) so the battery rides every publish, then ran `npm publish --dry-run` and watched it fail 2 of 86. The cause was npm exporting `npm_config_dry_run=true` to lifecycle scripts, which the fixtures test inherited and which made the nested `npm pack` a no-op. Fixed at the source (the `fixtures` verb drops that one variable; a write verb must not inherit a dry run) and in the suite (spawn with a sanitized env). `npm publish --dry-run` is green now, 11 files.
 - `coreforge update --check` reports four shell docs this site never took (`connectors`, `release-lanes`, `shell-cli`, `theme`), and `shell-cli` declares `permalink: shell-cli/` while this site's `docs/cli.md` redirects from it. Taking the update would collide with the site's own CLI page and contradict the `cli-page-rename` entry. Filed upstream rather than taken: the update lane should notice a permalink collision and keep the file in `.coreforge/updates/`.
+
+## 2026-12-20 - dates and silence (0.2.4)
+
+- Third sweep, aimed at "where does it look like it is checking and is not". The date cluster was the big one: `since` was neither required nor parsed, `deprecatedIn` and a `data` move's `from`/`to` were unchecked, a tombstone's `died` was never read, the order of a record was not checked, and a calendar date was a regex. Under it, the version parser returned `[0,0,0]` for garbage, so an unreadable date compared as "long ago" or "not yet" silently, whichever made the record look fine.
+- The glob grammar was two characters enforced by nobody: `?`, `[]`, `{}`, `!` and `..` were literals, so a rule using them scanned nothing and reported a clean tree. The loader refuses them now.
+- Loader gaps of the same class: `project` missing (page printed `undefined`), `scan` missing (blind run, clean report), `fixtures` wrong type (internal error instead of a named refusal), tombstone with no `what`.
+- Release broke on quoted YAML: `version: "0.2.4"` read as "names no version".
+- `--evidence <file>` printed PASS then `internal error: EEXIST`; now a usage error before the verdict, and the bundle is written before the verdict so a PASS has its evidence.
+- Fixed my own 0.2.3 regression: `trace` matched every annotated entry for any needle.
+- 103 tests now (edges 42, dates 6, release +1, fixtures 4).
