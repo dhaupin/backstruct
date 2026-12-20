@@ -37,7 +37,7 @@ export default {
   name: 'backstruct',
   wordmark: { accent: 'back', rest: 'struct' },
   badge: '',
-  tagline: 'A struct-family site.',
+  tagline: 'A registry, a set of gates and a tombstone for every old name.',
   description:
     'backstruct is a site built on the struct-family shell: a landing, a docs rig, and a CI lane.',
   url: 'https://backstruct.pages.dev',
@@ -74,9 +74,9 @@ export default {
   docs: {
     enabled: true,
     title: 'backstruct docs',
-    url: 'https://docs.backstruct.pages.dev/backstruct',
+    url: 'https://docs.backstruct.pages.dev',
     host: 'https://docs.backstruct.pages.dev',
-    baseurl: '/backstruct',
+    baseurl: '',
   },
 
   // --- theme --------------------------------------------------------------
