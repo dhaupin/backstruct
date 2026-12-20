@@ -1,0 +1,49 @@
+// A release is a claim (the version) with a receipt (the notes and the post).
+const { test } = require('node:test')
+const assert = require('node:assert')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+
+const BIN = path.join(__dirname, '..', 'bin', 'backstruct.mjs')
+const dirs = []
+const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-rel-')); dirs.push(d); return d }
+test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }) })
+
+function repo({ version = '1.10.0', changelog, post = true } = {}) {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 't', version }))
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', entries: [], tombstones: [] }))
+  if (changelog !== null) fs.writeFileSync(path.join(root, 'CHANGELOG.md'), changelog ?? `# Changelog\n\n## [Unreleased]\n\n## [${version}] - 2026-12-19\n\n### Fixed\n\n- a thing (#1)\n`)
+  if (post) {
+    fs.mkdirSync(path.join(root, 'docs', 'discussions'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'docs', 'discussions', `2026-12-19-v${version}.md`), '---\ntitle: v\n---\n')
+  }
+  return root
+}
+const run = (root, ...a) => spawnSync(process.execPath, [BIN, 'release', '--root', root, '--json', ...a], { encoding: 'utf8' })
+const gates = (root) => JSON.parse(run(root).stdout)
+
+test('a version with dated notes and a post passes', () => {
+  assert.deepEqual(gates(repo()), { ok: true, findings: [] })
+})
+
+test('a changelog heading that disagrees with the package fails', () => {
+  const root = repo({ version: '1.11.0', changelog: '# Changelog\n\n## [Unreleased]\n\n## [1.10.0] - 2026-12-19\n\n- a thing\n' })
+  assert.match(JSON.stringify(gates(root)), /top heading is 1\.10\.0, the package is 1\.11\.0/)
+})
+
+test('a version with no announcement post fails', () => {
+  const root = repo({ post: false })
+  assert.match(JSON.stringify(gates(root)), /no post for v1\.10\.0/)
+})
+
+test('a missing changelog fails', () => {
+  assert.match(JSON.stringify(gates(repo({ changelog: null }))), /no changelog/)
+})
+
+test('entries left in Unreleased fail once a dated version exists', () => {
+  const root = repo({ changelog: '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- something new\n\n## [1.10.0] - 2026-12-19\n\n- a thing\n' })
+  assert.match(JSON.stringify(gates(root)), /Unreleased still carries entries/)
+})

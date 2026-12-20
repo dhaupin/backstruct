@@ -32,4 +32,5 @@ node bin/backstruct.mjs plan  --root /path/to/project --registry /path/to/back.j
 node bin/backstruct.mjs trace profile --root ...
 node bin/backstruct.mjs retire profile-flag --version 2.0.0 --decision dhaupin/coreforge#412
 node bin/backstruct.mjs page  --root ...            # writes back/index.md
+node bin/backstruct.mjs drift --root ... --state STATE.md --max-behind 25   # does the stone still describe this tree?
 ```
