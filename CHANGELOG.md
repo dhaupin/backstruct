@@ -36,6 +36,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 - `page` writes a `/back` page that renders: an empty table now carries a placeholder row kramdown parses (a row of hyphens is prose to it), and the docs copy keeps its heading instead of starting mid-sentence.
 - Every docs page opens with one `h1`; the five pages that began with prose now begin with their title.
 - The landing's shared-content renderer draws tables (`web/src/components/markdown.js`), so the field and gate lists on `/what` are tables on both halves instead of a line of pipes on the landing.
+- CI: the battery ran poststruct twice. The explicit step wrote a `poststruct.config.json` at the root to arm the prose pack, and the `SHIPPED` gate read that same file and armed the same pack again - which poststruct refuses as a name collision, so every push failed in CI while the gates passed locally. The gate owns that audit; the duplicate step is gone.
 - The docs lane gets its paragraph rhythm back (`docs/assets/site.css`): the layout's reset zeroes every margin and nothing restored one, so two paragraphs read as a single block. Docs tables also fit a phone now - unbreakable code tokens wrap.
 - The legal page titles follow the site's `Page - what it is` form instead of `Page | site`.
 

@@ -35,3 +35,9 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - Count coherence: the CLI has eight verbs, and the site said five. Taglines, chips, README, SPEC, and the home page now say eight, with the five-registry/three-surface split spelled out; `docs/cli.md` groups `page` with `drift` and `release` as the surface verbs, matching SPEC section 5.
 - `_headers`: the CSP is same-origin only now (no Cloudflare Insights, no Google Fonts), which is what the privacy page claims.
 - Gates: 50 tests, `coreforge check` 30 gates green, `sync:check` clean, prerender audit clean.
+
+## 2026-12-20 - CI disagreed with the gates, and CI was right about where to look
+
+- The push went to `staging` and then `main`, and both `test` runs failed at the tree gates while `npm run gates` passed locally. The difference was a step, not the code: `test.yml` wrote `poststruct.config.json` at the repo root to arm the prose pack for its own poststruct audit, and the `SHIPPED` gate reads that file too, so the pack loaded twice and poststruct refused the collision. Reproduced locally by writing the same file: the gate fails; delete it and it passes.
+- The duplicate audit step is gone. The `SHIPPED` gate arms the pack and holds it to `--max-warnings 0`, so the lane loses nothing but the collision.
+- Worth passing upstream: the shell template ships that step, so every site stamped from this coreforge hits the same collision on its first CI run.
