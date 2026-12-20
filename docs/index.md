@@ -2,7 +2,7 @@
 permalink: /
 layout: default
 title: backstruct docs
-description: The rewind schema: a registry, a set of gates and a verb set for everything a project carries for compatibility - with tombstones.
+description: "The rewind schema: a registry, a set of gates and a verb set for everything a project carries for compatibility - with tombstones."
 nav_order: 1
 ---
 
@@ -32,4 +32,4 @@ An empty registry passes. That is deliberate: the format asks only for what a ne
 
 It will not delete your legacy for you, and it will not decide what is safe to remove. `retire` refuses while the proof still exists, because **you cannot retire what something still proves is alive** - and when you overrule it, it writes a tombstone naming the version it died in, so the next person finds an answer instead of a 404.
 
-Read the [CLI](./shell-cli/) for the verbs, or the [/back](./back/) page for this project's own inventory.
+Read the [CLI](/shell-cli/) for the verbs, or the [/back](/back/) page for this project's own inventory.

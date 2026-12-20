@@ -3,7 +3,7 @@
 
 site:
   name: backstruct
-  # ORIGIN ONLY - no path. Page paths carry /backstruct via basePath
+  # ORIGIN ONLY - no path. Page paths carry "" via basePath
   # (below); putting the path here too makes the engine join host+path+slug and
   # the strict link check resolve the prefix as a directory (freestruct#32).
   url: https://docs.backstruct.pages.dev
@@ -11,8 +11,8 @@ site:
 
 # The deploy path the output tree is served under (Jekyll's baseurl). freestruct
 # strips it from root-absolute hrefs so the strict link check resolves a
-# /backstruct href against the tree, not the prefix as a directory.
-basePath: /backstruct
+# "" href against the tree, not the prefix as a directory.
+basePath: ""
 
 # The baked output tree (discovered by freestruct from docs/).
 outputDir: _site
