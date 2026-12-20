@@ -4,6 +4,7 @@
 - Name: backstruct
 - Site: https://backstruct.creadev.org
 - Docs: https://docs.creadev.org/backstruct
+- Hosts: the family serves a site at `<name>.creadev.org` and its docs at `docs.creadev.org/<name>` (one Pages project, one path per repo). `url` in `site.config.js` is the site origin; `docs.host` + `docs.baseurl` are the docs pair, and their join is `docs.url`. Changing either means `npm run sync`, then a rebuild, because the canonical, the sitemap, `robots.txt`, the Open Graph tags, and the docs footer all derive from them.
 - Repo: https://github.com/dhaupin/backstruct
 
 This is a site built on the struct-family shell. `site.config.js` is the one identity file.
