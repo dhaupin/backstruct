@@ -6,8 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [0.2.1] - 2026-12-20
 
+### Added
+
+- `examples/demo/` is a tree that passes: one entry, the code that carries it, and a proof that runs, small enough to read in a minute. `npx backstruct check --root node_modules/backstruct/examples/demo` works on a fresh install, and its README shows the retire loop closing - the second `check` fails because the annotation still says `BACKSTRUCT:`.
+- `package.json` says where the package lives: `repository`, `homepage`, `bugs`, `keywords`, and `author`, so the npm page links back to the site and the issues instead of rendering blank.
+
 ### Fixed
 
+- The tarball shipped `labs/TASKS.md` - this repo's session log - and shipped no `CHANGELOG.md`. `files` names the PRD alone (`labs/prd-backstruct.md`, which `SPEC.md` links to) and the changelog, so `npm pack` is twelve files: the CLI, the spec, the readme, the notes, two examples, and the PRD.
+- The README's relative links (`./SPEC.md`, `./examples/demo/`) resolved on GitHub and 404'd on the npm page. They are absolute now.
 - The landing moved to its own host. `site.config.js` carried `https://backstruct.pages.dev` as `url`, so the baked canonical, the sitemap, `robots.txt`, the Open Graph URLs, and the docs footer's Terms/Privacy/Web links all named the Pages subdomain. They name `https://backstruct.creadev.org` now.
 
 ## [0.2.0] - 2026-12-20

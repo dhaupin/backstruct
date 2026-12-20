@@ -64,3 +64,11 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - The landing serves at `https://backstruct.creadev.org` now. `url` in `site.config.js` was `https://backstruct.pages.dev`, so the change is one field plus `sync`: the baked canonical, `sitemap.xml`, the `robots.txt` `Sitemap:` line, the Open Graph URLs, and the docs footer's Terms/Privacy/Web links (`site_url` in `docs/_config.yml`) all derive from it.
 - The docs stayed where they were (`docs.creadev.org/backstruct`); the site now matches the family's shape rather than carrying the Pages subdomain it was stamped with.
 - The tree's own `release` verb refused the change until it was a release: `Unreleased` cannot carry entries while 0.2.0 is dated. So 0.2.1: both manifests bumped, the notes dated, and `docs/discussions/2026-12-20-v0.2.1.md` written and listed on the discussions index.
+
+## 2026-12-20 - the tarball, read before anyone else reads it
+
+- `npm pack` said eight files, and two of them were `labs/TASKS.md` (this log) and `labs/prd-backstruct.md`, while `CHANGELOG.md` - the release surface - was absent. `files` now names the PRD alone (SPEC links to it) and the changelog: twelve files, 24.8 kB packed.
+- Installed the tarball into an empty directory and ran it: `--help`, `check`, `plan`, `trace`, `page`, and `retire` all behave, and `retire` still writes the tombstone with `decision`/`approver`/`why` and then makes `check` refuse the un-migrated annotation. That is the loop the docs promise, proven from the published bytes rather than the working tree.
+- The example that ships could not run: `examples/coreforge.back.json` points at coreforge's own paths, which is fine as a shape and useless as a first run. Added `examples/demo/` - one entry, the code, a proof - and `tests/examples.test.cjs` pins it: check PASS, plan, the proof, and the retire loop closing.
+- `package.json` gained `repository`, `homepage`, `bugs`, `keywords`, and `author`; the README's relative links became absolute, because npm renders them and GitHub resolves them, and only the second was true before.
+- `npm publish --dry-run` is clean: `backstruct@0.2.1`, tag `latest`, twelve files. Nothing is published to the registry yet - `npm view backstruct` is a 404 - so 0.2.1 carries these changes rather than a 0.2.2.

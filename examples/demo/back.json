@@ -1,0 +1,28 @@
+{
+  "spec": 1,
+  "project": "demo",
+  "untilScheme": "semver",
+  "scan": [
+    {
+      "glob": "src/**/*.mjs",
+      "comment": "//"
+    }
+  ],
+  "entries": [
+    {
+      "id": "old-flag",
+      "kind": "surface",
+      "what": "--old <name>",
+      "replace": "--new <name>",
+      "since": "0.1.0",
+      "until": "2.0.0",
+      "why": "the preset frame replaced the flat flag; the old spelling stays readable for one major",
+      "owner": "demo",
+      "proof": "proof.mjs",
+      "code": [
+        "src/old-flag.mjs"
+      ]
+    }
+  ],
+  "tombstones": []
+}
