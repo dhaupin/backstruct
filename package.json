@@ -48,10 +48,13 @@
     "update": "coreforge update",
     "update:check": "coreforge update --check",
     "lint:packs": "packstruct lint packs/",
-    "prepublishOnly": "npm test && npm run sync:check"
+    "prepublishOnly": "npm test && npm run sync:check",
+    "build:web": "npm run build --prefix web",
+    "build:verify": "coreforge build --verify",
+    "doctor": "coreforge doctor"
   },
   "devDependencies": {
-    "coreforge": "^1.9.0",
+    "coreforge": "1.9.0",
     "packstruct": "1.1.5",
     "poststruct": "1.6.1"
   }

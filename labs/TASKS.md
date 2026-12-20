@@ -112,3 +112,11 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - `code: ["path:line"]` was parsed and then ignored: the check only asked whether the annotation was anywhere in the file, so a record claiming line 9 passed with the annotation on line 1. Checked at the line now, and the finding names where the annotation actually is.
 - `proof: "lib"` passed because the directory exists, which makes any folder a runnable proof. A directory proof now needs an `index.md`; a file, test, script or URL is unchanged.
 - 105 tests.
+
+## 2026-12-20 - the shell takes /shell-cli/ back
+
+- dhaupin/coreforge#335 resolved on our side: the shell's own `docs/shell-cli.md` now owns `/shell-cli/`, `docs/cli.md` dropped `redirect_from: shell-cli/`, and `cli-page-rename` was retired into a tombstone at 0.2.5 (decision recorded there). The site is two days old; there are no inbound links worth a redirect.
+- The proof for that entry (`tests/docs.test.cjs`) was deleted, because a proof of a claim that no longer holds is not a proof. `tests/pages.test.cjs` replaces it: `/cli/` is the backstruct page, `/shell-cli/` is the shell's, nothing redirects the old name, and the rename is a tombstone.
+- Found while doing it: `back/index.md` and `docs/back.md` say "generated, do not edit", but nothing regenerated them on the way to CI and `sync:check` does not cover them - so a retire could land with the published /back page still advertising the entry as carried. That is exactly what happened for a few minutes here. `tests/pages.test.cjs` now regenerates into a temp root and compares byte-for-byte; it failed on the stale file before it passed.
+- `coreforge update` taken: added docs/shell-cli.md, connectors.md, theme.md, release-lanes.md; merged build:web/build:verify/doctor and pinned coreforge 1.9.0. Nothing site-owned was overwritten; the drop is empty.
+- The four shell docs are deliberately not in `docs/_data/nav.yml`: the menu is about backstruct, and the shell reference is for whoever maintains the repo.

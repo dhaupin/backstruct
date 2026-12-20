@@ -4,9 +4,7 @@ layout: default
 title: The backstruct CLI
 description: check, plan, trace, fixtures, retire, page, drift and release - what each verb reads, what it refuses, and what each exit code means.
 nav_order: 2
-redirect_from: shell-cli/
 ---
-<!-- BACKSTRUCT: cli-page-rename - the old /shell-cli/ permalink redirects to this page -->
 
 # The backstruct CLI
 
@@ -94,7 +92,7 @@ Every path a flag names resolves against `--root`, not the directory you happen 
 ```bash
 node bin/backstruct.mjs check
 node bin/backstruct.mjs plan
-node bin/backstruct.mjs trace shell-cli
+node bin/backstruct.mjs trace cli-page-rename
 node bin/backstruct.mjs check --evidence evidence/
 ```
 

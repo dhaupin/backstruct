@@ -3,10 +3,17 @@
   "project": "backstruct",
   "untilScheme": "semver",
   "scan": [
-    { "glob": "bin/**/*.mjs", "comment": "//" },
-    { "glob": "docs/**/*.md", "comment": "<!--" }
+    {
+      "glob": "bin/**/*.mjs",
+      "comment": "//"
+    },
+    {
+      "glob": "docs/**/*.md",
+      "comment": "<!--"
+    }
   ],
-  "entries": [
+  "entries": [],
+  "tombstones": [
     {
       "id": "cli-page-rename",
       "kind": "rename",
@@ -14,11 +21,11 @@
       "replace": "docs/cli.md",
       "since": "0.1.0",
       "until": "1.0.0",
-      "why": "the page documents backstruct's own verbs, not the shell's; the old /shell-cli/ permalink redirects so inbound links keep working",
+      "died": "0.2.5",
+      "decision": "the shell took /shell-cli/ back for its own CLI reference; this site is two days old and has no inbound links worth a redirect",
+      "retiredBy": "@dhaupin",
       "proof": "tests/docs.test.cjs",
-      "code": ["docs/cli.md"],
-      "owner": "@dhaupin"
+      "why": "backstruct's own CLI page lives at /cli/; the shell ships its own /shell-cli/ reference, so this site keeps no redirect for the old name"
     }
-  ],
-  "tombstones": []
+  ]
 }

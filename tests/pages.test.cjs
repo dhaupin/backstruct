@@ -1,0 +1,49 @@
+// Two docs pages used to claim one URL: the backstruct CLI page redirected
+// /shell-cli/ to /cli/ while the shell's own CLI page wanted /shell-cli/. The
+// shell took it back, so this file asserts the split rather than the redirect.
+const { test } = require('node:test')
+const assert = require('node:assert')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const DOCS = path.join(__dirname, '..', 'docs')
+const page = fs.readFileSync(path.join(DOCS, 'cli.md'), 'utf8')
+
+test('the backstruct CLI page is served at /cli/', () => {
+  assert.match(page, /^permalink: cli\/$/m)
+})
+
+test('the shell CLI page owns /shell-cli/, and nothing else claims it', () => {
+  const shell = fs.readFileSync(path.join(DOCS, 'shell-cli.md'), 'utf8')
+  assert.match(shell, /^permalink: shell-cli\/$/m)
+  for (const f of fs.readdirSync(DOCS).filter((f) => f.endsWith('.md'))) {
+    assert.doesNotMatch(fs.readFileSync(path.join(DOCS, f), 'utf8'), /^redirect_from:.*shell-cli/m, `${f} still redirects shell-cli`)
+  }
+})
+
+test('the rename is recorded as a tombstone, not as a live entry', () => {
+  const reg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'back.json'), 'utf8'))
+  assert.equal(reg.entries.some((e) => e.id === 'cli-page-rename'), false)
+  assert.equal(reg.tombstones.some((t) => t.id === 'cli-page-rename'), true)
+})
+
+// `back/index.md` and `docs/back.md` say "do not edit: generated". Nothing
+// regenerated them on the way to CI, so a retire could land with the published
+// /back page still advertising the entry as carried. This is that check.
+test('the generated /back surfaces match the registry', () => {
+  const os = require('node:os')
+  const { spawnSync } = require('node:child_process')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-page-'))
+  try {
+    fs.copyFileSync(path.join(__dirname, '..', 'back.json'), path.join(root, 'back.json'))
+    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'backstruct.mjs'), 'page', '--root', root, '--md', 'docs/back.md'], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    const fresh = fs.readFileSync(path.join(root, 'docs', 'back.md'), 'utf8')
+    const committed = fs.readFileSync(path.join(DOCS, 'back.md'), 'utf8')
+    assert.equal(committed, fresh, 'docs/back.md is stale - run `npm run page`')
+    const body = fresh.replace(/^---\n[\s\S]*?\n---\n\n?/, '')
+    assert.equal(fs.readFileSync(path.join(__dirname, '..', 'back', 'index.md'), 'utf8'), body, 'back/index.md is stale - run `npm run page`')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
