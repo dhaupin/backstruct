@@ -53,3 +53,8 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 
 - Diffed `backstruct --help` against `docs/cli.md`: the eight verbs were right, but six flags the help prints (`--registry`, `--dir`, `--changelog`, `--pkg`, `--discussions`, `--today`) were on no page. Added a flags table to `docs/cli.md` - flag, the verb that reads it, what it changes - and checked each row against the parser rather than the help text (`--today` sets the date every gate compares against; `--dir` moves the fixture receipts; `--by` defaults to the entry's owner).
 - Read the published docs and landing page by page: 11 docs pages and 7 landing routes, each with exactly one `h1`, tables rendered, no leaking fences or pipe rows.
+
+## 2026-12-20 - upstream answered, and the reproduction now passes
+
+- Filed the two upstream findings: coreforge #322 (a docs identity is never checked against the host that serves it - backstruct shipped a 404 docs URL with every gate green) and coreforge #323 (`check-shipped` prepends the prose pack a tree's own config already names, and poststruct <= 1.6.0 refuses the duplicate).
+- poststruct 1.6.1 landed on staging (the pack self-collision fix). Re-ran the exact reproduction that failed CI - write the root `poststruct.config.json` naming the prose pack, then `coreforge check`: `SHIPPED: PASS` now, and still PASS with the file gone. The tool dedupes by resolved path, so #323 is a hardening ask for the gate rather than a live failure; the duplicate CI step stays gone either way, because the gate owns that audit.
