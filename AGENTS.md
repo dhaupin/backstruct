@@ -3,7 +3,7 @@
 ## Identity
 - Name: backstruct
 - Site: https://backstruct.pages.dev
-- Docs: https://docs.backstruct.pages.dev/backstruct
+- Docs: https://docs.creadev.org/backstruct
 - Repo: https://github.com/dhaupin/backstruct
 
 This is a site built on the struct-family shell. `site.config.js` is the one identity file.

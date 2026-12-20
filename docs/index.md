@@ -29,7 +29,7 @@ node bin/backstruct.mjs check        # seven gates; an empty registry passes
 node bin/backstruct.mjs page         # writes back/index.md
 ```
 
-An empty registry passes. That is deliberate: the format asks only for what a new project can honestly say on day one, which is the only day anyone ever adopts a tool like this. [How to adopt it](/how/) walks the four steps with the receipt each one prints.
+An empty registry passes. That is deliberate: the format asks only for what a new project can honestly say on day one, which is the only day anyone ever adopts a tool like this. [How to adopt it](/backstruct/how/) walks the four steps with the receipt each one prints.
 
 ## What it will not do
 
@@ -37,10 +37,10 @@ It will not delete your legacy for you, and it will not decide what is safe to r
 
 ## Where to go next
 
-- [Why backstruct exists](/why/): the receipt from a real audit, and why a registry beats a DEPRECATED.md.
-- [What it is](/what/): the registry, the annotation, the gates, the verbs, the tombstone.
-- [The registry file](/registry/): the field-by-field reference and the seven kinds.
-- [The gates](/gates/): every refusal and the message it prints.
-- [Evidence and tombstones](/evidence/): receipts, decisions, separation of duties, and the audit bundle.
-- [The CLI](/cli/): every verb, flag, and exit code.
-- [/back](/back/): this project's own inventory, generated from its registry.
+- [Why backstruct exists](/backstruct/why/): the receipt from a real audit, and why a registry beats a DEPRECATED.md.
+- [What it is](/backstruct/what/): the registry, the annotation, the gates, the verbs, the tombstone.
+- [The registry file](/backstruct/registry/): the field-by-field reference and the seven kinds.
+- [The gates](/backstruct/gates/): every refusal and the message it prints.
+- [Evidence and tombstones](/backstruct/evidence/): receipts, decisions, separation of duties, and the audit bundle.
+- [The CLI](/backstruct/cli/): every verb, flag, and exit code.
+- [/back](/backstruct/back/): this project's own inventory, generated from its registry.

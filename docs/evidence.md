@@ -103,7 +103,7 @@ A release that retires something should name it in the changelog:
 - `--profile` is gone; `--preset` replaced it in 1.10.0. retires: profile-flag
 ```
 
-That convention turns "which version removed this, and on whose decision" into a grep. The [/back](/back/) page is the other half: the generated list of what this project carries and what it has buried, built from the registry on every run, so it cannot disagree with the gate.
+That convention turns "which version removed this, and on whose decision" into a grep. The [/back](/backstruct/back/) page is the other half: the generated list of what this project carries and what it has buried, built from the registry on every run, so it cannot disagree with the gate.
 
 ## The point
 

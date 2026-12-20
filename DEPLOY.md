@@ -16,7 +16,9 @@ The build runs `prestruct build`: it prerenders every route into `dist/`, writes
 
 ## The docs (GitHub Pages, the shared freestruct lane)
 
-`.github/workflows/docs-deploy.yml` is a thin caller of the family's one docs lane (`dhaupin/freestruct`, pinned to a tag's SHA). Set the Pages source to GitHub Actions once and set the custom domain (https://docs.backstruct.pages.dev). The lane builds on `main`, `staging`, and pull requests, and only the run on `main` deploys.
+`.github/workflows/docs-deploy.yml` is a thin caller of the family's one docs lane (`dhaupin/freestruct`, pinned to a tag's SHA). Set the Pages source to GitHub Actions once. The lane builds on `main`, `staging`, and pull requests, and only the run on `main` deploys.
+
+The docs publish to the family's Pages site at https://docs.creadev.org/backstruct/ - a project site, so the repo name is the path. That makes `docs.host`, `docs.baseurl`, and `docs.url` three separate fields in `site.config.js` (`https://docs.creadev.org` + `/backstruct` + the two joined), and `npm run sync` writes them into `docs/_config.yml`. A `docs.url` that is not host plus baseurl ships a link nobody checked; the DOCS URL gate refuses it.
 
 The docs baseurl is generated from `site.config.js` into `docs/_config.yml`; run `npm run sync` before committing an identity change.
 

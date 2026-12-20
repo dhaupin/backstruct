@@ -88,7 +88,7 @@ That is the property that separates a registry from a list. The registry is not 
 | `back-order` | a removal before its date, or a version bump that deletes an entry with no record |
 | `back-tombstone` | a retired thing with no `died` version, no `replace`, or no tombstone |
 
-`check` runs them and names `file:line` for every finding. [The gates](https://docs.backstruct.pages.dev/gates/) has the exact semantics and the message each one prints.
+`check` runs them and names `file:line` for every finding. [The gates](https://docs.creadev.org/backstruct/gates/) has the exact semantics and the message each one prints.
 
 ## The verbs
 
@@ -110,7 +110,7 @@ A retirement is the moment the record matters most, so it leaves three marks:
 2. A one-line comment where the code was: `BACKSTRUCT-TOMBSTONE: profile-flag -> --preset, died 2.0.0`.
 3. A stub at the old URL when the retired thing was a surface: the old permalink, one sentence, and a link to the replacement.
 
-A tombstone is append-only, has no `until` because it is already dead, and `plan` never lists it. [Evidence and tombstones](https://docs.backstruct.pages.dev/evidence/) is the long form.
+A tombstone is append-only, has no `until` because it is already dead, and `plan` never lists it. [Evidence and tombstones](https://docs.creadev.org/backstruct/evidence/) is the long form.
 
 ## What it needs from you
 

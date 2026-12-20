@@ -41,3 +41,10 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - The push went to `staging` and then `main`, and both `test` runs failed at the tree gates while `npm run gates` passed locally. The difference was a step, not the code: `test.yml` wrote `poststruct.config.json` at the repo root to arm the prose pack for its own poststruct audit, and the `SHIPPED` gate reads that file too, so the pack loaded twice and poststruct refused the collision. Reproduced locally by writing the same file: the gate fails; delete it and it passes.
 - The duplicate audit step is gone. The `SHIPPED` gate arms the pack and holds it to `--max-warnings 0`, so the lane loses nothing but the collision.
 - Worth passing upstream: the shell template ships that step, so every site stamped from this coreforge hits the same collision on its first CI run.
+
+## 2026-12-20 - the docs URL was a link to nothing
+
+- With both lanes green, checked the published URLs: `https://docs.backstruct.pages.dev` answers GitHub Pages' 404 for every path, and the deploy log names its environment as `https://docs.creadev.org/backstruct/` - the family's Pages site, where a project lives under its repo name.
+- Fixed the identity, not the DNS: `docs.host` is `https://docs.creadev.org`, `docs.baseurl` is `/backstruct`, and `docs.url` is the two joined - the shape the DOCS URL gate documents for a Pages project site. `npm run sync` writes the baseurl into `docs/_config.yml`.
+- That exposed the second half: with a non-empty baseurl, every root-absolute link in `docs/` is missing its prefix. The DOCS LINKS gate refused all 21 by name. The docs-only pages now carry `/backstruct/...`, which is what the shell's own template pages do (`__DOCS_BASEURL__/...`), and the shared pages keep `/x/` because sync prefixes them for the docs copy and the landing needs the landing form.
+- Verified in the browser at the real baseurl (`/tmp/preview/backstruct` -> the built site): sidebar, assets, the `/back` page, and the `/shell-cli/` redirect all resolve.

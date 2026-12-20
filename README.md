@@ -39,4 +39,4 @@ node bin/backstruct.mjs check --evidence evidence/  # registry + receipts + repo
 node bin/backstruct.mjs drift --root ... --state STATE.md --max-behind 25   # does the stone still describe this tree?
 ```
 
-The docs live at https://docs.backstruct.pages.dev, and this repo's own registry is the `/back` page there: one entry today, a rename with a redirect and a proof.
+The docs live at https://docs.creadev.org/backstruct/, and this repo's own registry is the `/back` page there: one entry today, a rename with a redirect and a proof.

@@ -40,9 +40,9 @@ const site = {
   "docs": {
     "enabled": true,
     "title": "backstruct docs",
-    "url": "https://docs.backstruct.pages.dev",
-    "host": "https://docs.backstruct.pages.dev",
-    "baseurl": ""
+    "url": "https://docs.creadev.org/backstruct",
+    "host": "https://docs.creadev.org",
+    "baseurl": "/backstruct"
   },
   "layout": {
     "kit": "default"

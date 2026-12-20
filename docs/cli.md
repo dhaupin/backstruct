@@ -28,7 +28,7 @@ Five verbs read the registry and act on it.
 
 `retire` needs `--version <the version that removes it>`, and it refuses while the proof file still exists. Overrule it with `--force` only when you have removed the old path, and record why with `--decision <link>`, `--by <who>`, and `--why <sentence>`. Set `--approver <who>` to sign the retirement; the verb refuses when the approver and the owner are the same person.
 
-`check --evidence <dir>` writes the audit bundle: the registry, the fixture receipts, the run's findings, and a `manifest.json` with a sha256 digest per file. Verify it offline with `sha256sum -c SHA256SUMS` in that directory. [Evidence and tombstones](/evidence/) explains what the bundle is for.
+`check --evidence <dir>` writes the audit bundle: the registry, the fixture receipts, the run's findings, and a `manifest.json` with a sha256 digest per file. Verify it offline with `sha256sum -c SHA256SUMS` in that directory. [Evidence and tombstones](/backstruct/evidence/) explains what the bundle is for.
 
 ## The surface verbs
 
@@ -55,7 +55,7 @@ node bin/backstruct.mjs check --evidence evidence/
 
 ## The gates
 
-`back-dates`, `back-code`, `back-proof`, `back-target`, `back-silent-alias`, `back-order`, and `back-tombstone` are the registry gates. `back-fixture` verifies a materialized artifact against its receipt. `drift-*` and `release-*` belong to the two receipt verbs. [The gates](/gates/) has the exact semantics and the message each one prints.
+`back-dates`, `back-code`, `back-proof`, `back-target`, `back-silent-alias`, `back-order`, and `back-tombstone` are the registry gates. `back-fixture` verifies a materialized artifact against its receipt. `drift-*` and `release-*` belong to the two receipt verbs. [The gates](/backstruct/gates/) has the exact semantics and the message each one prints.
 
 Two of them are worth explaining here, because they are the ones that fire on a project that thinks it is healthy:
 
@@ -72,4 +72,4 @@ An empty registry passes. That is deliberate: the format asks only for what a ne
 
 It will not delete your legacy for you, and it will not decide what is safe to remove. `retire` refuses while the proof still exists, because **you cannot retire what something still proves is alive** - and when you overrule it, it writes a tombstone naming the version it died in, so the next person finds an answer instead of a 404.
 
-Read [the registry file](/registry/) for the grammar, or the [/back](/back/) page for this project's own inventory.
+Read [the registry file](/backstruct/registry/) for the grammar, or the [/back](/backstruct/back/) page for this project's own inventory.

@@ -92,4 +92,4 @@ Two things in the spec are review matter rather than gates, because a gate canno
 - **A date moved later.** The gate refuses a passed `until` with no decision, and it refuses a tombstone that died early with no decision. A date moved later before it passed is visible in the diff of `back.json` and in the `decision` field, which is the record an auditor reads.
 - **A release that retires something.** The convention is that the changelog names what it retired (`retires: profile-flag`), so the version that removed a thing is a grep rather than an archaeology dig. The `release` verb checks the version, the dated heading, and the announcement; it does not read the registry.
 
-Both are stated in the spec so that a reviewer knows what to look for, and both are cheap to add later without changing the grammar. [Evidence and tombstones](/evidence/) is where the review half is written down.
+Both are stated in the spec so that a reviewer knows what to look for, and both are cheap to add later without changing the grammar. [Evidence and tombstones](/backstruct/evidence/) is where the review half is written down.
