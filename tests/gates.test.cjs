@@ -65,3 +65,13 @@ test('retire refuses an entry with no replace', () => {
   assert.equal(r.status, 2)
   assert.match(r.stderr, /no replace/)
 })
+test('a directory code entry finds the annotation anywhere under it', () => {
+  const root = repo({ entries: [entry({ code: ['labs/fixtures/'], proof: 'labs/fixtures/m.sh' })] },
+    { 'labs/fixtures/m.sh': '#!/bin/sh\n# BACKSTRUCT: legacy-thing - the harness\n' })
+  assert.deepEqual(gates(root), { ok: true, findings: [] })
+})
+test('a directory code entry with no annotation under it fails', () => {
+  const root = repo({ entries: [entry({ code: ['labs/fixtures/'], proof: 'labs/fixtures/m.sh' })] },
+    { 'labs/fixtures/m.sh': '#!/bin/sh\n' })
+  assert.match(JSON.stringify(gates(root)), /no BACKSTRUCT: legacy-thing annotation under labs\/fixtures\//)
+})

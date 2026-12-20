@@ -2,7 +2,7 @@
 // backstruct - the rewind schema (SPEC 1). One registry, one annotation form,
 // seven gates, six verbs. No dependencies: the whole tool is this file plus
 // node:fs. See SPEC.md.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve, dirname, relative, sep } from 'node:path'
 
 const argv = process.argv.slice(2)
@@ -96,9 +96,19 @@ function gates(reg) {
     }
     // back-code: both directions
     for (const loc of e.code || []) {
-      const path = join(ROOT, loc.split(':')[0])
+      const rel = loc.split(':')[0]
+      const path = join(ROOT, rel)
       if (!existsSync(path)) { add('back-code', at, `code location ${loc} does not exist`); continue }
-      if (!annotations.some((a) => a.id === e.id && a.where.startsWith(`${loc.split(':')[0]}:`))) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation in ${loc}`)
+      // A directory entry owns everything under it, and the registry's scan
+      // globs need not cover it (a shell script is not a module) - so look
+      // there directly instead of consulting the glob scan.
+      if (statSync(path).isDirectory()) {
+        const rx = new RegExp(`BACKSTRUCT(?:-TOMBSTONE)?:\\s*${e.id}\\b`)
+        const hit = walk(path).some((f) => rx.test(readFileSync(f, 'utf8')))
+        if (!hit) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation under ${rel}/`)
+        continue
+      }
+      if (!annotations.some((a) => a.id === e.id && a.where.startsWith(`${rel}:`))) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation in ${loc}`)
     }
     // back-proof
     if (!e.proof) add('back-proof', at, 'no proof - a legacy path nobody can run is a rumour')
