@@ -108,7 +108,9 @@ flags:
   --force               with retire: retire while the proof still exists
   --today YYYY-MM-DD    the date the gates compare against (default: today)
   --json                print the data the human output renders, refusals included
-  --version             with no value: print the tool's own version and exit
+  --version X.Y.Z       the version this tree is at (check, release, drift), or the
+                        one that removes the entry (retire); with no value, print
+                        the tool's own version and exit
 
 A flag takes its value as --flag value or --flag=value. Exit codes: 0 clean,
 1 findings or a refusal the tree caused, 2 usage or environment.`)
@@ -487,12 +489,14 @@ function trace(reg, q) {
 }
 
 function retire(reg, id) {
+  // The id is the operand: an unknown one is answered first, or a typo costs
+  // two round trips - add --version, then learn the entry was never there.
+  const i = reg.entries.findIndex((e) => e.id === id)
+  if (i < 0) die(`no entry "${id}" - try \`backstruct trace ${id}\``)
   const version = flag('--version')
   if (typeof version !== 'string' || !version) usage('retire needs --version <the version that removes it>')
   const dated = inScheme(reg.untilScheme, version)
   if (!dated) usage(`--version "${version}" is not a ${reg.untilScheme} - a tombstone is dated in the project's own scheme`)
-  const i = reg.entries.findIndex((e) => e.id === id)
-  if (i < 0) die(`no entry "${id}" - try \`backstruct trace ${id}\``)
   if (!reg.entries[i].replace) refuse(`${id} has no replace - a tombstone must say what took its place; add one to the entry first`)
   const e = reg.entries[i]
   const approver = flag('--approver')
@@ -627,7 +631,31 @@ ${deadRows || '<tr><td colspan="6">nothing retired yet</td></tr>'}
 const FIXTURE_DIR = () => resolve(ROOT, flag('--dir', '.backstruct/fixtures'))
 function fixtureReceipt() {
   const p = join(FIXTURE_DIR(), 'receipt.json')
-  try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return { fixtures: {} } }
+  let raw
+  try { raw = readFileSync(p, 'utf8') } catch (e) {
+    if (e.code === 'ENOENT') return { fixtures: {} }
+    die(`cannot read ${relOf(p)} (${e.code ?? e.message}) - the receipt is the evidence for the artifacts beside it`)
+  }
+  try { return JSON.parse(raw) } catch (e) {
+    // An unreadable receipt is not an empty one: the prune below deletes every
+    // artifact the receipt does not account for, so reading a corrupt file as
+    // "nothing was ever materialized" would destroy the evidence silently.
+    die(`${relOf(p)} is not valid JSON (${e.message}) - the receipt is the evidence for the artifacts beside it; repair or remove it by hand`)
+  }
+}
+
+// A package manager's reason is never the first line it prints (a bare code)
+// and never the last (the path to its log). Prefer the line that reads like a
+// sentence - "no matching version", "not found" - and fall back to the longest
+// one, which is the sentence in every npm and pip failure this has seen.
+function whyFailed(r, bin) {
+  const lines = `${r.stderr || ''}\n${r.stdout || ''}`
+    .split('\n').map((l) => l.trim().replace(/^npm error /, '')).filter(Boolean)
+    .filter((l) => !/^code [A-Z0-9]+$/.test(l) && !/^A complete log/.test(l))
+  return lines.find((l) => /(no matching version|not found|could not|does not exist|cannot|unable to)/i.test(l))
+    || lines.sort((a, b) => b.length - a.length)[0]
+    || (r.error && r.error.message)
+    || `${bin} exited ${r.status} with no output`
 }
 
 // A fixture is the old version itself, materialized and digested. The receipt is
@@ -661,7 +689,7 @@ function fixtures(reg) {
         findings.push({ gate: 'back-proof', where: e.id, msg: `fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag` })
         continue
       }
-      const args = f.registry === 'npm' ? ['pack', '--pack-destination', staging, '--silent', '--', spec]
+      const args = f.registry === 'npm' ? ['pack', '--pack-destination', staging, '--loglevel=error', '--', spec]
         : f.registry === 'pypi' ? ['download', '-d', staging, '--no-deps', '-q', spec]
         : null
       if (!args) { findings.push({ gate: 'back-proof', where: e.id, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
@@ -671,7 +699,7 @@ function fixtures(reg) {
       const env = { ...process.env }
       delete env.npm_config_dry_run
       const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', env })
-      if (r.status !== 0) { findings.push({ gate: 'back-proof', where: e.id, msg: `cannot materialize ${f.registry}:${f.spec} - ${(r.stderr || r.stdout || r.error || 'no output').toString().trim().split('\n').filter(Boolean).pop()}` }); continue }
+      if (r.status !== 0) { findings.push({ gate: 'back-proof', where: e.id, msg: `cannot materialize ${f.registry}:${f.spec} - ${whyFailed(r, bin)}` }); continue }
       const file = readdirSync(staging).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x)).pop()
       if (!file) { findings.push({ gate: 'back-proof', where: e.id, msg: `${bin} produced nothing for ${f.spec}` }); rmSync(staging, { recursive: true, force: true }); continue }
       const digest = createHash('sha256').update(readFileSync(join(staging, file))).digest('hex')

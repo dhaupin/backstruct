@@ -1,8 +1,11 @@
-# Starter docs nav (freestruct menu layer format).
+# Docs nav (freestruct menu layer format).
 # URLs are BASEURL-RELATIVE: the layout prefixes site.baseurl, so the same
 # nav.yml works on any deploy path without editing.
 #
-# Replace this starter nav with your own groups as your pages land.
+# Every page this site builds is named here, in one of two groups: the schema
+# itself, and the shell the schema rides. A page nobody links to is a page
+# nobody reads, and the link gates cannot see it - a missing link is not a
+# broken one.
 
 - title: Start
   items:
@@ -32,3 +35,14 @@
     url: /back/
   - title: Release Posts
     url: /discussions/
+
+- title: The shell it rides
+  items:
+  - title: The coreforge CLI
+    url: /shell-cli/
+  - title: Publish and release lanes
+    url: /release-lanes/
+  - title: Connectors
+    url: /connectors/
+  - title: The theme
+    url: /theme/

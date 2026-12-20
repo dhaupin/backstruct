@@ -114,3 +114,35 @@ test('an ambient npm dry-run does not turn materialization into a no-op', () => 
   const receipt = JSON.parse(fs.readFileSync(path.join(root, '.backstruct', 'fixtures', 'receipt.json'), 'utf8'))
   assert.ok(receipt.fixtures['legacy-thing:npm:./oldpkg'], 'the artifact was really packed')
 })
+
+test('a corrupt receipt is refused, and the artifacts it accounted for survive', () => {
+  // The receipt is the evidence for the artifacts beside it, and the prune
+  // deletes whatever it does not account for - so an unreadable receipt read
+  // as "nothing was ever materialized" would delete every fixture it holds.
+  const root = repo()
+  assert.equal(run(root, 'fixtures').status, 0)
+  const receiptPath = path.join(root, '.backstruct', 'fixtures', 'receipt.json')
+  const artifact = path.join(root, JSON.parse(fs.readFileSync(receiptPath, 'utf8')).fixtures['legacy-thing:npm:./oldpkg'].file)
+  assert.ok(fs.existsSync(artifact), 'the fixture was not materialized')
+
+  fs.writeFileSync(receiptPath, '{not json')
+  const r = run(root, 'fixtures')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(JSON.parse(r.stdout).error.message, /receipt\.json is not valid JSON/)
+  assert.ok(fs.existsSync(artifact), 'the unreadable receipt took the artifact with it')
+})
+
+test('a failed materialization names the package manager reason, not "no output"', () => {
+  // `npm pack --silent` suppresses its own diagnosis: a missing package exits 1
+  // with an empty stderr, so the gate said "no output" and named no cause.
+  const root = repo()
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+  reg.entries[0].fixtures = [{ registry: 'npm', spec: './no-such-package' }]
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg, null, 2))
+
+  const r = run(root, 'fixtures')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  const msg = JSON.parse(r.stdout).findings[0].msg
+  assert.match(msg, /could not read package\.json/i, msg)
+  assert.doesNotMatch(msg, /no output/, msg)
+})

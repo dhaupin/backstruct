@@ -546,3 +546,15 @@ test('--today has to be a day the calendar has', () => {
   const leap = raw('check', '--root', root, '--today', '2024-02-29')
   assert.equal(leap.status, 0, leap.stderr)
 })
+
+test('an unknown id is answered before the missing version it would also need', () => {
+  // Both are exit 2, so the order is only about round trips: asked the other way
+  // round, `retire typo-id` said "needs --version", and adding it said "no such id".
+  const root = repo({ entries: [entry()] })
+  const r = run(root, 'retire', 'nope-id', '--why', 'test')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /no entry "nope-id"/)
+  assert.doesNotMatch(r.stderr, /needs --version/)
+  const ok = run(root, 'retire', 'legacy-thing')
+  assert.match(ok.stderr, /needs --version/, 'a real id still asks for the version')
+})
