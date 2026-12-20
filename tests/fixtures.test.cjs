@@ -48,6 +48,56 @@ test('fixtures materializes the old version, and check then passes', () => {
   assert.match(findings(root), /^$/)
 })
 
+test('two versions of one package get a directory each, not a shared tarball', () => {
+  const root = repo()
+  const pkg2 = path.join(root, 'oldpkg2')
+  fs.mkdirSync(pkg2)
+  fs.writeFileSync(path.join(pkg2, 'package.json'), JSON.stringify({ name: 'oldpkg2', version: '1.0.0' }))
+  fs.writeFileSync(path.join(pkg2, 'index.js'), 'module.exports = 2\n')
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+  reg.entries[0].fixtures = [{ registry: 'npm', spec: './oldpkg' }, { registry: 'npm', spec: './oldpkg2' }]
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg, null, 2))
+
+  const first = JSON.parse(run(root, 'fixtures').stdout)
+  assert.equal(first.ok, true, JSON.stringify(first.findings))
+  assert.equal(first.materialized.length, 2)
+  const dirs = first.materialized.map((m) => path.dirname(m.file))
+  assert.equal(new Set(dirs).size, 2, `one directory per fixture: ${dirs.join(', ')}`)
+  assert.match(findings(root), /^$/)
+
+  // a re-run is deterministic: the same digests, and still no finding
+  const second = JSON.parse(run(root, 'fixtures').stdout)
+  assert.deepEqual(second.materialized.map((m) => m.sha256), first.materialized.map((m) => m.sha256))
+  assert.match(findings(root), /^$/)
+})
+
+test('a fixture nobody declares any more loses its receipt and its directory', () => {
+  const root = repo()
+  run(root, 'fixtures')
+  const fx = path.join(root, '.backstruct', 'fixtures')
+  assert.ok(fs.readdirSync(fx).length > 1, 'one directory and a receipt')
+
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+  reg.entries[0].fixtures = []
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg, null, 2))
+  assert.equal(run(root, 'fixtures').status, 0)
+  assert.deepEqual(fs.readdirSync(fx), ['receipt.json'], 'the cache is exactly the receipt')
+  assert.match(findings(root), /^$/)
+})
+
+test('a failed re-run keeps the receipt and the artifact it already has', () => {
+  const root = repo()
+  run(root, 'fixtures')
+  fs.writeFileSync(path.join(root, 'oldpkg', 'package.json'), 'not a manifest\n')
+
+  const r = run(root, 'fixtures')
+  assert.equal(r.status, 1, 'the failed materialization is a finding')
+  assert.match(JSON.parse(r.stdout).findings[0].msg, /cannot materialize/)
+  const receipt = JSON.parse(fs.readFileSync(path.join(root, '.backstruct', 'fixtures', 'receipt.json'), 'utf8'))
+  assert.ok(receipt.fixtures['legacy-thing:npm:./oldpkg'], 'offline does not lose evidence')
+  assert.match(findings(root), /^$/, 'the artifact is still verifiable')
+})
+
 test('a fixture that changed under its receipt fails the gate', () => {
   const root = repo()
   run(root, 'fixtures')

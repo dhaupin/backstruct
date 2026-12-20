@@ -2,8 +2,8 @@
 // backstruct - the rewind schema (SPEC 1). One registry, one annotation form,
 // seven gates, five registry verbs, and three surface verbs (page, drift, release). No
 // dependencies: the whole tool is this file plus node:fs. See SPEC.md.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync } from 'node:fs'
-import { join, resolve, dirname, relative, sep } from 'node:path'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync } from 'node:fs'
+import { join, resolve, dirname, relative, sep, basename } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 
@@ -606,20 +606,32 @@ function fixtures(reg) {
   const dir = FIXTURE_DIR()
   mkdirSync(dir, { recursive: true })
   const receipt = fixtureReceipt()
+  // A receipt for a fixture nobody declares any more is not evidence, it is junk
+  // that keeps its directory alive. A declared fixture whose re-run failed keeps
+  // its receipt: an offline tree must not lose the proof it already has.
+  const declared = new Set(reg.entries.flatMap((e) => (e.fixtures || []).map((f) => `${e.id}:${f.registry}:${f.spec}`)))
+  for (const k of Object.keys(receipt.fixtures)) if (!declared.has(k)) delete receipt.fixtures[k]
   const findings = []
   const made = []
   for (const e of reg.entries) {
     for (const f of e.fixtures || []) {
-      const id = `${e.id}--${f.registry}`
+      // One directory per fixture, not per registry: two versions of one package
+      // in the same entry would otherwise share a directory and a tarball.
+      const id = `${e.id}--${f.registry}--${String(f.spec).replace(/[^A-Za-z0-9._-]+/g, '-')}`
       const target = join(dir, id)
-      mkdirSync(target, { recursive: true })
+      // Materialize into a staging directory and move it into place only when it
+      // worked: a failed re-run must leave the artifact and receipt it already had,
+      // and whatever the pack writes is the only thing that ends up in `target`.
+      const staging = `${target}.staging`
+      rmSync(staging, { recursive: true, force: true })
+      mkdirSync(staging, { recursive: true })
       const spec = String(f.spec ?? '')
       if (!spec || spec.startsWith('-') || /\s/.test(spec)) {
         findings.push({ gate: 'back-proof', where: e.id, msg: `fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag` })
         continue
       }
-      const args = f.registry === 'npm' ? ['pack', '--pack-destination', target, '--silent', '--', spec]
-        : f.registry === 'pypi' ? ['download', '-d', target, '--no-deps', '-q', spec]
+      const args = f.registry === 'npm' ? ['pack', '--pack-destination', staging, '--silent', '--', spec]
+        : f.registry === 'pypi' ? ['download', '-d', staging, '--no-deps', '-q', spec]
         : null
       if (!args) { findings.push({ gate: 'back-proof', where: e.id, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
       const bin = f.registry === 'npm' ? 'npm' : 'pip'
@@ -629,14 +641,18 @@ function fixtures(reg) {
       delete env.npm_config_dry_run
       const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', env })
       if (r.status !== 0) { findings.push({ gate: 'back-proof', where: e.id, msg: `cannot materialize ${f.registry}:${f.spec} - ${(r.stderr || r.stdout || r.error || 'no output').toString().trim().split('\n').filter(Boolean).pop()}` }); continue }
-      const file = readdirSync(target).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x)).pop()
-      if (!file) { findings.push({ gate: 'back-proof', where: e.id, msg: `${bin} produced nothing for ${f.spec}` }); continue }
-      const digest = createHash('sha256').update(readFileSync(join(target, file))).digest('hex')
+      const file = readdirSync(staging).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x)).pop()
+      if (!file) { findings.push({ gate: 'back-proof', where: e.id, msg: `${bin} produced nothing for ${f.spec}` }); rmSync(staging, { recursive: true, force: true }); continue }
+      const digest = createHash('sha256').update(readFileSync(join(staging, file))).digest('hex')
+      rmSync(target, { recursive: true, force: true })
+      renameSync(staging, target)
       receipt.fixtures[`${e.id}:${f.registry}:${f.spec}`] = { file: relative(ROOT, join(target, file)), sha256: digest, resolvedAt: TODAY }
       made.push({ id: e.id, registry: f.registry, spec: f.spec, file: relative(ROOT, join(target, file)), sha256: digest })
       if (!JSON_OUT) console.log(`fixtures: ${e.id} <- ${f.registry}:${f.spec} (${file}, ${digest.slice(0, 12)})`)
     }
   }
+  const keep = new Set(Object.values(receipt.fixtures).map((r) => basename(dirname(resolve(ROOT, r.file)))))
+  for (const entry of readdirSync(dir)) if (entry !== 'receipt.json' && !keep.has(entry)) rmSync(join(dir, entry), { recursive: true, force: true })
   writeFileSync(join(dir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`)
   if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings, materialized: made }, null, 2)); return findings }
   for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)

@@ -4,6 +4,13 @@ All notable changes to backstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [0.2.8] - 2026-12-20
+
+### Fixed
+
+- One fixture directory per fixture, not per registry. Two versions of one package in the same entry wrote into one directory, and the digest recorded for the second was whichever tarball the directory listing ended with - so the receipt could name the wrong artifact. The directory is `<id>--<registry>--<spec>` now.
+- A failed re-run no longer wipes the artifact it could not replace. The download lands in `<dir>.staging` and is moved into place only on success, so an offline tree keeps the proof it already has. A receipt for a fixture nobody declares any more is dropped, along with its directory, so the cache is exactly the receipt and `fixtures` reports what it holds rather than what it once held.
+
 ## [0.2.7] - 2026-12-20
 
 ### Fixed

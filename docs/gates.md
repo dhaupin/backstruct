@@ -52,7 +52,7 @@ The fixture checks are part of `back-proof`, and they are what make a compatibil
 "fixtures": [{ "registry": "npm", "spec": "left-pad@1.3.0" }]
 ```
 
-`backstruct fixtures` downloads the artifact with `npm pack` or `pip download`, writes it under `.backstruct/fixtures/`, and records its sha256 in a receipt. A registry it does not know is a finding, not a skip, and so is a `spec` shaped like a flag: a spec is a package name, never an argument, and the tool passes it after `--` so it cannot become one. `check` then refuses an entry with no receipt, a fixture that has gone missing, or a fixture whose bytes no longer match the digest. Materializing needs a registry; verifying does not, which is what lets an airgapped tree prove what it carries.
+`backstruct fixtures` downloads the artifact with `npm pack` or `pip download`, writes it under `.backstruct/fixtures/<id>--<registry>--<spec>/`, and records its sha256 in a receipt. One directory per fixture, so two versions of one package do not share a tarball; the download lands in a staging directory and moves into place only when it worked, so a failed re-run leaves the artifact and the receipt it already had. A receipt for a fixture nobody declares any more is dropped with its directory: the cache is exactly the receipt. A registry it does not know is a finding, not a skip, and so is a `spec` shaped like a flag: a spec is a package name, never an argument, and the tool passes it after `--` so it cannot become one. `check` then refuses an entry with no receipt, a fixture that has gone missing, or a fixture whose bytes no longer match the digest. Materializing needs a registry; verifying does not, which is what lets an airgapped tree prove what it carries.
 
 ## The receipt gates
 
