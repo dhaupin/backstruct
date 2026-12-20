@@ -214,6 +214,8 @@ test('evidence refuses a directory holding files it does not own, and overwrites
   assert.match(refused.stderr, /files this bundle does not own \(keep\.txt\)/)
 
   fs.rmSync(path.join(out, 'keep.txt'))
+  const withBundle = JSON.parse(raw('check', '--root', root, '--evidence', out, '--json').stdout)
+  assert.equal(withBundle.evidence, 'evidence', 'the machine is told where the bundle went')
   assert.equal(raw('check', '--root', root, '--evidence', out).status, 0)
   assert.equal(raw('check', '--root', root, '--evidence', out).status, 0)
   const listed = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')).files.map((f) => f.name)
@@ -251,12 +253,12 @@ test('page writes --md and --html under --root, not under the caller', () => {
 test('trace answers for a code path, a proof, and the line an annotation sits on', () => {
   const root = repo({ entries: [entry({ code: ['lib/impl.mjs'], proof: 'tests/old.test.cjs' })] },
     { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n', 'lib/impl.mjs': 'export {}\n', 'tests/old.test.cjs': '// old\n' })
-  const byCode = JSON.parse(jrun(root, 'trace', 'lib/impl.mjs').stdout)
+  const byCode = JSON.parse(jrun(root, 'trace', 'lib/impl.mjs').stdout).matches
   assert.equal(byCode[0].id, 'legacy-thing')
   assert.ok(byCode[0].matched.includes('code lib/impl.mjs'))
-  const byProof = JSON.parse(jrun(root, 'trace', 'tests/old.test.cjs').stdout)
+  const byProof = JSON.parse(jrun(root, 'trace', 'tests/old.test.cjs').stdout).matches
   assert.ok(byProof[0].matched.includes('proof tests/old.test.cjs'))
-  const byLine = JSON.parse(jrun(root, 'trace', 'lib/a.mjs:1').stdout)
+  const byLine = JSON.parse(jrun(root, 'trace', 'lib/a.mjs:1').stdout).matches
   assert.ok(byLine[0].matched.includes('annotation lib/a.mjs:1'))
 })
 
@@ -400,7 +402,7 @@ test('a fixture registry the tool does not know says so instead of asking for a 
 test('trace matches nothing when the needle names nothing', () => {
   const root = repo({ entries: [entry()] })
   const r = jrun(root, 'trace', 'zzz-nothing')
-  assert.deepEqual(JSON.parse(r.stdout), [])
+  assert.deepEqual(JSON.parse(r.stdout).matches, [])
 })
 
 test('--evidence pointed at a file is the caller\'s mistake, named before any verdict', () => {

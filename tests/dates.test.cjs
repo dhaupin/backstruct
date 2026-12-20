@@ -69,8 +69,8 @@ test('a tombstone names what died, and the version it died at is readable', () =
 test('build metadata is valid semver, and a prerelease has not reached its release', () => {
   assert.equal(raw('check', '--root', repo({ entries: [entry({ until: '2.0.0+build.5' })] })).status, 0)
   const root = repo({ entries: [entry({ until: '1.0.0', proof: 'lib/gone.mjs' })] })
-  const plan = JSON.parse(jrun(root, 'plan', '--version', '1.0.0-rc.1').stdout)
+  const plan = JSON.parse(jrun(root, 'plan', '--version', '1.0.0-rc.1').stdout).entries
   assert.equal(plan[0].due, false, '1.0.0-rc.1 must not count as having reached 1.0.0')
-  const released = JSON.parse(jrun(root, 'plan', '--version', '1.0.0').stdout)
+  const released = JSON.parse(jrun(root, 'plan', '--version', '1.0.0').stdout).entries
   assert.equal(released[0].due, true)
 })

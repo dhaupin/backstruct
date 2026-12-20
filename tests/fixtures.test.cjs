@@ -30,14 +30,17 @@ const run = (root, ...args) => spawnSync(process.execPath, [BIN, ...args, '--roo
 const findings = (root) => JSON.parse(run(root, 'check').stdout).findings.map((f) => `${f.gate} ${f.msg}`).join('\n')
 
 test('a declared fixture with no receipt is a finding, not a skip', () => {
-  assert.match(findings(repo()), /back-fixture no receipt for npm:\.\/oldpkg/)
+  assert.match(findings(repo()), /back-proof no receipt for npm:\.\/oldpkg/)
 })
 
 test('fixtures materializes the old version, and check then passes', () => {
   const root = repo()
   const r = run(root, 'fixtures')
   assert.equal(r.status, 0, r.stdout + r.stderr)
-  assert.equal(JSON.parse(r.stdout).ok, true, r.stdout + r.stderr)
+  const out = JSON.parse(r.stdout)
+  assert.equal(out.ok, true, r.stdout + r.stderr)
+  assert.equal(out.materialized.length, 1, 'the machine sees what the human line shows')
+  assert.match(out.materialized[0].sha256, /^[0-9a-f]{64}$/)
   const receipt = JSON.parse(fs.readFileSync(path.join(root, '.backstruct', 'fixtures', 'receipt.json'), 'utf8'))
   const rec = receipt.fixtures['legacy-thing:npm:./oldpkg']
   assert.ok(rec, 'a receipt per fixture')

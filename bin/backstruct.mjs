@@ -341,16 +341,16 @@ function gates(reg) {
       if (!/^[a-z]+:\/\//.test(p) && !existsSync(abs) && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} not found`)
       else if (!/^[a-z]+:\/\//.test(p) && isDir && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} is a directory with no index.md - a proof is something you can run or read, not a folder`)
     }
-    // back-fixture: a declared fixture must have a receipt, and the receipt must match the bytes
+    // back-proof, receipts: a declared fixture must have a receipt, and the receipt must match the bytes
     for (const f of e.fixtures || []) {
       const key = `${e.id}:${f.registry}:${f.spec}`
       const rec = fixtureReceipt().fixtures[key]
-      if (!rec && !['npm', 'pypi'].includes(f.registry)) { add('back-fixture', at, `${f.registry} is not a registry this tool knows (npm, pypi) - no fixture can be materialized for it`); continue }
-      if (!rec) { add('back-fixture', at, `no receipt for ${f.registry}:${f.spec} - run \`backstruct fixtures\``); continue }
+      if (!rec && !['npm', 'pypi'].includes(f.registry)) { add('back-proof', at, `${f.registry} is not a registry this tool knows (npm, pypi) - no fixture can be materialized for it`); continue }
+      if (!rec) { add('back-proof', at, `no receipt for ${f.registry}:${f.spec} - run \`backstruct fixtures\``); continue }
       const abs = join(ROOT, rec.file)
-      if (!existsSync(abs)) { add('back-fixture', at, `fixture ${rec.file} is gone - re-run \`backstruct fixtures\``); continue }
+      if (!existsSync(abs)) { add('back-proof', at, `fixture ${rec.file} is gone - re-run \`backstruct fixtures\``); continue }
       const digest = createHash('sha256').update(readFileSync(abs)).digest('hex')
-      if (digest !== rec.sha256) add('back-fixture', at, `fixture ${rec.file} does not match its receipt (${digest.slice(0, 12)} != ${rec.sha256.slice(0, 12)})`)
+      if (digest !== rec.sha256) add('back-proof', at, `fixture ${rec.file} does not match its receipt (${digest.slice(0, 12)} != ${rec.sha256.slice(0, 12)})`)
     }
     // back-dates / back-proof / back-code / back-silent-alias: the field each
     // kind adds (SPEC 1 section 3). Without it the record cannot be checked.
@@ -400,8 +400,8 @@ function gates(reg) {
   return { findings, version, annotations }
 }
 
-function render(findings) {
-  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return }
+function render(findings, evidencePath) {
+  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings, ...(evidencePath ? { evidence: evidencePath } : {}) }, null, 2)); return }
   if (!findings.length) { console.log('backstruct check: PASS (every entry has a date, a code claim, and a proof)'); return }
   for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
   console.log(`backstruct check: ${findings.length} finding(s) across ${new Set(findings.map((f) => f.gate)).size} gate(s)`)
@@ -417,7 +417,7 @@ function plan(reg) {
     const proofLive = proofPath ? existsSync(join(ROOT, proofPath)) : false
     rows.push({ id: e.id, kind: e.kind, until: e.until, due, proofLive, blocked: !due ? 'not due' : proofLive ? 'proof still runs' : null })
   }
-  if (JSON_OUT) { console.log(JSON.stringify(rows, null, 2)); return }
+  if (JSON_OUT) { console.log(JSON.stringify({ ok: true, entries: rows }, null, 2)); return }
   const ready = rows.filter((r) => r.due && !r.blocked)
   console.log(`backstruct plan: ${ready.length} retirable now, ${rows.length - ready.length} carried`)
   for (const r of rows) console.log(`  ${r.blocked ? 'carried ' : 'RETIRE  '} ${r.id.padEnd(18)} ${r.kind.padEnd(9)} until ${String(r.until).padEnd(9)}${r.blocked ? ` - ${r.blocked}` : ''}`)
@@ -442,7 +442,7 @@ function trace(reg, q) {
     for (const a of annotations) if (a.id === h.id && a.where.includes(needle)) matched.push(`annotation ${a.where}`)
     if (matched.length) hits.push({ ...h, matched })
   }
-  if (JSON_OUT) { console.log(JSON.stringify(hits, null, 2)); return }
+  if (JSON_OUT) { console.log(JSON.stringify({ ok: true, matches: hits }, null, 2)); return }
   if (!hits.length) { console.log(`backstruct trace: nothing knows "${q}" - which is not the same as it never existed, it means nobody wrote it down`); return }
   for (const h of hits) {
     const line = `${h.state === 'retired' ? 'died' : 'live'} ${h.id}: ${h.what ?? '?'} -> ${h.replace ?? 'nothing'}${h.state === 'retired' ? ` (died ${h.died}, ${h.decision || 'no decision recorded'})` : ` until ${h.until}`}`
@@ -491,23 +491,23 @@ const cell = (v) => esc(v).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|')
 function page(reg) {
   const dir = join(ROOT, 'back')
   mkdirSync(dir, { recursive: true })
-  const live = reg.entries.map((e) => `| \`${cell(e.id)}\` | ${cell(e.kind)} | ${cell(e.what)} | ${cell(e.replace ?? '-')} | ${cell(e.until)} |`).join('\n')
-  const dead = reg.tombstones.map((t) => `| \`${cell(t.id)}\` | ${cell(t.kind)} | ${cell(t.what)} | ${cell(t.replace ?? '-')} | ${cell(t.died)} |`).join('\n')
+  const live = reg.entries.map((e) => `| \`${cell(e.id)}\` | ${cell(e.kind)} | ${cell(e.what)} | ${cell(e.replace ?? '-')} | ${cell(e.until)} | ${cell(e.why ?? '-')} |`).join('\n')
+  const dead = reg.tombstones.map((t) => `| \`${cell(t.id)}\` | ${cell(t.kind)} | ${cell(t.what)} | ${cell(t.replace ?? '-')} | ${cell(t.died)} | ${cell(t.decision ?? '-')} |`).join('\n')
   const body = `# /back - what ${reg.project} still carries, and what it has retired
 
 Generated by \`backstruct page\`. Do not edit: the registry is \`back.json\`, this page is its human face.
 
 ## Carried (dies on the date)
 
-| id | kind | what | replace | until |
-| --- | --- | --- | --- | --- |
-${live || '| none | - | - | - | - |'}
+| id | kind | what | replace | until | why |
+| --- | --- | --- | --- | --- | --- |
+${live || '| none | - | - | - | - | - |'}
 
 ## Tombstones (already dead - an old name still answers here)
 
-| id | kind | what | replace | died |
-| --- | --- | --- | --- | --- |
-${dead || '| none | - | - | - | - |'}
+| id | kind | what | replace | died | decision |
+| --- | --- | --- | --- | --- | --- |
+${dead || '| none | - | - | - | - | - |'}
 
 ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only superseded. If you are reading this because something you used has gone, the row above names what took its place and the version it left in.' : 'Nothing has been retired yet.'}
 `
@@ -531,8 +531,8 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
   }
   if (!htmlOut) { done(); return }
   const tr = (cells, strong = -1) => `<tr>${cells.map((c, i) => `<td>${i === 0 ? `<code>${esc(c)}</code>` : i === strong ? `<strong>${esc(c)}</strong>` : esc(c)}</td>`).join('')}</tr>`
-  const liveRows = reg.entries.map((e) => tr([e.id, e.kind, e.what, e.replace ?? '-', e.until])).join('\n')
-  const deadRows = reg.tombstones.map((t) => tr([t.id, t.kind, t.what, t.replace ?? '-', t.died], 4)).join('\n')
+  const liveRows = reg.entries.map((e) => tr([e.id, e.kind, e.what, e.replace ?? '-', e.until, e.why ?? '-'])).join('\n')
+  const deadRows = reg.tombstones.map((t) => tr([t.id, t.kind, t.what, t.replace ?? '-', t.died, t.decision ?? '-'], 4)).join('\n')
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>/back - ${esc(reg.project)}</title>
@@ -561,12 +561,12 @@ backstruct check             # seven gates: dates, code, proofs, targets, aliase
 backstruct plan              # what is retirable now, and what blocks each
 backstruct page --html out/index.html</code></pre>
 <h2>Carried (dies on the date)</h2>
-<table><thead><tr><th>id</th><th>kind</th><th>what</th><th>replace</th><th>until</th></tr></thead><tbody>
-${liveRows || '<tr><td colspan="5">nothing carried</td></tr>'}
+<table><thead><tr><th>id</th><th>kind</th><th>what</th><th>replace</th><th>until</th><th>why</th></tr></thead><tbody>
+${liveRows || '<tr><td colspan="6">nothing carried</td></tr>'}
 </tbody></table>
 <h2>Tombstones (already dead - an old name still answers here)</h2>
-<table><thead><tr><th>id</th><th>kind</th><th>what</th><th>replace</th><th>died</th></tr></thead><tbody>
-${deadRows || '<tr><td colspan="5">nothing retired yet</td></tr>'}
+<table><thead><tr><th>id</th><th>kind</th><th>what</th><th>replace</th><th>died</th><th>decision</th></tr></thead><tbody>
+${deadRows || '<tr><td colspan="6">nothing retired yet</td></tr>'}
 </tbody></table>
 <div class="note">A tombstone is append-only: never edited, only superseded. If something you used has gone, its row names what took its place and the version it left in. Spec: <a href="https://github.com/dhaupin/backstruct/blob/main/SPEC.md">SPEC 1</a>.</div>
 <footer>backstruct ${esc(TOOL_VERSION)} - SPEC ${esc(reg.spec)} - the rewind schema</footer>
@@ -591,6 +591,7 @@ function fixtures(reg) {
   mkdirSync(dir, { recursive: true })
   const receipt = fixtureReceipt()
   const findings = []
+  const made = []
   for (const e of reg.entries) {
     for (const f of e.fixtures || []) {
       const id = `${e.id}--${f.registry}`
@@ -598,29 +599,30 @@ function fixtures(reg) {
       mkdirSync(target, { recursive: true })
       const spec = String(f.spec ?? '')
       if (!spec || spec.startsWith('-') || /\s/.test(spec)) {
-        findings.push({ gate: 'back-fixture', where: e.id, msg: `fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag` })
+        findings.push({ gate: 'back-proof', where: e.id, msg: `fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag` })
         continue
       }
       const args = f.registry === 'npm' ? ['pack', '--pack-destination', target, '--silent', '--', spec]
         : f.registry === 'pypi' ? ['download', '-d', target, '--no-deps', '-q', spec]
         : null
-      if (!args) { findings.push({ gate: 'back-fixture', where: e.id, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
+      if (!args) { findings.push({ gate: 'back-proof', where: e.id, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
       const bin = f.registry === 'npm' ? 'npm' : 'pip'
       // A fixture is a write verb: inheriting an ambient `npm publish --dry-run`
       // would turn materialization into a silent no-op.
       const env = { ...process.env }
       delete env.npm_config_dry_run
       const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', env })
-      if (r.status !== 0) { findings.push({ gate: 'back-fixture', where: e.id, msg: `cannot materialize ${f.registry}:${f.spec} - ${(r.stderr || r.stdout || r.error || 'no output').toString().trim().split('\n').filter(Boolean).pop()}` }); continue }
+      if (r.status !== 0) { findings.push({ gate: 'back-proof', where: e.id, msg: `cannot materialize ${f.registry}:${f.spec} - ${(r.stderr || r.stdout || r.error || 'no output').toString().trim().split('\n').filter(Boolean).pop()}` }); continue }
       const file = readdirSync(target).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x)).pop()
-      if (!file) { findings.push({ gate: 'back-fixture', where: e.id, msg: `${bin} produced nothing for ${f.spec}` }); continue }
+      if (!file) { findings.push({ gate: 'back-proof', where: e.id, msg: `${bin} produced nothing for ${f.spec}` }); continue }
       const digest = createHash('sha256').update(readFileSync(join(target, file))).digest('hex')
       receipt.fixtures[`${e.id}:${f.registry}:${f.spec}`] = { file: relative(ROOT, join(target, file)), sha256: digest, resolvedAt: TODAY }
+      made.push({ id: e.id, registry: f.registry, spec: f.spec, file: relative(ROOT, join(target, file)), sha256: digest })
       if (!JSON_OUT) console.log(`fixtures: ${e.id} <- ${f.registry}:${f.spec} (${file}, ${digest.slice(0, 12)})`)
     }
   }
   writeFileSync(join(dir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`)
-  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return findings }
+  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings, materialized: made }, null, 2)); return findings }
   for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
   console.log(`backstruct fixtures: ${Object.keys(receipt.fixtures).length} materialized, ${findings.length} finding(s)`)
   return findings
@@ -658,6 +660,7 @@ function evidence(reg, findings) {
   writeFileSync(join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   writeFileSync(join(dir, 'SHA256SUMS'), `${files.map((f) => `${f.sha256}  ${f.name}`).join('\n')}\n`)
   if (!JSON_OUT) console.log(`backstruct evidence: wrote ${relOf(dir)} (${files.length} file(s); verify with \`cd ${relOf(dir)} && sha256sum -c SHA256SUMS\`)`)
+  return relOf(dir)
 }
 
 // A release is a claim (the version) with a receipt (the notes and the post).
@@ -752,8 +755,8 @@ function run() {
     const { findings } = gates(reg)
     // The bundle is written before the verdict is printed: a PASS followed by
     // "cannot write the bundle" reads like a clean run that also failed.
-    if (has('--evidence')) evidence(reg, findings)
-    render(findings)
+    const bundle = has('--evidence') ? evidence(reg, findings) : null
+    render(findings, bundle)
     process.exit(findings.length ? 1 : 0)
   }
   case 'plan': plan(loadRegistry()); break

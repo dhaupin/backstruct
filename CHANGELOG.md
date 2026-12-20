@@ -4,6 +4,21 @@ All notable changes to backstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [0.2.6] - 2026-12-20
+
+### Changed
+
+- One gate id for the evidence of a claim. `back-fixture` was an eighth gate that no surface documented - every page says "seven" - and it broke a rule the docs already stated: a kind's own field is enforced by the gate that owns the subject, not by a gate of its own. The fixture checks (no receipt, a missing artifact, bytes that no longer match the digest) report under `back-proof` now, so `--json` consumers see one gate id instead of two. The messages are unchanged.
+- `page` shows the sentence, not only the row: the carried table gains `why`, the tombstone table gains `decision`, on the markdown and the HTML surface alike. `/back` called itself the human face of the registry while hiding the two fields written for a human.
+- `--json` is one object with `ok` on every verb. `plan` and `trace` printed a bare array, so a consumer had to branch on the shape before it could branch on the result; they print `{ ok, entries }` and `{ ok, matches }`.
+- `--json` renders the same data the human output does, no less. `fixtures` printed one line per materialized artifact and dropped them from the JSON - `materialized` now carries `{ id, registry, spec, file, sha256 }` - and `check --evidence` wrote a bundle without naming it in the report, which now carries `evidence`.
+
+### Added
+
+- A test that the gate ids the code can emit are exactly the seven `docs/gates.md` documents, checked in both directions - the test that would have caught the eighth gate the day it shipped.
+- A test that every verb's `--json` is one object with `ok`, and that `fixtures` and `check --evidence` carry what they produced.
+- The `--json` shape of every verb, documented in `docs/cli.md`. The contract was in the SPEC and in the source, and nowhere a consumer would look.
+
 ## [0.2.5] - 2026-12-20
 
 ### Fixed

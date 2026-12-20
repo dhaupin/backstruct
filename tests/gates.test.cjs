@@ -194,3 +194,17 @@ test('a directory is not a proof unless it carries a page', () => {
   fs.writeFileSync(path.join(root, 'lib', 'index.md'), '# proof\n')
   assert.equal(run(root, 'check').status, 0)
 })
+
+// The gate set is a public contract: findings name a gate, and every surface
+// says "seven". A gate id nobody documented is how `back-fixture` shipped.
+test('the code emits exactly the seven documented gate ids', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const src = fs.readFileSync(path.join(__dirname, '..', 'bin', 'backstruct.mjs'), 'utf8')
+  const ids = new Set([...src.matchAll(/(?:add\('|gate: ')(back-[a-z-]+)'/g)].map((m) => m[1]))
+  const seven = ['back-code', 'back-dates', 'back-order', 'back-proof', 'back-silent-alias', 'back-target', 'back-tombstone']
+  assert.deepEqual([...ids].sort(), seven)
+  const docs = fs.readFileSync(path.join(__dirname, '..', 'docs', 'gates.md'), 'utf8')
+  const documented = new Set([...docs.matchAll(/^\| `(back-[a-z-]+)`/gm)].map((m) => m[1]))
+  assert.deepEqual([...documented].sort(), seven)
+})

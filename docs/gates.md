@@ -18,7 +18,7 @@ A registry finding names the entry id rather than a line number (`back.json:prof
 | --- | --- | --- |
 | `back-dates` | a missing or unparseable `since`/`until`/`deprecatedIn`/`from`/`to`, a record out of order, a passed date with no `decision`, or a kind's own date field missing (`deprecatedIn` on a `surface`, `from`/`to` on a `data` move) | `back-dates: back.json:profile-flag: until 1.9.0 passed (at 2.0.0) with no decision` |
 | `back-code` | a stale entry, an annotation with no entry, an annotation in the wrong form (a live `BACKSTRUCT:` on a retired id, or a tombstone on a live one), or a `shim` with no `code` | `back-code: bin/tool.mjs:88: BACKSTRUCT: profile-flag has no entry` |
-| `back-proof` | no proof, a proof file that does not exist, or a `key` move with no `migration` | `back-proof: back.json:ledger-rename: proof tests/ledger.test.cjs not found` |
+| `back-proof` | no proof, a proof file that does not exist, a `key` move with no `migration`, a declared fixture with no receipt, a fixture that has gone missing, or one whose bytes no longer match its digest | `back-proof: back.json:ledger-rename: proof tests/ledger.test.cjs not found` |
 | `back-target` | a `replace` that points at something itself retired, or a `rename` with no `replace` | `back-target: back.json:cli-page-move: replace "docs/cli.md" is itself retired` |
 | `back-silent-alias` | an `alias` that does not declare `resolves`, or one of an owned name that still resolves (a flag, or a name the entry marks `userFacing`, is exempt) | `back-silent-alias: back.json:content-alias: alias of an owned name must not resolve - it must fail and name content` |
 | `back-order` | a tombstone that died before its `until` with no `decision` | `back-order: back.json:profile-flag (tombstone): retired at 1.9.0 before its until 2.0.0, with no decision` |
@@ -34,7 +34,7 @@ Each kind also carries one field of its own, and the gate that owns the subject 
 
 `back-code` runs in both directions, which is the property that makes the registry a claim instead of a list. It also accepts a directory in `code`: the entry then owns every file under it, and one annotation anywhere beneath is enough. That is how a fixture tree or a shell script carries a claim without a `scan` glob that reaches it. A file the scan matches but cannot read is a finding too: a skipped file is an annotation nobody checked.
 
-`back-proof` checks that the proof file exists. It cannot know whether the proof still tests the old shape, so a proof that exists but asserts nothing is a review matter. The gate refuses the easy lie, not every lie.
+`back-proof` checks that the proof file exists, and that a declared fixture still matches the receipt of the run that materialized it. It cannot know whether the proof still tests the old shape, so a proof that exists but asserts nothing is a review matter. The gate refuses the easy lie, not every lie.
 
 `back-target` catches the chain: a replacement that is itself retired is how an alias ends up pointing at another alias, which points at a name nobody serves any more.
 
@@ -44,9 +44,9 @@ Each kind also carries one field of its own, and the gate that owns the subject 
 
 `back-tombstone` refuses a tombstone that cannot say what died, when, or what replaced it, and an id that is both a live entry and a tombstone. A tombstone is a record, and a record with no date is a hole with a label - so `died` is read in the project's scheme, and `what` has to name the thing.
 
-## The fixture gate
+## The fixture checks
 
-`back-fixture` is a registry gate too, and it is the one that makes a compatibility claim testable offline. An entry with `fixtures` declares an old artifact to materialize:
+The fixture checks are part of `back-proof`, and they are what make a compatibility claim testable offline. An entry with `fixtures` declares an old artifact to materialize:
 
 ```json
 "fixtures": [{ "registry": "npm", "spec": "left-pad@1.3.0" }]

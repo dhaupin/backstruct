@@ -47,3 +47,23 @@ test('the generated /back surfaces match the registry', () => {
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('the page carries the sentence behind the row, not only the row', () => {
+  const os = require('node:os')
+  const { spawnSync } = require('node:child_process')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-page-why-'))
+  try {
+    fs.copyFileSync(path.join(__dirname, '..', 'back.json'), path.join(root, 'back.json'))
+    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'backstruct.mjs'), 'page', '--root', root, '--html', 'out.html'], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    const md = fs.readFileSync(path.join(root, 'back', 'index.md'), 'utf8')
+    assert.match(md, /^\| id \| kind \| what \| replace \| until \| why \|$/m)
+    assert.match(md, /^\| id \| kind \| what \| replace \| died \| decision \|$/m)
+    assert.match(md, /the shell took \/shell-cli\/ back/, 'the tombstone row carries its decision')
+    const html = fs.readFileSync(path.join(root, 'out.html'), 'utf8')
+    assert.match(html, /<th>why<\/th>/)
+    assert.match(html, /<th>decision<\/th>/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

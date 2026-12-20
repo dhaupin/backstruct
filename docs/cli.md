@@ -26,6 +26,23 @@ With `--json`, a refusal is data on stdout and nothing on stderr:
 
 An unexpected internal error is exit 2 with one sentence and a link to the issue tracker, never a stack trace in a user's terminal. Set `BACKSTRUCT_DEBUG=1` to get the stack when you are the one debugging it.
 
+### What `--json` prints, verb by verb
+
+Every verb prints one object, and `ok` is always on it, so a caller branches on `ok` before it branches on the shape. `ok` means "clean" for the verbs that report (`check`, `fixtures`, `drift`, `release`) and "the verb ran" for the verbs that act or answer (`plan`, `trace`, `retire`, `page`).
+
+| verb | shape |
+| --- | --- |
+| `check` | `{ ok, findings[], evidence? }` - `evidence` is the bundle path, present only with `--evidence` |
+| `plan` | `{ ok, entries[] }`, each `{ id, kind, until, due, proofLive, blocked }` |
+| `trace` | `{ ok, matches[] }`, each the entry plus `state` and the `matched[]` reasons |
+| `fixtures` | `{ ok, findings[], materialized[] }`, each `{ id, registry, spec, file, sha256 }` |
+| `retire` | `{ ok, retired }` - the tombstone it wrote |
+| `page` | `{ ok, wrote[], entries, tombstones }` |
+| `drift` | `{ ok, findings[] }` |
+| `release` | `{ ok, findings[] }` |
+
+The rule behind the table is that `--json` renders the same data the human output does, no less: a run that materializes three fixtures and prints three lines has three entries under `materialized`, and a run that writes a bundle names where it went.
+
 Before any gate runs, the loader checks the registry's grammar and refuses a registry that breaks it - a duplicate id, an id no annotation could match, an unknown `kind`, an entry with no `owner`. That refusal is exit 2, because the gates report on a tree and a registry the loader cannot trust has no tree to report on. [The registry](/backstruct/registry/) lists the rules.
 
 ## The registry verbs
@@ -100,7 +117,7 @@ node bin/backstruct.mjs check --evidence evidence/
 
 ## The gates
 
-`back-dates`, `back-code`, `back-proof`, `back-target`, `back-silent-alias`, `back-order`, and `back-tombstone` are the registry gates. `back-fixture` verifies a materialized artifact against its receipt. `drift-*` and `release-*` belong to the two receipt verbs. [The gates](/backstruct/gates/) has the exact semantics and the message each one prints.
+`back-dates`, `back-code`, `back-proof`, `back-target`, `back-silent-alias`, `back-order`, and `back-tombstone` are the seven registry gates. `back-proof` also carries the fixture checks: a materialized artifact is verified against its receipt there. `drift-*` and `release-*` belong to the two receipt verbs. [The gates](/backstruct/gates/) has the exact semantics and the message each one prints.
 
 Two of them are worth explaining here, because they are the ones that fire on a project that thinks it is healthy:
 
