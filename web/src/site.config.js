@@ -7,7 +7,7 @@ const site = {
   },
   "badge": "",
   "tagline": "Every old name gets a date, a proof, and a tombstone.",
-  "description": "One registry, seven gates and five verbs for everything a repo carries for compatibility: aliases, renames, shims and migrations, each with a proof and a date.",
+  "description": "One registry, seven gates and eight verbs for everything a repo carries for compatibility: aliases, renames, shims and migrations, each with a proof and a date.",
   "url": "https://backstruct.pages.dev",
   "docsOnly": false,
   "release": {
@@ -26,11 +26,11 @@ const site = {
   },
   "maker": {
     "label": "backstruct",
-    "url": "https://github.com/dhaupin"
+    "url": "https://github.com/dhaupin/backstruct"
   },
   "org": {
     "name": "backstruct",
-    "url": "https://github.com/dhaupin"
+    "url": "https://github.com/dhaupin/backstruct"
   },
   "profile": "landing",
   "mount": {
@@ -132,7 +132,7 @@ const site = {
       "changefreq": "monthly",
       "meta": {
         "title": "What backstruct is - a registry, gates, and verbs",
-        "description": "The parts: one registry, one annotation form, seven gates, five verbs, and a tombstone left at every removal site."
+        "description": "The parts: one registry, one annotation form, seven gates, eight verbs, and a tombstone left at every removal site."
       }
     },
     {
@@ -158,7 +158,7 @@ const site = {
       "priority": "0.3",
       "changefreq": "yearly",
       "meta": {
-        "title": "Terms | backstruct",
+        "title": "Terms - the license, in plain words",
         "description": "Terms of use for backstruct: what you may build with it, the license it ships under, and the warranty it does not carry."
       }
     },
@@ -167,7 +167,7 @@ const site = {
       "priority": "0.3",
       "changefreq": "yearly",
       "meta": {
-        "title": "Privacy | backstruct",
+        "title": "Privacy - no accounts, no analytics, no cookies",
         "description": "What this site collects: nothing hidden, no tracking states to find, and no third-party script reading your page."
       }
     }

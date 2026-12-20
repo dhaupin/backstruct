@@ -4,7 +4,7 @@ Status: draft for ratification, 2026-12-19. **Normative.** Where [the PRD](./lab
 
 ## 0. Scope, and the non-goals that keep it lean
 
-In scope, and nothing else: **one registry file**, **one annotation form**, **seven gates**, **five verbs**, **one report format**, **one append-only history**.
+In scope, and nothing else: **one registry file**, **one annotation form**, **seven gates**, **eight verbs** (five registry, three surface), **one report format**, **one append-only history**.
 
 Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daemon, a database, a UI, network calls at check time, codemods that rewrite your tree, version resolution, dependency graphs, per-language SDKs (the annotation is a *comment*; the scanner is a glob list). If a proposal needs any of those, it is a different tool.
 
@@ -134,6 +134,8 @@ Three forms, all required where they apply:
 3. **Surface tombstone** (where a URL or a name was). A `rename` or an `alias` whose old name is still served is already a tombstone with a redirect. When the old name is no longer served, the docs page it pointed at keeps a stub: the old permalink, one sentence, and a link to the replacement. A 404 is a tombstone with the inscription sanded off.
 
 Rules: a tombstone is **append-only** (a tombstone is never edited, only superseded by a later one), it MUST name the `died` version and the `replace`, and `trace <old name>` MUST find it - the whole point is that the old name still answers "what happened to me". A tombstone is not an entry: it has no `until`, because it is already dead, and `plan` never lists it.
+
+The two comment forms are not interchangeable, and `back-code` enforces the difference: a live `BACKSTRUCT:` annotation on a retired id fails (a shim that outlives its entry is the permanent second name this spec exists to prevent), and a `BACKSTRUCT-TOMBSTONE:` annotation on a live id fails as well.
 
 The gate is `back-tombstone`: a retired entry with no tombstone fails, and so does a tombstone that cannot say when it died or what replaced it.
 

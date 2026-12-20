@@ -6,6 +6,8 @@ description: The back.json grammar, the fields every record carries, and the sev
 nav_order: 3
 ---
 
+# The registry file
+
 `back.json` at the repo root is the only file backstruct reads for state. It is plain JSON, because a schema a machine cannot parse is a wish, and the file is meant to be read by a gate on every push.
 
 ```jsonc
@@ -99,6 +101,7 @@ The rule runs in both directions:
 
 1. An annotation whose id has no entry fails as undeclared.
 2. An entry whose `code` locations no longer exist, or no longer carry the annotation, fails as stale.
+3. The two forms are not interchangeable. `BACKSTRUCT:` on an id that is only a tombstone fails, because a shim that outlives its entry is exactly the permanent second name the registry exists to prevent. `BACKSTRUCT-TOMBSTONE:` on an id the registry still carries fails too, because the code would be burying something the registry says is alive. A tombstone annotation never satisfies an entry's `code` claim.
 
 That is what makes the file honest. A registry that only a human reads drifts; a registry the code has to agree with cannot drift quietly.
 
@@ -113,7 +116,7 @@ A retired entry moves to `tombstones`, with the version it died in and the thing
   "what": "--profile <name>",
   "replace": "--preset <name>",
   "died": "2.0.0",
-  "decision": "dhaupin/coreforge#412",
+  "decision": "dhaupin/backstruct#412",
   "retiredBy": "@dhaupin",
   "approver": "@reviewer",
   "proof": "runs/receipts/2026-12-19T22-10-profile-flag.json",

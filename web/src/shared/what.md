@@ -1,6 +1,6 @@
 ---
 title: What backstruct is
-description: One registry, one annotation form, seven gates, five verbs, and a tombstone at every removal site.
+description: One registry, one annotation form, seven gates, eight verbs, and a tombstone at every removal site.
 nav_order: 5
 ---
 
@@ -13,7 +13,7 @@ backstruct is four things that agree with each other: a registry file, an annota
 ```jsonc
 {
   "spec": 1,
-  "project": "coreforge",
+  "project": "backstruct",
   "untilScheme": "semver",
   "scan": [
     { "glob": "bin/**/*.mjs", "comment": "//" },
@@ -84,7 +84,7 @@ That is the property that separates a registry from a list. The registry is not 
 | `back-code` | a stale entry, or an annotation with no entry |
 | `back-proof` | no proof, or a proof file that no longer exists |
 | `back-target` | a `replace` that points at something itself retired |
-| `back-silent-alias` | a renamed owned name, or a silent alias of one |
+| `back-silent-alias` | an `alias` of an owned name that still resolves (a flag may resolve and warn) |
 | `back-order` | a removal before its date, or a version bump that deletes an entry with no record |
 | `back-tombstone` | a retired thing with no `died` version, no `replace`, or no tombstone |
 

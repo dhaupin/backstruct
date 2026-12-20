@@ -64,6 +64,16 @@ jobs:
       - name: Battery (npm test)
         run: npm test
 
+      # The registry gate over this repo's own back.json: every entry needs a
+      # date, a code claim, and a proof that still exists. `npm test` covers
+      # the tool; this is the tool judging the tree that ships it.
+      - name: Registry gate (backstruct check)
+        run: node bin/backstruct.mjs check
+
+      # The version has to agree with its notes and its announcement.
+      - name: Release receipts (backstruct release)
+        run: node bin/backstruct.mjs release
+
       # The derived surfaces must be current: docs/_config.yml,
       # docs/freestruct.config.yml, web/ssr.config.js, robots.txt,
       # site.webmanifest. `--check` refuses drift (run `coreforge sync` locally).

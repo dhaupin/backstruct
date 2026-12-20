@@ -13,7 +13,7 @@ const GATES = [
   ['back-code', 'an entry whose code is gone, or an annotation with no entry'],
   ['back-proof', 'a legacy path with no runnable proof, or one that stopped running'],
   ['back-target', 'a replace that points at something itself retired'],
-  ['back-silent-alias', 'a renamed owned name that resolves instead of failing'],
+  ['back-silent-alias', 'an alias of an owned name that still resolves - a flag may warn'],
   ['back-order', 'a removal before its date, or a bump that deletes an entry'],
   ['back-tombstone', 'a retired thing with no died version or no replacement'],
 ]
@@ -25,6 +25,8 @@ const VERBS = [
   ['fixtures', 'materializes the old version and records its digest'],
   ['retire', 'refuses while the proof still exists, then writes the tombstone'],
   ['page', 'renders this registry as the /back page a reader can check'],
+  ['drift', 'refuses a state document that names no commit or has fallen behind'],
+  ['release', 'refuses a version whose changelog, package, and announcement disagree'],
 ]
 
 export default function Home() {
@@ -44,7 +46,7 @@ export default function Home() {
           <div className="chips">
             <span className="chip">one registry</span>
             <span className="chip">seven gates</span>
-            <span className="chip">five verbs</span>
+            <span className="chip">eight verbs</span>
             <span className="chip">a tombstone at every removal</span>
             <span className="chip">no dependencies</span>
           </div>
@@ -57,9 +59,9 @@ export default function Home() {
             {'\n  '}<span className="s">"replace"</span>{': '}<span className="s">"--preset &lt;name&gt;"</span>{','}
             {'\n  '}<span className="s">"until"</span>{': '}<span className="s">"2.0.0"</span>{','}
             {'\n  '}<span className="s">"proof"</span>{': '}<span className="s">"tests/presets.test.cjs"</span>{','}
-            {'\n  '}<span className="s">"code"</span>{': ['}<span className="s">"bin/coreforge.mjs:612"</span>{']'}
+            {'\n  '}<span className="s">"code"</span>{': ['}<span className="s">"src/args.mjs:88"</span>{']'}
             {'\n'}{'}'}
-            {'\n\n'}<span className="cm"># bin/coreforge.mjs - the other half the gate reads</span>
+            {'\n\n'}<span className="cm"># src/args.mjs - the other half the gate reads</span>
             {'\n'}<span className="cm">// BACKSTRUCT: profile-flag - reads --profile as --preset until 2.0.0</span>
             {'\n\n'}<span className="cm">$ backstruct check</span>
             {'\n'}<span className="ok">backstruct check: PASS</span> <span className="dim">(every entry has a date, a code claim, and a proof)</span>
@@ -132,11 +134,13 @@ export default function Home() {
             <span className="cm"># back.json - a tombstone: append-only, never edited</span>
             {'\n'}{'{'}
             {'\n  '}<span className="s">"id"</span>{': '}<span className="s">"profile-flag"</span>{','}
+            {'\n  '}<span className="s">"kind"</span>{': '}<span className="s">"surface"</span>{','}
+            {'\n  '}<span className="s">"what"</span>{': '}<span className="s">"--profile &lt;name&gt;"</span>{','}
             {'\n  '}<span className="s">"replace"</span>{': '}<span className="s">"--preset &lt;name&gt;"</span>{','}
             {'\n  '}<span className="s">"died"</span>{': '}<span className="s">"2.0.0"</span>{','}
-            {'\n  '}<span className="s">"decision"</span>{': '}<span className="s">"dhaupin/coreforge#412"</span>
+            {'\n  '}<span className="s">"decision"</span>{': '}<span className="s">"dhaupin/backstruct#412"</span>
             {'\n'}{'}'}
-            {'\n\n'}<span className="cm"># bin/coreforge.mjs - what a grep for the old flag finds</span>
+            {'\n\n'}<span className="cm"># src/args.mjs - what a grep for the old flag finds</span>
             {'\n'}<span className="cm">// BACKSTRUCT-TOMBSTONE: profile-flag -&gt; --preset, died 2.0.0</span>
           </pre>
         </div>
@@ -145,7 +149,7 @@ export default function Home() {
       <section className="section">
         <div className="wrap">
           <h2 className="section-title">The verbs</h2>
-          <p className="sub">Five registry verbs, plus three receipt verbs that judge a document against a tree.</p>
+          <p className="sub">Five registry verbs, plus three surface verbs: <code>page</code> renders the registry, and <code>drift</code> and <code>release</code> judge a document against a tree.</p>
           <div className="pipeline">
             {VERBS.map(([verb, what], i) => (
               <div className="pipe-step" key={verb}>

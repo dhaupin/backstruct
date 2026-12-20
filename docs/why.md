@@ -15,7 +15,7 @@ None of that is a style problem. It is a support problem with no inventory.
 
 ## The receipt
 
-On 2026-12-19, auditing coreforge against its own published versions, a tree stamped by 1.5 to 1.7 went red after a clean `coreforge update`: three gates failed that had passed before the update. A tree stamped by 1.8 or later upgraded clean. The package was being downloaded 1,510 times a week.
+On 2026-12-19, auditing coreforge - the site shell this repo is stamped from - against its own published versions, a tree stamped by 1.5 to 1.7 went red after a clean `coreforge update`: three gates failed that had passed before the update. A tree stamped by 1.8 or later upgraded clean. The package was being downloaded 1,510 times a week.
 
 Nothing in that repository said which old shapes still had to work. The upgrade matrix that found the break was built by hand, from npm, in one night. That is the exact information a registry is for: which pasts we support, until when, proven how, and what is safe to delete today.
 

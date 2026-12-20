@@ -1,10 +1,12 @@
 ---
 permalink: /
 layout: default
-title: backstruct docs
+title: The rewind schema
 description: "The rewind schema: a registry, a set of gates and a verb set for everything a project carries for compatibility - with tombstones."
 nav_order: 1
 ---
+
+# The rewind schema
 
 backstruct is the tool that answers a question every repository eventually fails to answer: **what are we still carrying for compatibility's sake, when does it die, and what replaced it?**
 

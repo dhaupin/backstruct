@@ -6,6 +6,8 @@ description: Seven registry gates and four receipt gates, each with what it refu
 nav_order: 7
 ---
 
+# The gates
+
 `backstruct check` runs seven gates over the registry and the tree. Each finding names a place and a cause, and the report is ordered by place, so two runs over the same tree print the same bytes.
 
 A registry finding names the entry id rather than a line number (`back.json:profile-flag`), because a JSON line moves whenever an entry above it changes and the id does not. A tree finding names `file:line`, because that is where a reader has to look.
@@ -15,7 +17,7 @@ A registry finding names the entry id rather than a line number (`back.json:prof
 | gate | refuses | example message |
 | --- | --- | --- |
 | `back-dates` | a missing or unparseable `until`, or a passed date with no `decision` | `back-dates: back.json:profile-flag: until 1.9.0 passed (at 2.0.0) with no decision` |
-| `back-code` | a stale entry, or an annotation with no entry | `back-code: bin/tool.mjs:88: BACKSTRUCT: profile-flag has no entry` |
+| `back-code` | a stale entry, an annotation with no entry, or an annotation in the wrong form (a live `BACKSTRUCT:` on a retired id, or a tombstone on a live one) | `back-code: bin/tool.mjs:88: BACKSTRUCT: profile-flag has no entry` |
 | `back-proof` | no proof, or a proof file that does not exist | `back-proof: back.json:ledger-rename: proof tests/ledger.test.cjs not found` |
 | `back-target` | a `replace` that points at something itself retired | `back-target: back.json:cli-page-move: replace "docs/cli.md" is itself retired` |
 | `back-silent-alias` | an `alias` of an owned name that still resolves (a flag is exempt: it may resolve and warn) | `back-silent-alias: back.json:content-alias: alias of an owned name must not resolve - it must fail and name content` |
@@ -67,7 +69,7 @@ A stone is point-in-time, and `drift` is what keeps it from lying quietly. A rel
 | code | meaning |
 | --- | --- |
 | `0` | clean: every gate passed |
-| `1` | findings: the run is a report, not a crash |
+| `1` | findings: the run is a report, not a crash. A refusal the tree caused counts here, including `retire` blocked by a live proof |
 | `2` | usage or environment: an unreadable registry, a missing argument, a missing tool |
 
 `--json` prints the same data the human output renders. For `check` the shape is:

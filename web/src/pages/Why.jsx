@@ -1,5 +1,5 @@
 /**
- * pages/Why.jsx - why the shell exists
+ * pages/Why.jsx - why backstruct exists
  *
  * The prose lives once, in `web/src/shared/why.md`: this page renders it and
  * `coreforge sync` projects the same file into the docs lane. The headline is

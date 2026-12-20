@@ -7,13 +7,14 @@
   X-XSS-Protection: 0
 
   # CSP notes:
-  # - script-src: Cloudflare Insights (remove if not using)
-  # - connect-src: add your own domain and any third-party fetch targets
-  # - style-src / font-src: includes Google Fonts (remove if not using)
+  # - everything this site loads is same-origin: no analytics, no font CDN,
+  #   no third-party script (the privacy page says so, and this header is
+  #   where that claim is enforced).
+  # - script-src keeps 'unsafe-inline' for the shell's theme boot; the only
+  #   inline scripts shipped today are JSON-LD blocks, which never execute.
   # - worker-src: a page that starts a Worker/SharedWorker from this origin
   #   needs it; without it default-src 'none' blocks the worker.
-  # - Tighten or expand each directive to match your actual asset sources.
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://cloudflareinsights.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless

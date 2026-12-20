@@ -6,6 +6,8 @@ description: Run receipts, the decision that moves a date, separation of duties,
 nav_order: 8
 ---
 
+# Evidence and tombstones
+
 An auditor does not ask whether something is deprecated. They ask four questions: who decided, when, on what evidence, and can you prove the record was not edited afterwards. backstruct answers all four from files in the repo, with no database, account, or service in the loop.
 
 | question | the file that answers it |

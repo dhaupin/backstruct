@@ -1,12 +1,12 @@
 # backstruct
 
-**The rewind schema.** One registry, one annotation form, seven gates, five verbs - for everything a project carries for compatibility's sake: aliases, renames, moved config keys, shims, data migrations, and the frozen fixtures that keep the old shapes runnable.
+**The rewind schema.** One registry, one annotation form, seven gates, eight verbs - for everything a project carries for compatibility's sake: aliases, renames, moved config keys, shims, data migrations, and the frozen fixtures that keep the old shapes runnable.
 
 The point is not to keep legacy alive. It is to make legacy **findable, provable and finite**: every entry names its replacement, a proof that still runs, and the date it dies. A passed date fails the build; moving that date later needs a recorded decision.
 
 | | |
 | --- | --- |
-| **[SPEC.md](./SPEC.md)** | SPEC 1, normative: the registry grammar, the seven kinds, the six gates, the verb contract, the evidence model |
+| **[SPEC.md](./SPEC.md)** | SPEC 1, normative: the registry grammar, the seven kinds, the seven gates, the verb contract, the evidence model |
 | **[labs/prd-backstruct.md](./labs/prd-backstruct.md)** | the PRD: why it exists, argued with receipts (coreforge#298) |
 | **[examples/coreforge.back.json](./examples/coreforge.back.json)** | a real eight-entry registry, from coreforge's own legacy |
 
@@ -16,15 +16,18 @@ backstruct plan                  # what is safe to retire now, and what blocks e
 backstruct trace <thing>         # who still touches this
 backstruct fixtures              # materialize old shapes, run the proofs, write run receipts
 backstruct retire <id>           # remove the entry and its shim, refusing while a proof still exercises it
+backstruct page                  # render the registry as the /back page a reader can check
+backstruct drift --state <doc>   # refuse a state document that names no commit or has fallen behind
+backstruct release               # refuse a version whose notes, package, and announcement disagree
 ```
 
-Two properties make it more than a `DEPRECATED.md`: the registry is **pulled from code in both directions** (a stale entry and an undeclared `BACKSTRUCT:` annotation both fail), and every entry is **runnable** (old versions materialize from npm/pip/cargo; the proof is a real old-shaped tree).
+Two properties make it more than a `DEPRECATED.md`: the registry is **pulled from code in both directions** (a stale entry and an undeclared `BACKSTRUCT:` annotation both fail), and every entry is **runnable** (old versions materialize from npm or PyPI; the proof is a real old-shaped tree).
 
 Retirement leaves a **tombstone** at the site of the removal - a registry record, a one-line comment where the code was, and a stub at the old URL - so an old name still resolves to an explanation instead of to silence (SPEC 1 section 7.8).
 
 Traceability is files, not a service: entries are records, `fixtures` writes run receipts, `retire` appends to an append-only history, `check --evidence <dir>` writes an audit bundle with sha256 digests, and a release that retires something names it in the changelog. That is the ISO/enterprise half, and it needs no database - see SPEC 1 section 7.
 
-Status: **implemented, v0.2.0.** `bin/backstruct.mjs` - one file, no dependencies - runs the seven gates, `plan`, `trace`, `retire` (which writes a tombstone), `page` (which generates the human `/back` surface), `check --evidence` (which writes an offline-verifiable audit bundle), and the two receipt verbs, `drift` and `release`. The SPEC is the contract; the code is the proof that the contract is executable.
+Status: **implemented, v0.2.0.** `bin/backstruct.mjs` - one file, no dependencies - runs the seven gates, `plan`, `trace`, `retire` (which writes a tombstone), `page` (which generates the human `/back` surface), `check --evidence` (which writes an offline-verifiable audit bundle), and the two receipt verbs, `drift` and `release` - five registry verbs and three surface verbs. The SPEC is the contract; the code is the proof that the contract is executable.
 
 ```bash
 node bin/backstruct.mjs check --root /path/to/project --registry /path/to/back.json --version 1.9.0
