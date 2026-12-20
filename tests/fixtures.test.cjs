@@ -18,7 +18,7 @@ function repo() {
   fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name: 'oldpkg', version: '1.6.0' }))
   fs.writeFileSync(path.join(pkg, 'index.js'), 'module.exports = 1\n')
   const entry = { id: 'legacy-thing', kind: 'data', what: 'oldpkg@1.6.0', replace: 'oldpkg@2.0.0', since: '1.0.0', until: '2.0.0', proof: 'oldpkg/package.json', code: ['oldpkg/index.js'], fixtures: [{ registry: 'npm', spec: './oldpkg' }] }
-  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: '**/*.json' }], entries: [entry], tombstones: [] }, null, 2))
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: '**/*.js' }, { glob: '**/*.json' }], entries: [entry], tombstones: [] }, null, 2))
   fs.writeFileSync(path.join(root, 'oldpkg', 'index.js'), 'module.exports = 1\n// BACKSTRUCT: legacy-thing\n')
   return root
 }
@@ -33,7 +33,7 @@ test('fixtures materializes the old version, and check then passes', () => {
   const root = repo()
   const r = run(root, 'fixtures')
   assert.equal(r.status, 0, r.stdout + r.stderr)
-  assert.match(r.stdout, /materialized/)
+  assert.equal(JSON.parse(r.stdout).ok, true, r.stdout + r.stderr)
   const receipt = JSON.parse(fs.readFileSync(path.join(root, '.backstruct', 'fixtures', 'receipt.json'), 'utf8'))
   const rec = receipt.fixtures['legacy-thing:npm:./oldpkg']
   assert.ok(rec, 'a receipt per fixture')
