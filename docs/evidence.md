@@ -29,15 +29,15 @@ An entry has an id, a before and after, a start, a death date, a reason, an owne
 {
   "fixtures": {
     "legacy-thing:npm:left-pad@1.3.0": {
-      "file": ".backstruct/fixtures/legacy-thing--npm/left-pad-1.3.0.tgz",
-      "sha256": "6d1f...",
+      "file": ".backstruct/fixtures/legacy-thing--npm--left-pad-1.3.0/left-pad-1.3.0.tgz",
+      "sha256": "870c0fe1096223a58d4f8832d08a7e651ea2fcadb8e6877b2fdc26b662d481dd",
       "resolvedAt": "2026-12-20"
     }
   }
 }
 ```
 
-`check` reads that receipt and recomputes the digest, so a fixture that changed under its receipt is a finding. This is the difference between a claim that a shape still works and a claim that somebody ran it once. The receipt is also the reason an airgapped tree can prove what it carries: only materializing a new fixture needs a registry.
+`check` reads that receipt and recomputes the digest, so a fixture that changed under its receipt is a finding. The directory is one per fixture - `<id>--<registry>--<spec>` - so two versions of one package never share a tarball, and the digest is the one `npm pack` or `pip download` produced for that spec. This is the difference between a claim that a shape still works and a claim that somebody ran it once. The receipt is also the reason an airgapped tree can prove what it carries: only materializing a new fixture needs a registry.
 
 ## The decision that moves a date
 
@@ -68,8 +68,8 @@ cd evidence && sha256sum -c SHA256SUMS
 | --- | --- |
 | `back.json` | the registry as it stood at the run |
 | `receipts/fixtures.json` | the fixture receipts, when the tree has any |
-| `report.json` | the run's findings, the version, and the date |
-| `manifest.json` | the project, the spec, the version, and a sha256 for each file it lists |
+| `report.json` | the run's findings, the version (`null` when the tree has none), and the date |
+| `manifest.json` | the project, the spec, the version (`null` when the tree has none), and a sha256 for each file it lists |
 | `SHA256SUMS` | a digest for every file in the bundle but itself, in the form `sha256sum -c` reads |
 
 Tampering shows up as a digest mismatch, and nothing about the check needs a server. The manifest cannot carry its own digest, so `SHA256SUMS` carries it: `sha256sum -c` covers every file in the directory but itself. The bundle is a point-in-time record, so it carries the run date; every other generated surface is deterministic.

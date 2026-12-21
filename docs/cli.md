@@ -52,7 +52,7 @@ Five verbs read the registry and act on it.
 | verb | reads | does |
 | --- | --- | --- |
 | `check` | `back.json` + the tree | runs the seven gates and names `file:line` for every finding |
-| `plan` | `back.json` + the version | lists what is retirable now and every reason `retire` would refuse, not just the first: no `replace`, a proof that still runs, a date not yet due, an early death with no `decision` |
+| `plan` | `back.json` + the version | lists what is retirable now and every reason `retire` would refuse, not just the first: no `replace`, a proof that still runs, an early death with no `decision`. A row that is only waiting on its date says `not due yet`, which is not a refusal - an early death is allowed once the `decision` is recorded |
 | `trace <name>` | `back.json` + the tree | answers "what happened to this?" for a live entry or a tombstone, and says why it matched: the id, the old or new name, a code path, a proof, a fixture spec, or the `file:line` an annotation sits on |
 | `fixtures` | entry `fixtures` | materializes the old version itself and records its digest |
 | `retire <id>` | `back.json` + the proof | refuses while the proof still exists, then writes an append-only tombstone |
@@ -68,10 +68,10 @@ Three verbs render or judge a surface. `page` is the only one that reads the reg
 | verb | reads | does, or refuses |
 | --- | --- | --- |
 | `page` | `back.json` | writes `back/index.md` and, with `--html` or `--md`, one more surface |
-| `drift --state <doc>` | `commit:` and `version:` lines | refuses a state doc that names no commit, is more than `--max-behind` commits behind, or disagrees with the packaged version |
+| `drift --state <doc>` | `commit:` and `version:` lines | refuses a state doc that names no commit, is more than `--max-behind` commits behind, names a commit that is not an ancestor of HEAD, or disagrees with the packaged version |
 | `release` | `CHANGELOG.md`, `package.json`, `docs/discussions/` | refuses a top heading that names another version, entries left in `Unreleased`, or a version with no announcement |
 
-`drift` is how a point-in-time document stays honest: a stone that cannot name its commit cannot be compared, and one that falls too far behind HEAD is a description of a tree that no longer exists. `release` is how a version stays honest: the package version, the top changelog heading, and the announcement post are three statements of one fact.
+`drift` is how a point-in-time document stays honest: a stone that cannot name its commit cannot be compared, and one that falls too far behind HEAD is a description of a tree that no longer exists. "Behind" means on the same line of history: a commit on a sibling branch is not behind HEAD, it is elsewhere, and the stone it names describes commits this tree never had. It compares commits and not the working tree, so uncommitted changes are not a drift - the state doc you are checking is usually one of them. A shallow clone cannot count what it did not fetch, and the finding says so instead of calling the commit unknown. `release` is how a version stays honest: the package version, the top changelog heading, and the announcement post are three statements of one fact.
 
 ## The flags
 

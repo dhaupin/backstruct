@@ -247,13 +247,22 @@ function loadRegistry() {
   return reg
 }
 
-const projectVersion = () => {
+// A tree that does not say what version it is at reads as 0.0.0, which keeps
+// every date in the future; the flag on `known` lets the verbs that report a
+// version say "none" instead of inventing one.
+const projectVersionKnown = () => {
   const v = flag('--version')
-  if (v) return v
+  if (v) return { version: v, known: true }
   const p = join(ROOT, 'package.json')
-  if (existsSync(p)) { try { return JSON.parse(readFileSync(p, 'utf8')).version || '0.0.0' } catch { /* ignore */ } }
-  return '0.0.0'
+  if (existsSync(p)) {
+    try {
+      const pkg = JSON.parse(readFileSync(p, 'utf8'))
+      if (pkg.version) return { version: pkg.version, known: true }
+    } catch { /* an unreadable manifest is no version, not a crash */ }
+  }
+  return { version: '0.0.0', known: false }
 }
+const projectVersion = () => projectVersionKnown().version
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
 // The same shape found inside a document. A release candidate is a version, and
 // truncating one to its release made a matching stone look wrong.
@@ -506,7 +515,14 @@ function plan(reg) {
   if (JSON_OUT) { console.log(JSON.stringify({ ok: true, entries: rows }, null, 2)); return }
   const ready = rows.filter((r) => r.due && !r.blocked)
   console.log(`backstruct plan: ${ready.length} retirable now, ${rows.length - ready.length} carried`)
-  for (const r of rows) console.log(`  ${r.blocked ? 'carried ' : 'RETIRE  '} ${r.id.padEnd(18)} ${r.kind.padEnd(9)} until ${String(r.until).padEnd(9)}${r.blocked ? ` - ${r.blocked}` : ''}`)
+  const width = Math.max(4, ...rows.map((r) => r.id.length))
+  for (const r of rows) {
+    // A carried row says why, and a row is only RETIRE when both are true: a
+    // date that has not arrived is not a blocker retire would raise, but it is
+    // still the reason the row is not retirable.
+    const why = r.blocked ?? (r.due ? null : 'not due yet')
+    console.log(`  ${r.due && !r.blocked ? 'RETIRE  ' : 'carried '} ${r.id.padEnd(width)} ${r.kind.padEnd(9)} until ${String(r.until).padEnd(9)}${why ? ` - ${why}` : ''}`)
+  }
 }
 
 // "Who still touches this" is not only the id: a path, a proof, a fixture spec,
@@ -700,13 +716,19 @@ function fixtureReceipt() {
 // sentence - "no matching version", "not found" - and fall back to the longest
 // one, which is the sentence in every npm and pip failure this has seen.
 function whyFailed(r, bin) {
+  if (r.error && r.error.code === 'ENOENT') return `${bin} is not on PATH`
   const lines = `${r.stderr || ''}\n${r.stdout || ''}`
-    .split('\n').map((l) => l.trim().replace(/^npm error /, '')).filter(Boolean)
-    .filter((l) => !/^code [A-Z0-9]+$/.test(l) && !/^A complete log/.test(l))
-  return lines.find((l) => /(no matching version|not found|could not|does not exist|cannot|unable to)/i.test(l))
-    || lines.sort((a, b) => b.length - a.length)[0]
-    || (r.error && r.error.message)
-    || `${bin} exited ${r.status} with no output`
+    .split('\n').map((l) => l.trim().replace(/^npm error /, '').replace(/^ERROR: /, '')).filter(Boolean)
+    // npm prints its own stack, and the longest line of it is a node internal:
+    // the reader needs the sentence, not the frame.
+    .filter((l) => !/^at /.test(l) && !/^code [A-Z0-9]+$/.test(l) && !/^A complete log/.test(l)
+      && !/^If you are behind a proxy/.test(l) && !/^[{}]$/.test(l) && !/^(code|errno|syscall|address|port|type)\b:? /.test(l))
+  const wanted = [
+    /(no matching version|not found|E404|ETARGET|could not|does not exist|no such|cannot|unable to)/i,
+    /(failed, reason:|network|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|timed out|proxy)/i,
+  ]
+  for (const re of wanted) { const hit = lines.find((l) => re.test(l)); if (hit) return hit }
+  return lines[0] || `${bin} exited ${r.status} with no output`
 }
 
 // A fixture is the old version itself, materialized and digested. The receipt is
@@ -737,22 +759,22 @@ function fixtures(reg) {
       mkdirSync(staging, { recursive: true })
       const spec = String(f.spec ?? '')
       if (!spec || spec.startsWith('-') || /\s/.test(spec)) {
-        findings.push({ gate: 'back-proof', where: e.id, msg: `fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag` })
+        findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag` })
         continue
       }
       const args = f.registry === 'npm' ? ['pack', '--pack-destination', staging, '--loglevel=error', '--', spec]
         : f.registry === 'pypi' ? ['download', '-d', staging, '--no-deps', '-q', spec]
         : null
-      if (!args) { findings.push({ gate: 'back-proof', where: e.id, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
+      if (!args) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
       const bin = f.registry === 'npm' ? 'npm' : 'pip'
       // A fixture is a write verb: inheriting an ambient `npm publish --dry-run`
       // would turn materialization into a silent no-op.
       const env = { ...process.env }
       delete env.npm_config_dry_run
       const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', env })
-      if (r.status !== 0) { findings.push({ gate: 'back-proof', where: e.id, msg: `cannot materialize ${f.registry}:${f.spec} - ${whyFailed(r, bin)}` }); continue }
+      if (r.status !== 0) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `cannot materialize ${f.registry}:${f.spec} - ${whyFailed(r, bin)}` }); continue }
       const file = readdirSync(staging).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x)).pop()
-      if (!file) { findings.push({ gate: 'back-proof', where: e.id, msg: `${bin} produced nothing for ${f.spec}` }); rmSync(staging, { recursive: true, force: true }); continue }
+      if (!file) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `${bin} produced nothing for ${f.spec}` }); rmSync(staging, { recursive: true, force: true }); continue }
       const digest = createHash('sha256').update(readFileSync(join(staging, file))).digest('hex')
       rmSync(target, { recursive: true, force: true })
       renameSync(staging, target)
@@ -796,9 +818,10 @@ function evidence(reg, findings) {
   put('back.json', readFileSync(REGISTRY))
   const receipt = join(FIXTURE_DIR(), 'receipt.json')
   if (existsSync(receipt)) put('receipts/fixtures.json', readFileSync(receipt))
-  const report = { project: reg.project, spec: reg.spec, version: projectVersion(), at: TODAY, ok: findings.length === 0, findings }
+  const { version: treeVersion, known: versionKnown } = projectVersionKnown()
+  const report = { project: reg.project, spec: reg.spec, version: versionKnown ? treeVersion : null, at: TODAY, ok: findings.length === 0, findings }
   put('report.json', `${JSON.stringify(report, null, 2)}\n`)
-  const manifest = { spec: reg.spec, project: reg.project, version: projectVersion(), generatedAt: TODAY, tool: { name: 'backstruct', version: TOOL_VERSION }, files }
+  const manifest = { spec: reg.spec, project: reg.project, version: versionKnown ? treeVersion : null, generatedAt: TODAY, tool: { name: 'backstruct', version: TOOL_VERSION }, files }
   const manifestBody = `${JSON.stringify(manifest, null, 2)}\n`
   writeFileSync(join(dir, 'manifest.json'), manifestBody)
   // The manifest cannot list its own digest, so SHA256SUMS carries it: the
@@ -883,15 +906,21 @@ function drift() {
     if (r.error) die('drift needs git on PATH to count the commits since a stone - a stone cannot be compared without a history')
     if (r.status !== 0) {
       if (/not a git repository/i.test(String(r.stderr || ''))) die(`no git repository at ${ROOT} - drift compares a stone with a history`)
-      add('drift-commit', `unknown revision ${commit} - it is not in this tree's history`)
+      const shallow = spawnSync('git', ['-C', ROOT, 'rev-parse', '--is-shallow-repository'], { encoding: 'utf8' }).stdout?.trim() === 'true'
+      add('drift-commit', `unknown revision ${commit} - it is not in this tree's history${shallow ? ', and this is a shallow clone: the commits before its depth are not here, so fetch more history to compare' : ''}`)
+    } else if (spawnSync('git', ['-C', ROOT, 'merge-base', '--is-ancestor', commit, 'HEAD'], { encoding: 'utf8' }).status === 1) {
+      // A commit on a sibling branch is in the repository but not in this
+      // line of history: the commits "since" it are not the ones HEAD gained.
+      add('drift-commit', `${commit} is not an ancestor of HEAD - the stone describes a different line of history, so nothing here is behind it`)
     } else {
       const behind = Number(r.stdout.trim())
       if (behind > maxBehind) add('drift-commit', `${behind} commit(s) behind HEAD (max ${maxBehind}) - refresh the stone`)
     }
   }
   if (version) {
-    const at = projectVersion()
-    if (at !== version) add('drift-version', `state doc says ${version}, the tree is at ${at}`)
+    const { version: at, known } = projectVersionKnown()
+    if (!known) add('drift-version', `state doc says ${version}, and this tree has no version to compare - add package.json, or pass --version`)
+    else if (at !== version) add('drift-version', `state doc says ${version}, the tree is at ${at}`)
   }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return findings }
   if (!findings.length) { console.log(`backstruct drift: ${statePath} agrees with ${ROOT} (commit ${commit}, version ${version})`); return findings }

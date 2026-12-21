@@ -146,3 +146,32 @@ test('a failed materialization names the package manager reason, not "no output"
   assert.match(msg, /could not read package\.json/i, msg)
   assert.doesNotMatch(msg, /no output/, msg)
 })
+
+test('a registry that cannot be reached is quoted in its own words, not a stack frame', () => {
+  const root = repo()
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+  reg.entries[0].fixtures = [{ registry: 'npm', spec: 'left-pad@1.3.0' }]
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg, null, 2))
+  const r = spawnSync(process.execPath, [BIN, 'fixtures', '--root', root, '--json'], { encoding: 'utf8', env: { ...env, npm_config_registry: 'http://127.0.0.1:9/' } })
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  const msg = JSON.parse(r.stdout).findings[0].msg
+  assert.match(msg, /failed, reason:|ECONNREFUSED/)
+  assert.doesNotMatch(msg, /at [A-Za-z]+\.|node_modules/, 'the reader needs the sentence, not npm\'s stack')
+})
+
+test('a materializer that is not installed says so', () => {
+  const root = repo()
+  const r = spawnSync(process.execPath, [BIN, 'fixtures', '--root', root, '--json'], { encoding: 'utf8', env: { ...env, PATH: '/nonexistent' } })
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(JSON.parse(r.stdout).findings[0].msg, /npm is not on PATH/)
+})
+
+test('a fixture finding names the record the way every other finding does', () => {
+  const root = repo()
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+  reg.entries[0].fixtures = [{ registry: 'cargo', spec: 'oldpkg@1.6.0' }]
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg, null, 2))
+  const r = run(root, 'fixtures')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.equal(JSON.parse(r.stdout).findings[0].where, 'back.json:legacy-thing')
+})
