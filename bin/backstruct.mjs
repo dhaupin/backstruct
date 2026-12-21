@@ -458,9 +458,9 @@ function gates(reg) {
       // there directly instead of consulting the glob scan.
       if (statSync(path).isDirectory()) {
         // The id has to end where it ends: `\b` matches between `e` and `-`, so
-        // `BACKSTRUCT: legacy-thing-old` counted as evidence for `legacy-thing`,
-        // and the file-path branch (which compares ids exactly) disagreed with
-        // this one about the same annotation.
+        // an annotation naming `legacy-thing-old` counted as evidence for
+        // `legacy-thing`, and the file-path branch (which compares ids exactly)
+        // disagreed with this one about the same line.
         const rx = new RegExp(`BACKSTRUCT:\\s*${e.id}(?![a-z0-9-])`)
         const hit = walk(path).some((f) => rx.test(readFileSync(f, 'utf8')))
         if (!hit) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation under ${rel}/`)
