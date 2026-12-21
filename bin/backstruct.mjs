@@ -186,6 +186,7 @@ function shape(reg) {
     // The engine understands * within a segment and ** across them. Anything
     // else (?, [], {}, !, ..) would be taken literally and match nothing, which
     // is a rule that looks like it scans and does not.
+    if (glob.endsWith('/') || glob.includes('//')) bad(`scan[${i}] glob "${glob}" cannot match a file - a rule names files with no trailing or doubled slash, and one that matches nothing is a scan that never happens`)
     if (!/^[A-Za-z0-9._*/-]+$/.test(glob)) bad(`scan[${i}] glob "${glob}" uses characters this engine does not read - it understands * and ** only, so ${JSON.stringify(glob)} would match nothing`)
     if (glob.startsWith('/') || glob.split('/').includes('..') || glob.split('/').includes('')) bad(`scan[${i}] glob "${glob}" is not a path inside the tree`)
     if (glob.split('/').some((s2) => s2.includes('**') && s2 !== '**')) bad(`scan[${i}] glob "${glob}" has ** inside a segment - ** is a segment of its own`)
@@ -330,7 +331,15 @@ const inScheme = (scheme, v) => (scheme === 'date' ? isDate(v) : semver(v) !== n
 const order = (scheme, a, b) => (scheme === 'date' ? (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0) : cmp(a, b))
 
 const seg = (s) => (s === '**' ? '\u0000' : s.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*'))
-const globRe = (glob) => new RegExp(`^${glob.split('/').map(seg).join('/').replace(/\u0000\/?/g, '(?:[^/]+/)*')}$`)
+// A `**` segment matches any number of directories. At the end of a rule it has
+// to match the file as well: `lib/**` used to compile to `^lib/(?:[^/]+/)*$`,
+// which matches no path at all, so the rule scanned nothing and the tree looked
+// clean. A rule that cannot match is the one thing a scan must never be.
+const globRe = (glob) => {
+  const segs = glob.split('/')
+  const body = segs.map(seg).join('/').replace(/\u0000\/?/g, '(?:[^/]+/)*')
+  return new RegExp(`^${body}${segs[segs.length - 1] === '**' ? '[^/]+' : ''}$`)
+}
 
 function walk(dir, out = []) {
   let entries

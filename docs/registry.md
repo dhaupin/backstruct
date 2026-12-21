@@ -29,7 +29,7 @@ nav_order: 3
 | `spec` | the spec version the tree speaks; the loader refuses anything but `1` |
 | `project` | the name the generated pages and the evidence bundle carry |
 | `untilScheme` | `semver` or `date`, one per project and never mixed. Required: the loader refuses a registry that names none, because the two schemes read the same string differently and guessing one would date every record by a rule nobody chose |
-| `scan` | the glob and comment-form pairs the annotation scan walks. Both are required: a glob nobody scans is invisible, and a rule that does not say where a claim lives cannot tell a comment from a string. The glob grammar is `*` within a segment and `**` as a segment of its own - nothing else. `?`, `[]`, `{}`, `!` and `..` are refused, because a rule that matches nothing is indistinguishable from a clean tree |
+| `scan` | the glob and comment-form pairs the annotation scan walks. Both are required: a glob nobody scans is invisible, and a rule that does not say where a claim lives cannot tell a comment from a string. The glob grammar is `*` within a segment and `**` as a segment of its own - nothing else. `?`, `[]`, `{}`, `!` and `..` are refused, because a rule that matches nothing is indistinguishable from a clean tree. A `**` at the end of a rule matches the files under it (`lib/**` reads every file under `lib`), and a glob with an empty segment - a leading, trailing or doubled slash - is refused, because it can never match a file |
 | `entries` | what the project still carries, each with an `until` |
 | `tombstones` | what the project has retired, each with a `died` version |
 

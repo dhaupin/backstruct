@@ -721,3 +721,20 @@ test('a trace that only misses on case says so, and names what it would have fou
   assert.match(r.stdout, /nothing matches "LEGACY-THING" - the search is case-sensitive/)
   assert.match(r.stdout, /ignoring case it matches 1 record\(s\): legacy-thing/)
 })
+
+test('a glob that ends in ** scans the files under it, not nothing', () => {
+  const tree = { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n', 'lib/deep/b.mjs': '// BACKSTRUCT: legacy-thing\n' }
+  const shallow = repo({ scan: [{ glob: 'lib/**', comment: '//' }], entries: [entry({ code: ['lib/a.mjs'], proof: 'lib/deep/b.mjs' })] }, tree)
+  assert.equal(run(shallow, 'check').status, 0)
+  const whole = repo({ scan: [{ glob: '**', comment: '//' }], entries: [entry({ code: ['lib/deep/b.mjs'], proof: 'lib/a.mjs' })] }, tree)
+  assert.equal(run(whole, 'check').status, 0)
+})
+
+test('a glob that can never match a file is refused', () => {
+  const trailing = run(repo({ scan: [{ glob: 'lib/**/', comment: '//' }] }), 'check')
+  assert.equal(trailing.status, 2)
+  assert.match(trailing.stderr, /cannot match a file/)
+  const doubled = run(repo({ scan: [{ glob: 'lib//a.mjs', comment: '//' }] }), 'check')
+  assert.equal(doubled.status, 2)
+  assert.match(doubled.stderr, /cannot match a file/)
+})

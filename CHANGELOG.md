@@ -24,6 +24,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 
 ### Fixed
 
+- A scan glob that ended in `**` matched nothing. `lib/**` compiled to `^lib/(?:[^/]+/)*$`, which no path satisfies, so the rule read zero files and `check` reported a clean tree - the exact failure the glob grammar exists to prevent. A trailing `**` matches the files under it now, and a glob with an empty segment (a trailing or doubled slash) is refused, as SPEC section 4 already said it should be.
 - `trace` answered "nobody wrote it down" for a query that only missed on case, and it could not find a record by the person who owns it. It searches `owner`, `retiredBy`, `approver` and `migration` now, and a case-mismatched query names the records it would have matched instead of claiming the record does not exist.
 - A registry value could become a link on the generated `/back` page: `what: "[x](javascript:alert(1))"` was written verbatim into the markdown table, and kramdown or GitHub render that as a link. Markdown cells escape brackets now, the way they already escaped pipes; the HTML renderer escaped the value for HTML and was never at risk.
 - An empty `back.json` reported `is not valid JSON (Unexpected end of JSON input)`. It says the file is empty, and what a registry names.
