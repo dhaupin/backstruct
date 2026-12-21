@@ -281,3 +281,10 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - One table now says what each verb reads; a mismatch exits 2 and names the verb that does read it (`check does not take --state; drift reads it`). `--version` stays shared (it is the tree's version said out loud, read by every version-comparing verb) and `--dir` stays shared with `check`, because the fixture gate reads its receipts there - the battery caught both of those when the first table was too narrow, which is the argument for the battery.
 - `docs/cli.md` said "A flag a verb does not use is ignored, never guessed at". That was the bug, written down.
 - Battery: 193 pass, 0 fail (1 new); `check`, `release`, `sync:check`, `coreforge check --all` (47 gates, 2 skipped), `doctor` green.
+
+## Walk round 6 - the empty value
+
+- `--root ""` (an unset shell variable) resolved to the working directory and ran a full check, at exit 0, over a tree nobody named. `--approver ""` wrote no approver while the caller believed they had signed; `page --md ""` printed the page summary and wrote no file; `--evidence ""` was the only one that already refused.
+- The parser refuses an empty value now, for both spellings (`--root ""` and `--root=`), with the reason: an empty value is an unset variable, not a request.
+- `trace <name>` on a name nothing knows still exits 0 - that is the documented contract (`ok` means "the verb ran" for the verbs that answer), and the prose says nobody wrote it down. Left alone on purpose.
+- Battery: 194 pass, 0 fail (1 new); `check`, `release`, `sync:check`, `coreforge check --all`, `doctor` green.
