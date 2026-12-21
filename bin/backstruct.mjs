@@ -748,9 +748,13 @@ function evidence(reg, findings) {
   const report = { project: reg.project, spec: reg.spec, version: projectVersion(), at: TODAY, ok: findings.length === 0, findings }
   put('report.json', `${JSON.stringify(report, null, 2)}\n`)
   const manifest = { spec: reg.spec, project: reg.project, version: projectVersion(), generatedAt: TODAY, tool: { name: 'backstruct', version: TOOL_VERSION }, files }
-  writeFileSync(join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
-  writeFileSync(join(dir, 'SHA256SUMS'), `${files.map((f) => `${f.sha256}  ${f.name}`).join('\n')}\n`)
-  if (!JSON_OUT) console.log(`backstruct evidence: wrote ${relOf(dir)} (${files.length} file(s); verify with \`cd ${relOf(dir)} && sha256sum -c SHA256SUMS\`)`)
+  const manifestBody = `${JSON.stringify(manifest, null, 2)}\n`
+  writeFileSync(join(dir, 'manifest.json'), manifestBody)
+  // The manifest cannot list its own digest, so SHA256SUMS carries it: the
+  // bundle's claim is otherwise the one document an auditor cannot check.
+  const sums = [...files, { name: 'manifest.json', sha256: createHash('sha256').update(manifestBody).digest('hex') }]
+  writeFileSync(join(dir, 'SHA256SUMS'), `${sums.map((f) => `${f.sha256}  ${f.name}`).join('\n')}\n`)
+  if (!JSON_OUT) console.log(`backstruct evidence: wrote ${relOf(dir)} (${sums.length + 1} file(s); verify with \`cd ${relOf(dir)} && sha256sum -c SHA256SUMS\`)`)
   return relOf(dir)
 }
 
