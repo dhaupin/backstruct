@@ -18,16 +18,20 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 
 ## The posts
 
-| version | date | title |
+| post | version | live |
 | --- | --- | --- |
-| [1.0.0](/backstruct/discussions/announcing-v1.0.0/) | 2026-12-21 | The contract, frozen |
-| [0.9.0](/backstruct/discussions/announcing-v0.9.0/) | 2026-12-20 | The version you can install |
-| [0.2.8](/backstruct/discussions/announcing-v0.2.8/) | 2026-12-20 | The fixture directory that had two owners |
-| [0.2.7](/backstruct/discussions/announcing-v0.2.7/) | 2026-12-20 | The fields the loader did not read |
-| [0.2.6](/backstruct/discussions/announcing-v0.2.6/) | 2026-12-20 | Three surfaces that claimed more than they did |
-| [0.2.5](/backstruct/discussions/announcing-v0.2.5/) | 2026-12-20 | The precision a record claims |
-| [0.2.4](/backstruct/discussions/announcing-v0.2.4/) | 2026-12-20 | Every date, not just the deadline |
-| [0.2.3](/backstruct/discussions/announcing-v0.2.3/) | 2026-12-20 | Stable enough to publish |
-| [0.2.2](/backstruct/discussions/announcing-v0.2.2/) | 2026-12-20 | The edges: the loader refuses what it cannot check |
-| [0.2.1](/backstruct/discussions/announcing-v0.2.1/) | 2026-12-20 | The site has its own address |
-| [0.2.0](/backstruct/discussions/announcing-v0.2.0/) | 2026-12-20 | Evidence you can verify offline |
+| [The contract, frozen](/backstruct/discussions/announcing-v1.0.0/) | 1.0.0 | staged - not on npm yet |
+| [The version you can install](/backstruct/discussions/announcing-v0.9.0/) | 0.9.0 | 2026-12-20 on npm |
+| [The fixture directory that had two owners](/backstruct/discussions/announcing-v0.2.8/) | 0.2.8 | staged - not on npm yet |
+| [The fields the loader did not read](/backstruct/discussions/announcing-v0.2.7/) | 0.2.7 | staged - not on npm yet |
+| [Three surfaces that claimed more than they did](/backstruct/discussions/announcing-v0.2.6/) | 0.2.6 | staged - not on npm yet |
+| [The precision a record claims](/backstruct/discussions/announcing-v0.2.5/) | 0.2.5 | staged - not on npm yet |
+| [Every date, not just the deadline](/backstruct/discussions/announcing-v0.2.4/) | 0.2.4 | staged - not on npm yet |
+| [Stable enough to publish](/backstruct/discussions/announcing-v0.2.3/) | 0.2.3 | staged - not on npm yet |
+| [The edges: the loader refuses what it cannot check](/backstruct/discussions/announcing-v0.2.2/) | 0.2.2 | staged - not on npm yet |
+| [The site has its own address](/backstruct/discussions/announcing-v0.2.1/) | 0.2.1 | staged - not on npm yet |
+| [Evidence you can verify offline](/backstruct/discussions/announcing-v0.2.0/) | 0.2.0 | staged - not on npm yet |
+
+The live cell is the gate's vocabulary, two forms and no third: `<date> on npm` once the registry serves the version, `staged - not on npm yet` while it does not. The 0.2.x rows read the second form because those versions shipped as repository cuts before the first npm publish (0.9.0) - there is no registry release to date, and a date there would claim one that never happened.
+
+Newest first, by version. The table is read by the `discussion` gate: a post with no row, a row with no post, a version cell that disagrees with the file it links, or a live cell outside the two forms fails the battery.

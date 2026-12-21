@@ -45,5 +45,5 @@ A registry does not make any of that free. It makes it visible, bounded, and arg
 
 It is not a changelog, and it does not replace one. It is not a codemod: it never rewrites your tree, it only tells you what is safe to rewrite. It is not a dependency graph, because it is about your own carried compatibility, not your dependencies' versions. And it is not a promise to keep everything forever, which is the failure it exists to end.
 
-The next page, [what backstruct is](/backstruct/what/), is the parts list. [How to adopt it](/backstruct/how/) is the path from an empty registry to a green check.
+The next page, [what backstruct is]({{ '/what/' | relative_url }}), is the parts list. [How to adopt it]({{ '/how/' | relative_url }}) is the path from an empty registry to a green check.
 

@@ -4,6 +4,8 @@ All notable changes to backstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [Unreleased]
+
 ## [1.0.0] - 2026-12-21
 
 The contract, frozen. 0.9.0 was the first version on the registry; 1.0.0 is the first whose cut can be proved, because the tree now owns a publish lane that publishes over OIDC trusted publishing - no token exists anywhere - attaches the tarball it packed to the release, and then verifies what the registry actually serves. SPEC 1 does not change in this release, which is the point of the number: a `back.json` written against 0.9.0 is read here without a change.

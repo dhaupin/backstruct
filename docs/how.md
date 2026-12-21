@@ -103,5 +103,5 @@ Do not try to inventory the whole tree. Add one entry per release, starting with
 
 A registry of three honest entries is worth more than a `DEPRECATED.md` with forty, because the three are checked on every push and the forty are checked by nobody.
 
-Start from [why backstruct exists](/backstruct/why/), or read [the registry file](https://docs.creadev.org/backstruct/registry/) for the field-by-field reference.
+Start from [why backstruct exists]({{ '/why/' | relative_url }}), or read [the registry file](https://docs.creadev.org/backstruct/registry/) for the field-by-field reference.
 
