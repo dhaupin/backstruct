@@ -57,9 +57,12 @@ export default function Home() {
             {'\n  '}<span className="s">"kind"</span>{': '}<span className="s">"surface"</span>{','}
             {'\n  '}<span className="s">"what"</span>{': '}<span className="s">"--profile &lt;name&gt;"</span>{','}
             {'\n  '}<span className="s">"replace"</span>{': '}<span className="s">"--preset &lt;name&gt;"</span>{','}
+            {'\n  '}<span className="s">"since"</span>{': '}<span className="s">"1.10.0"</span>{','}
             {'\n  '}<span className="s">"until"</span>{': '}<span className="s">"2.0.0"</span>{','}
+            {'\n  '}<span className="s">"deprecatedIn"</span>{': '}<span className="s">"1.10.0"</span>{','}
             {'\n  '}<span className="s">"proof"</span>{': '}<span className="s">"tests/presets.test.cjs"</span>{','}
-            {'\n  '}<span className="s">"code"</span>{': ['}<span className="s">"src/args.mjs:88"</span>{']'}
+            {'\n  '}<span className="s">"code"</span>{': ['}<span className="s">"src/args.mjs:88"</span>{'],'}
+            {'\n  '}<span className="s">"owner"</span>{': '}<span className="s">"@dhaupin"</span>{','}
             {'\n'}{'}'}
             {'\n\n'}<span className="cm"># src/args.mjs - the other half the gate reads</span>
             {'\n'}<span className="cm">// BACKSTRUCT: profile-flag - reads --profile as --preset until 2.0.0</span>

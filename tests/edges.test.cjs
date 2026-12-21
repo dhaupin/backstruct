@@ -14,7 +14,7 @@ const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-edge-'))
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }) })
 
 const base = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }], entries: [], tombstones: [] }
-const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs'], owner: '@x', ...over })
+const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs'], owner: '@x', why: 'the new flag replaced it', ...over })
 const tree = { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing - old flag\nexport {}\n' }
 
 function repo(registry = {}, files = tree) {
@@ -61,6 +61,13 @@ test('a name that begins with -- needs the separator, and the refusal says so', 
   assert.match(typed.stderr, /backstruct trace -- --preset/)
   const separated = raw('trace', '--root', root, '--json', '--', '--preset')
   assert.equal(JSON.parse(separated.stdout).matches[0].id, 'legacy-thing')
+})
+
+test('a record with no reason is refused beside a record with no owner', () => {
+  const root = repo({ entries: [entry({ why: null })] })
+  const r = raw('check', '--root', root)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /entries\[0\] \(legacy-thing\): no why - a record with no reason is a rule nobody can evaluate/)
 })
 
 test('a field the tool does not read is refused, with the field it probably meant', () => {

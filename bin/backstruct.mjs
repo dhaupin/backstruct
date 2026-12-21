@@ -197,6 +197,7 @@ function shape(reg) {
     if (!KINDS.includes(e.kind)) bad(`${where}: kind ${JSON.stringify(e.kind)} is not one of ${KINDS.join(', ')}`)
     if (!e.what) bad(`${where}: no what - the record does not say what the thing is`)
     if (!e.owner) bad(`${where}: no owner - a record with nobody behind it cannot be approved`)
+    if (!e.why) bad(`${where}: no why - a record with no reason is a rule nobody can evaluate`)
     // null is the schema's way of saying "nothing here" (a key move's replace), and every gate reads it that way
     for (const k of STRING_FIELDS) if (e[k] !== undefined && e[k] !== null && typeof e[k] !== 'string') bad(`${where}: ${k} must be a string, not ${JSON.stringify(e[k])}`)
     if (e.resolves !== undefined && typeof e.resolves !== 'boolean') bad(`${where}: resolves must be true or false, not ${JSON.stringify(e.resolves)}`)

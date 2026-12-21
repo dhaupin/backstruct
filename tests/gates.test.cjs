@@ -25,7 +25,7 @@ function repo(registry, files = {}) {
 const run = (root, ...args) => spawnSync(process.execPath, [BIN, ...args, '--root', root, '--version', '1.10.0', '--json'], { encoding: 'utf8' })
 const gates = (root) => JSON.parse(run(root, 'check').stdout)
 
-const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs'], owner: '@x', ...over })
+const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs'], owner: '@x', why: 'the new flag replaced it', ...over })
 // A refusal under --json is data on stdout, not prose on stderr.
 const errorOf = (r) => JSON.parse(r.stdout).error.message
 const tree = { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing - old flag\nexport {}\n' }
@@ -178,7 +178,7 @@ test('a code location with a line number is checked at that line', () => {
   fs.mkdirSync(path.join(root, 'lib'))
   fs.writeFileSync(path.join(root, 'lib', 'a.mjs'), 'export {}\n// BACKSTRUCT: legacy-thing\n')
   const reg = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }], tombstones: [],
-    entries: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs:2'], owner: '@x' }] }
+    entries: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs:2'], owner: '@x', why: 'the new flag replaced it' }] }
   fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg))
   assert.equal(run(root, 'check').status, 0)
   reg.entries[0].code = ['lib/a.mjs:9']
@@ -193,7 +193,7 @@ test('a directory is not a proof unless it carries a page', () => {
   fs.mkdirSync(path.join(root, 'lib'))
   fs.writeFileSync(path.join(root, 'lib', 'a.mjs'), '// BACKSTRUCT: legacy-thing\n')
   const reg = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }], tombstones: [],
-    entries: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib', code: ['lib/a.mjs'], owner: '@x' }] }
+    entries: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib', code: ['lib/a.mjs'], owner: '@x', why: 'the new flag replaced it' }] }
   fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg))
   assert.match(run(root, 'check').stdout, /is a directory with no index\.md/)
   fs.writeFileSync(path.join(root, 'lib', 'index.md'), '# proof\n')
