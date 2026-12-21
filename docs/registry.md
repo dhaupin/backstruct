@@ -58,7 +58,7 @@ nav_order: 3
 | `id` | yes | unique across entries and tombstones; the annotation matches `^[a-z][a-z0-9-]{2,40}$` |
 | `kind` | yes | one of the seven kinds below |
 | `what` | yes | the old thing, as a reader would search for it |
-| `replace` | yes | what new work uses, or `null` when nothing replaces it |
+| `replace` | yes | what new work uses, or `null` when nothing replaces it. `null` is a state a live entry can carry; it is not a retirement, because a tombstone has to answer "what do I use instead" - `retire` asks for one first (a doc link or the word for what a reader should do), and the `back-tombstone` gate refuses a tombstone without one |
 | `since` | yes | the version the thing started being carried |
 | `until` | yes | the version or date it dies; an entry without one fails the gate |
 | `why` | yes | one sentence a newcomer can act on |
