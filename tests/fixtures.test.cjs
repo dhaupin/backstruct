@@ -203,3 +203,29 @@ test('a receipt that names a file outside its cache is a refusal, and nothing is
   const left = fs.readdirSync(cache).filter((n) => n !== 'receipt.json')
   assert.equal(left.length, 1, 'the artifact the receipt no longer accounts for is still on disk')
 })
+
+// A spec reaches `npm pack` and `pip download`, and both read a URL or any path
+// on the machine. The loader takes the two shapes it can vouch for: a package
+// (name[@version]) or a `./`-relative artifact this tree carries.
+test('a fixture spec that is a URL or an absolute path is refused before anything runs', () => {
+  for (const spec of ['https://example.invalid/x.tgz', 'file:///etc/passwd', '/etc', '../..', 'file:../x.tgz']) {
+    const root = repo()
+    const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+    reg.entries[0].fixtures = [{ registry: 'npm', spec }]
+    fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg, null, 2))
+    const r = run(root, 'check')
+    assert.equal(r.status, 2, `${spec}: ${r.stdout}${r.stderr}`)
+    assert.match(JSON.parse(r.stdout).error.message, /is not a package spec or a path in this tree/)
+  }
+})
+
+test('a package spec and a committed ./ path are both accepted', () => {
+  for (const spec of ['left-pad@1.3.0', '@scope/pkg@2.0.0-rc.1', 'requests==2.31.0', './oldpkg']) {
+    const root = repo()
+    const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+    reg.entries[0].fixtures = [{ registry: 'npm', spec }]
+    fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg, null, 2))
+    const r = run(root, 'check')
+    assert.doesNotMatch(r.stdout + r.stderr, /is not a package spec/, `${spec} was refused`)
+  }
+})

@@ -33,7 +33,7 @@ Every verb prints one object, and `ok` is always on it, so a caller branches on 
 | verb | shape |
 | --- | --- |
 | `check` | `{ ok, findings[], evidence? }` - `evidence` is the bundle path, present only with `--evidence` |
-| `plan` | `{ ok, entries[] }`, each `{ id, kind, until, due, proofLive, blocked }` |
+| `plan` | `{ ok, findings[], entries[] }`, each entry `{ id, kind, until, due, proofLive, blocked }`. `plan` runs the gates to compare dates, so the findings it found are reported rather than thrown away: a plan printed over a registry `check` refuses reads as an authoritative list |
 | `trace` | `{ ok, matches[] }`, each the entry plus `state` and the `matched[]` reasons |
 | `fixtures` | `{ ok, findings[], materialized[] }`, each `{ id, registry, spec, file, sha256 }` |
 | `retire` | `{ ok, retired }` - the tombstone it wrote |
@@ -101,7 +101,7 @@ Every verb reads the same switch set. A flag a verb does not use is ignored, nev
 | `--json` | all | print the data the human output renders |
 | `--version` | none | with no value, print the tool's own version and exit |
 
-Every path a flag names resolves against `--root`, not the directory you happen to be in, so `page --root ../tree --md docs/back.md` writes into that tree.
+Every path a flag names resolves against `--root`, not the directory you happen to be in, so `page --root ../tree --md docs/back.md` writes into that tree. `page --md` and `page --html` refuse a target outside it: a generated page is a file in this repo, and `--md ../back.md` used to write the page beside the repo while reporting success.
 
 `--today` exists so a gate can be tested against a fixed date instead of the clock, and so a backfill can ask what a tree looked like on the day an entry died. The receipts print the date they used.
 
