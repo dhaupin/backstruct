@@ -103,6 +103,13 @@ test('a directory code entry with no annotation under it fails', () => {
     { 'labs/fixtures/m.sh': '#!/bin/sh\n' })
   assert.match(JSON.stringify(gates(root)), /no BACKSTRUCT: legacy-thing annotation under labs\/fixtures\//)
 })
+test('a directory code entry does not take a longer id as its own', () => {
+  // `\b` matches between `g` and `-`, so `legacy-thing-old` counted as evidence
+  // for `legacy-thing` here while the file-path branch refused the same line.
+  const root = repo({ entries: [entry({ code: ['labs/fixtures/'], proof: 'labs/fixtures/m.sh' })] },
+    { 'labs/fixtures/m.sh': '#!/bin/sh\n# BACKSTRUCT: legacy-thing-old - a different entry\n' })
+  assert.match(JSON.stringify(gates(root)), /no BACKSTRUCT: legacy-thing annotation under labs\/fixtures\//)
+})
 test('--help names the verbs and the flags, and exits 0', () => {
   const r = run(repo({ entries: [] }), '--help')
   assert.equal(r.status, 0)
