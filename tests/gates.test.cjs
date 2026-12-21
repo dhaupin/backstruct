@@ -233,3 +233,15 @@ test('a tree with no version writes null in the bundle instead of 0.0.0', () => 
   assert.equal(withVersion.status, 0, withVersion.stdout + withVersion.stderr)
   assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8')).version, '1.10.0')
 })
+
+test('a value with a pipe, a tag and a newline cannot break the page it lands in', () => {
+  const hostile = entry({ why: 'old | new <script>alert(1)</script>\nsecond line' })
+  const root = repo({ entries: [hostile] }, tree)
+  assert.equal(run(root, 'page', '--html', path.join(root, 'out.html')).status, 0)
+  const md = fs.readFileSync(path.join(root, 'back', 'index.md'), 'utf8')
+  assert.match(md, /old \\\| new &lt;script&gt;/, 'the pipe is escaped and the tag is inert')
+  assert.doesNotMatch(md, /<script>/, 'a registry value is data, not markup')
+  const html = fs.readFileSync(path.join(root, 'out.html'), 'utf8')
+  assert.doesNotMatch(html, /<script>alert/, 'and the same value is escaped in the html surface')
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
+})
