@@ -691,3 +691,12 @@ test('plan does not call a missing version an early death', () => {
   assert.match(row.blocked, /not due - the tree names no version to compare/)
   assert.doesNotMatch(row.blocked, /early death/)
 })
+
+test('a markdown cell does not let a value become a link', () => {
+  const root = repo({ entries: [entry({ what: '[x](javascript:alert(1))', why: 'see [docs](https://evil.example)' })] })
+  run(root, 'page', '--md', 'back.md')
+  const md = fs.readFileSync(path.join(root, 'back.md'), 'utf8')
+  assert.match(md, /\\\[x\\\]\(javascript:alert\(1\)\)/)
+  assert.match(md, /\\\[docs\\\]\(https:\/\/evil\.example\)/)
+  assert.doesNotMatch(md, /(?<!\\)\]\(https:\/\/evil/)
+})

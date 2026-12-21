@@ -257,7 +257,8 @@ function loadRegistry() {
   // A byte-order mark is an editor's signature, not part of the JSON.
   if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1)
   let reg
-  try { reg = JSON.parse(raw) } catch (e) { die(`${REGISTRY} is not valid JSON (${e.message})`) }
+  if (!raw.trim()) die(`${relOf(REGISTRY)} is empty - a registry names spec, project, untilScheme, scan, and its lists`)
+  try { reg = JSON.parse(raw) } catch (e) { die(`${relOf(REGISTRY)} is not valid JSON (${e.message})`) }
   if (!reg || typeof reg !== 'object' || Array.isArray(reg)) die(`${REGISTRY}: the registry is not an object`)
   // The value is quoted: `spec: "1"` printed as `spec 1 is not SPEC 1`, which
   // reads like the tool arguing with itself.
@@ -626,7 +627,10 @@ function retire(reg, id) {
 // text to render, never markup to run: one pipe would break a markdown cell and
 // one tag would run on the page.
 const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const cell = (v) => esc(v).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|')
+// A markdown cell: the pipes keep the table's shape, and the brackets keep a
+// `why` from turning into a link (or an image) on the rendered page. The HTML
+// renderer escapes for HTML and needs neither.
+const cell = (v) => esc(v).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').replace(/\[/g, '\\[').replace(/\]/g, '\\]')
 
 // A file where a directory belongs is the tree's shape, not a tool bug: the
 // message says which path is in the way instead of printing an errno.
