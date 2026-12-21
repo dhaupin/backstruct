@@ -24,6 +24,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 
 ### Fixed
 
+- Two scan rules that match the same file made one annotation into two, so the same finding printed twice and the count said two problems where there was one. The scan de-duplicates an annotation by its id and line.
 - `"entries": null` was read as an empty list. The default filled any falsy value, so a registry a generator wrote with `null` for "no entries" loaded, enforced nothing, and reported every annotation in the tree as undeclared - a clean run that means nothing, which is the one outcome the loader exists to prevent. An omitted list is still an empty one; a list that is present and not a list is refused.
 - `plan` never named the early death a date project would meet: the comparison was made with the semver reader, so a date still ahead read as "not due" while `retire` refused it for want of a `decision`. A date project is due against today, so the row says `early death needs --decision (due <date>)` like the semver case. A row with no `until`, or an `until` the scheme cannot read, says that instead.
 - `page --md back.json` (or `--html back.json`) overwrote the registry with the generated page and exited 0 - the ledger is the only copy, so that was the worst typo the tool allowed. A generated page refuses the registry and anything inside `.backstruct/` now, and `--md` and `--html` naming the same file is refused too.

@@ -781,3 +781,10 @@ test('an omitted list is still an empty one', () => {
   fs.mkdirSync(path.join(root, 'lib'), { recursive: true })
   assert.equal(run(root, 'check').status, 0)
 })
+
+test('two scan rules that match one file do not double the finding', () => {
+  const root = repo({ scan: [{ glob: 'lib/*.mjs', comment: '//' }, { glob: 'lib/**', comment: '//' }] })
+  const f = JSON.parse(jrun(root, 'check').stdout).findings
+  assert.equal(f.length, 1)
+  assert.match(f[0].msg, /BACKSTRUCT: legacy-thing has no entry/)
+})

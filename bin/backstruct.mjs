@@ -363,6 +363,7 @@ const relOf = (f) => { const r = relative(ROOT, f).split(sep).join('/'); return 
 function scanAnnotations(reg) {
   const files = walk(ROOT)
   const found = []
+  const seen = new Set()
   const unreadable = []
   for (const rule of reg.scan) {
     const rx = globRe(rule.glob)
@@ -384,6 +385,12 @@ function scanAnnotations(reg) {
           // The rule's marker has to appear before the token: a claim lives in a
           // comment, and a string that happens to contain one is not a claim.
           if (!prose.slice(0, m.index).includes(rule.comment)) continue
+          // Two rules can match one file (a broad `lib/**` beside a narrow
+          // `lib/*.mjs`), and one annotation is one claim: a second copy of it
+          // made the same finding print twice and the count say two.
+          const key = `${m[1] ? 'T' : 'L'}|${m[2]}|${rel}:${i + 1}`
+          if (seen.has(key)) continue
+          seen.add(key)
           found.push({ id: m[2], tomb: Boolean(m[1]), where: `${rel}:${i + 1}` })
         }
       })
