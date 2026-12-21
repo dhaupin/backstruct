@@ -803,3 +803,11 @@ test('an entry with no code location makes no tree claim, and the receipt says s
   assert.match(r.stdout, /every code claim matches the tree/)
   assert.doesNotMatch(r.stdout, /every entry has a date, a code claim/)
 })
+
+test('a glob under a directory the scan never enters is refused', () => {
+  for (const glob of ['node_modules/**', '.backstruct/**', 'lib/node_modules/*.mjs', '**/.git/**']) {
+    const r = run(repo({ scan: [{ glob, comment: '//' }] }), 'check')
+    assert.equal(r.status, 2, `${glob} was accepted`)
+    assert.match(r.stderr, /the scan never enters/)
+  }
+})
