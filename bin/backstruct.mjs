@@ -265,8 +265,12 @@ function loadRegistry() {
   // reads like the tool arguing with itself.
   if (reg.spec === undefined) die(`${relOf(REGISTRY)}: no spec - the registry has to say which SPEC it speaks, and this tool speaks SPEC 1`)
   if (reg.spec !== 1) die(`${relOf(REGISTRY)}: spec ${JSON.stringify(reg.spec)} is not SPEC 1`)
-  reg.entries ||= []
-  reg.tombstones ||= []
+  // An omitted list reads as an empty one. A list that is present and not a
+  // list is refused: `||=` turned `"entries": null` - what a generator writes
+  // for "no entries" - into an empty registry that enforced nothing while every
+  // annotation in the tree was reported as undeclared.
+  if (reg.entries === undefined) reg.entries = []
+  if (reg.tombstones === undefined) reg.tombstones = []
   shape(reg)
   return reg
 }

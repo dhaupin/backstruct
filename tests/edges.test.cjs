@@ -763,3 +763,21 @@ test('plan in a date project names the early death it would meet', () => {
   const due = JSON.parse(raw('plan', '--json', '--root', root, '--today', '2026-12-20').stdout)
   assert.equal(due.entries[0].due, true)
 })
+
+test('a list that is present and not a list is refused, not read as empty', () => {
+  for (const value of [null, 0, false, 'x', {}]) {
+    const r = run(repo({ entries: value }), 'check')
+    assert.equal(r.status, 2, `entries: ${JSON.stringify(value)} was read as a list`)
+    assert.match(r.stderr, /entries must be an array/)
+  }
+  const t = run(repo({ tombstones: null }), 'check')
+  assert.equal(t.status, 2)
+  assert.match(t.stderr, /tombstones must be an array/)
+})
+
+test('an omitted list is still an empty one', () => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }] }, null, 2))
+  fs.mkdirSync(path.join(root, 'lib'), { recursive: true })
+  assert.equal(run(root, 'check').status, 0)
+})
