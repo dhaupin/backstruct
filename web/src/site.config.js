@@ -11,7 +11,9 @@ const site = {
   "url": "https://backstruct.creadev.org",
   "docsOnly": false,
   "release": {
-    "publishers": [],
+    "publishers": [
+      "npm"
+    ],
     "refuseZero": false
   },
   "repo": "https://github.com/dhaupin/backstruct",

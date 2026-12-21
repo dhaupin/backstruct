@@ -4,6 +4,24 @@ All notable changes to backstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [1.0.0] - 2026-12-21
+
+The contract, frozen. 0.9.0 was the first version on the registry; 1.0.0 is the first whose cut can be proved, because the tree now owns a publish lane that publishes over OIDC trusted publishing - no token exists anywhere - attaches the tarball it packed to the release, and then verifies what the registry actually serves. SPEC 1 does not change in this release, which is the point of the number: a `back.json` written against 0.9.0 is read here without a change.
+
+### Added
+
+- **The publish lane, and the provenance that goes with it.** `release.publishers: ['npm']` in `site.config.js` renders `.github/workflows/publish.yml`, a three-job ladder: `publish` runs npm Trusted Publishing with `--provenance`, refuses a tag that disagrees with the packaged version before anything ships, skips a version the registry already has, and derives the dist-tag from the version so a prerelease never lands on `latest`; `release` cuts the GH release from the tag, takes its notes from this changelog's own section, and attaches the tarball the publish job packed; `verify` proves the served tarball's sha512 against the registry's integrity metadata and the release against the tag's commit. The lane is `workflow_dispatch`-only until the tag trigger is declared, so nothing cuts by accident.
+- The install copy names the published package. `README.md`, the adoption guide and the docs home told a reader to clone because the package was not on the registry yet; they name `backstruct` on npm now and keep the clone as the no-install path.
+
+### Changed
+
+- The shell is current with the installed coreforge (1.9.0). `docs/connectors.md`, `docs/release-lanes.md` and `docs/theme.md` carried `version: 0.2.5` in their frontmatter while the site was 0.9.0; nothing reads that field and no gate checks it, which is why it drifted unopposed. Filed upstream as coreforge#384.
+- `web/package.json` and both lockfiles move with the root manifest, so the version census sees one number.
+
+### Fixed
+
+- Four worked examples cited `dhaupin/coreforge#412` and `dhaupin/backstruct#412` as a retirement `decision`, and neither issue exists. A decision is a receipt, so the example reads `your-org/your-repo#412`: the shape a reader copies, with nothing behind it to 404.
+
 ## [0.9.0] - 2026-12-20
 
 The first version meant to be installed. 0.1.0 through 0.2.8 were built and tested in place, and every fix in them is in this release; the entries below are the record of how it got here. What follows is what changed after 0.2.8, in the rounds that closed the gap between "passes its own gates" and "safe to hand to someone who will not read the source".
