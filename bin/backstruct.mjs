@@ -533,6 +533,18 @@ function render(findings, evidencePath) {
   console.log(`backstruct check: ${findings.length} finding(s) across ${new Set(findings.map((f) => f.gate)).size} gate(s)`)
 }
 
+// Why a row is not retirable, in the words of the refusal it would meet. A date
+// project is due against today, so a date still ahead is an early death like any
+// other; a semver project is due against its version, and a tree that names none
+// cannot be placed before or after the date at all.
+function notDueReason(reg, e, version, versionKnown) {
+  if (e.until == null) return 'no until - a record with no date cannot be planned'
+  if (!inScheme(reg.untilScheme, e.until)) return `until "${e.until}" is not a ${reg.untilScheme} - nothing can say whether it is due`
+  if (reg.untilScheme === 'date') return `early death needs --decision (due ${e.until})`
+  if (!versionKnown) return 'not due - the tree names no version to compare'
+  return `early death needs --decision (due ${e.until})`
+}
+
 function plan(reg) {
   const { version } = gates(reg)
   // A tree with no version reads as 0.0.0 for the date comparison, but that is
@@ -545,11 +557,10 @@ function plan(reg) {
     const due = c !== null && c >= 0
     const proofPath = e.proof ? e.proof.split('#')[0] : null
     const proofLive = proofPath ? existsSync(join(ROOT, proofPath)) : false
-    const early = !due && c !== null && version && cmp(version, e.until) !== null
     const blockers = []
     if (!e.replace) blockers.push('no replace')
     if (proofLive) blockers.push('proof still runs')
-    if (!due && !e.decision) blockers.push(!versionKnown && reg.untilScheme !== 'date' ? 'not due - the tree names no version to compare' : early ? `early death needs --decision (due ${e.until})` : 'not due')
+    if (!due && !e.decision) blockers.push(notDueReason(reg, e, version, versionKnown))
     rows.push({ id: e.id, kind: e.kind, until: e.until, due, proofLive, blocked: blockers.length ? blockers.join('; ') : null })
   }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: true, entries: rows }, null, 2)); return }

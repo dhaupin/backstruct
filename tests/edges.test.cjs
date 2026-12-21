@@ -755,3 +755,11 @@ test('page refuses to write over the registry or into the tool cache', () => {
   assert.equal(same.status, 2)
   assert.match(same.stderr, /one file cannot be both/)
 })
+
+test('plan in a date project names the early death it would meet', () => {
+  const root = repo({ untilScheme: 'date', entries: [entry({ since: '2026-01-01', until: '2026-06-01', deprecatedIn: '2026-01-01' })] })
+  const early = JSON.parse(raw('plan', '--json', '--root', root, '--today', '2026-03-01').stdout)
+  assert.match(early.entries[0].blocked, /early death needs --decision \(due 2026-06-01\)/)
+  const due = JSON.parse(raw('plan', '--json', '--root', root, '--today', '2026-12-20').stdout)
+  assert.equal(due.entries[0].due, true)
+})

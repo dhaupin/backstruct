@@ -24,6 +24,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 
 ### Fixed
 
+- `plan` never named the early death a date project would meet: the comparison was made with the semver reader, so a date still ahead read as "not due" while `retire` refused it for want of a `decision`. A date project is due against today, so the row says `early death needs --decision (due <date>)` like the semver case. A row with no `until`, or an `until` the scheme cannot read, says that instead.
 - `page --md back.json` (or `--html back.json`) overwrote the registry with the generated page and exited 0 - the ledger is the only copy, so that was the worst typo the tool allowed. A generated page refuses the registry and anything inside `.backstruct/` now, and `--md` and `--html` naming the same file is refused too.
 - A scan glob that ended in `**` matched nothing. `lib/**` compiled to `^lib/(?:[^/]+/)*$`, which no path satisfies, so the rule read zero files and `check` reported a clean tree - the exact failure the glob grammar exists to prevent. A trailing `**` matches the files under it now, and a glob with an empty segment (a trailing or doubled slash) is refused, as SPEC section 4 already said it should be.
 - `trace` answered "nobody wrote it down" for a query that only missed on case, and it could not find a record by the person who owns it. It searches `owner`, `retiredBy`, `approver` and `migration` now, and a case-mismatched query names the records it would have matched instead of claiming the record does not exist.
