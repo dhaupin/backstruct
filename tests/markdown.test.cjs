@@ -49,3 +49,24 @@ test('every table in the docs has a header row, so no paragraph splits one', () 
   }
   assert.deepEqual(broken, [], `a table with no header row: ${broken.join(', ')}`)
 })
+
+// The gate set is a contract in three places: the code that emits the ids, the
+// SPEC table a reader implements against, and the gates page. A gate added in
+// one and not the others is how a surface claims more than the code does.
+test('the gate ids in the SPEC and the gates page are the ids the code emits', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const root = path.join(__dirname, '..')
+  const ids = (text, prefix) => [...new Set([...text.matchAll(new RegExp(`^\\| \`(${prefix}-[a-z-]+)\``, 'gm'))].map((m) => m[1]))].sort()
+  const emitted = (prefix) => {
+    const src = fs.readFileSync(path.join(root, 'bin', 'backstruct.mjs'), 'utf8')
+    return [...new Set([...src.matchAll(new RegExp(`add\\('(${prefix}-[a-z-]+)'`, 'g'))].map((m) => m[1]))].sort()
+  }
+  const spec = fs.readFileSync(path.join(root, 'SPEC.md'), 'utf8')
+  const section = spec.slice(spec.indexOf('## 6. Gates'), spec.indexOf('## 7.'))
+  const gates = fs.readFileSync(path.join(root, 'docs', 'gates.md'), 'utf8')
+  assert.deepEqual(ids(section, 'back'), emitted('back'), 'SPEC section 6')
+  assert.deepEqual(ids(gates, 'back'), emitted('back'), 'docs/gates.md registry table')
+  assert.deepEqual(ids(gates, 'drift'), emitted('drift'), 'docs/gates.md drift table')
+  assert.deepEqual(ids(gates, 'release'), emitted('release'), 'docs/gates.md release table')
+})
