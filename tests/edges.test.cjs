@@ -795,3 +795,11 @@ test('the scan does not read the tool cache', () => {
   const f = JSON.parse(jrun(root, 'check').stdout).findings
   assert.deepEqual(f.map((x) => x.where), ['lib/a.mjs:1'])
 })
+
+test('an entry with no code location makes no tree claim, and the receipt says so', () => {
+  const root = repo({ entries: [entry({ code: undefined })] }, { 'lib/a.mjs': 'export {}\n' })
+  const r = run(root, 'check')
+  assert.equal(r.status, 0)
+  assert.match(r.stdout, /every code claim matches the tree/)
+  assert.doesNotMatch(r.stdout, /every entry has a date, a code claim/)
+})

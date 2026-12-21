@@ -24,6 +24,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 
 ### Fixed
 
+- The `check` receipt said "every entry has a date, a code claim, and a proof", and `docs/registry.md` marked `code` as required. SPEC section 2 does not require it (only a `shim` does), so an entry that named no location passed while the receipt claimed a code claim it did not have. The table says what the SPEC says, and the receipt says what is true either way: every entry has a date and a proof, and every code claim matches the tree.
 - The scan walked the tool's own cache. `.backstruct/` was not skipped the way `node_modules` and `.git` are, so a broad rule read the materialized fixtures - frozen copies of old code, whose annotations are history rather than claims in this tree - and could report them as undeclared. Reachable now that a trailing `**` matches files.
 - Two scan rules that match the same file made one annotation into two, so the same finding printed twice and the count said two problems where there was one. The scan de-duplicates an annotation by its id and line.
 - `"entries": null` was read as an empty list. The default filled any falsy value, so a registry a generator wrote with `null` for "no entries" loaded, enforced nothing, and reported every annotation in the tree as undeclared - a clean run that means nothing, which is the one outcome the loader exists to prevent. An omitted list is still an empty one; a list that is present and not a list is refused.

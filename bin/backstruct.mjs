@@ -543,7 +543,7 @@ function gates(reg) {
 
 function render(findings, evidencePath) {
   if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings, ...(evidencePath ? { evidence: evidencePath } : {}) }, null, 2)); return }
-  if (!findings.length) { console.log('backstruct check: PASS (every entry has a date, a code claim, and a proof)'); return }
+  if (!findings.length) { console.log('backstruct check: PASS (every entry has a date and a proof, and every code claim matches the tree)'); return }
   for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
   console.log(`backstruct check: ${findings.length} finding(s) across ${new Set(findings.map((f) => f.gate)).size} gate(s)`)
 }

@@ -63,7 +63,7 @@ nav_order: 3
 | `until` | yes | the version or date it dies; an entry without one fails the gate |
 | `why` | yes | one sentence a newcomer can act on |
 | `proof` | yes | a runnable check that still exercises the old shape, inside the tree |
-| `code` | yes | the locations carrying the annotation, or the shim's files, inside the tree |
+| `code` | no, but a `shim` needs it | the locations carrying the annotation, or the shim's files, inside the tree. An entry that names none makes no claim on the tree, so the `back-code` gate has nothing to read for it - SPEC section 2 does not require it, and a `shim` is the kind that does |
 | `owner` | yes | who answers for the entry |
 | `decision` | when past `until` | the issue, ADR, or PR that justifies carrying it longer. `retire` copies it into the tombstone, so an early death that was already argued for does not need the argument twice |
 | `fixtures` | when the proof needs an old artifact | a list of `{ registry, spec }` pairs to materialize |
