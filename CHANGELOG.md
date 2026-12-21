@@ -23,6 +23,8 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 
 ### Fixed
 
+- A fixture that could not be materialized reported npm's stack frame instead of its sentence: the offline message was `cannot materialize npm:left-pad@1.3.0 - at ClientRequest.<anonymous> (/usr/local/lib/node_modules/npm/...)`. It is the registry's own line now (`FetchError: request to ... failed, reason: connect ECONNREFUSED ...`), and a missing binary reads `npm is not on PATH` instead of `spawnSync npm ENOENT`.
+- A `fixtures` finding named its record `old-pkg` where every other finding names it `back.json:old-pkg`, so a consumer joining findings by `where` missed them.
 - `drift` called a stone from a sibling branch "agrees with". The count came from `git rev-list --count <stone>..HEAD`, which counts the commits HEAD has that the stone does not - and on a diverged branch that is a small number under the default `--max-behind`, so a state doc describing a different line of history passed. A stone's commit must now be an ancestor of HEAD; one that is not is a finding that says it describes a different line of history.
 - `drift` said "the tree is at 0.0.0" for a tree with no `package.json`, and the evidence bundle wrote the same invented version into `report.json` and `manifest.json`. Both say there is no version now - `drift` in a sentence that names the two ways to supply one, the bundle as `null`.
 - `drift` in a shallow clone called a commit "not in this tree's history" when the clone had simply not fetched it. The finding names the shallow clone and what to do about it.

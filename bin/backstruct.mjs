@@ -709,13 +709,19 @@ function fixtureReceipt() {
 // sentence - "no matching version", "not found" - and fall back to the longest
 // one, which is the sentence in every npm and pip failure this has seen.
 function whyFailed(r, bin) {
+  if (r.error && r.error.code === 'ENOENT') return `${bin} is not on PATH`
   const lines = `${r.stderr || ''}\n${r.stdout || ''}`
-    .split('\n').map((l) => l.trim().replace(/^npm error /, '')).filter(Boolean)
-    .filter((l) => !/^code [A-Z0-9]+$/.test(l) && !/^A complete log/.test(l))
-  return lines.find((l) => /(no matching version|not found|could not|does not exist|cannot|unable to)/i.test(l))
-    || lines.sort((a, b) => b.length - a.length)[0]
-    || (r.error && r.error.message)
-    || `${bin} exited ${r.status} with no output`
+    .split('\n').map((l) => l.trim().replace(/^npm error /, '').replace(/^ERROR: /, '')).filter(Boolean)
+    // npm prints its own stack, and the longest line of it is a node internal:
+    // the reader needs the sentence, not the frame.
+    .filter((l) => !/^at /.test(l) && !/^code [A-Z0-9]+$/.test(l) && !/^A complete log/.test(l)
+      && !/^If you are behind a proxy/.test(l) && !/^[{}]$/.test(l) && !/^(code|errno|syscall|address|port|type)\b:? /.test(l))
+  const wanted = [
+    /(no matching version|not found|E404|ETARGET|could not|does not exist|no such|cannot|unable to)/i,
+    /(failed, reason:|network|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|timed out|proxy)/i,
+  ]
+  for (const re of wanted) { const hit = lines.find((l) => re.test(l)); if (hit) return hit }
+  return lines[0] || `${bin} exited ${r.status} with no output`
 }
 
 // A fixture is the old version itself, materialized and digested. The receipt is
@@ -746,22 +752,22 @@ function fixtures(reg) {
       mkdirSync(staging, { recursive: true })
       const spec = String(f.spec ?? '')
       if (!spec || spec.startsWith('-') || /\s/.test(spec)) {
-        findings.push({ gate: 'back-proof', where: e.id, msg: `fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag` })
+        findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag` })
         continue
       }
       const args = f.registry === 'npm' ? ['pack', '--pack-destination', staging, '--loglevel=error', '--', spec]
         : f.registry === 'pypi' ? ['download', '-d', staging, '--no-deps', '-q', spec]
         : null
-      if (!args) { findings.push({ gate: 'back-proof', where: e.id, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
+      if (!args) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
       const bin = f.registry === 'npm' ? 'npm' : 'pip'
       // A fixture is a write verb: inheriting an ambient `npm publish --dry-run`
       // would turn materialization into a silent no-op.
       const env = { ...process.env }
       delete env.npm_config_dry_run
       const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', env })
-      if (r.status !== 0) { findings.push({ gate: 'back-proof', where: e.id, msg: `cannot materialize ${f.registry}:${f.spec} - ${whyFailed(r, bin)}` }); continue }
+      if (r.status !== 0) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `cannot materialize ${f.registry}:${f.spec} - ${whyFailed(r, bin)}` }); continue }
       const file = readdirSync(staging).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x)).pop()
-      if (!file) { findings.push({ gate: 'back-proof', where: e.id, msg: `${bin} produced nothing for ${f.spec}` }); rmSync(staging, { recursive: true, force: true }); continue }
+      if (!file) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `${bin} produced nothing for ${f.spec}` }); rmSync(staging, { recursive: true, force: true }); continue }
       const digest = createHash('sha256').update(readFileSync(join(staging, file))).digest('hex')
       rmSync(target, { recursive: true, force: true })
       renameSync(staging, target)

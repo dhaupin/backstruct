@@ -29,15 +29,15 @@ An entry has an id, a before and after, a start, a death date, a reason, an owne
 {
   "fixtures": {
     "legacy-thing:npm:left-pad@1.3.0": {
-      "file": ".backstruct/fixtures/legacy-thing--npm/left-pad-1.3.0.tgz",
-      "sha256": "6d1f...",
+      "file": ".backstruct/fixtures/legacy-thing--npm--left-pad-1.3.0/left-pad-1.3.0.tgz",
+      "sha256": "870c0fe1096223a58d4f8832d08a7e651ea2fcadb8e6877b2fdc26b662d481dd",
       "resolvedAt": "2026-12-20"
     }
   }
 }
 ```
 
-`check` reads that receipt and recomputes the digest, so a fixture that changed under its receipt is a finding. This is the difference between a claim that a shape still works and a claim that somebody ran it once. The receipt is also the reason an airgapped tree can prove what it carries: only materializing a new fixture needs a registry.
+`check` reads that receipt and recomputes the digest, so a fixture that changed under its receipt is a finding. The directory is one per fixture - `<id>--<registry>--<spec>` - so two versions of one package never share a tarball, and the digest is the one `npm pack` or `pip download` produced for that spec. This is the difference between a claim that a shape still works and a claim that somebody ran it once. The receipt is also the reason an airgapped tree can prove what it carries: only materializing a new fixture needs a registry.
 
 ## The decision that moves a date
 
