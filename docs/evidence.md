@@ -37,7 +37,7 @@ An entry has an id, a before and after, a start, a death date, a reason, an owne
 }
 ```
 
-`check` reads that receipt and recomputes the digest, so a fixture that changed under its receipt is a finding. The directory is one per fixture - `<id>--<registry>--<spec>` - so two versions of one package never share a tarball, and the digest is the one `npm pack` or `pip download` produced for that spec. This is the difference between a claim that a shape still works and a claim that somebody ran it once. The receipt is also the reason an airgapped tree can prove what it carries: only materializing a new fixture needs a registry.
+`check` reads that receipt and recomputes the digest, so a fixture that changed under its receipt is a finding. The directory is one per fixture - `<id>--<registry>--<spec>` - so two versions of one package never share a tarball, and the digest is the one `npm pack` or `pip download` produced for that spec. That is the difference between a claim that a shape still works and an artifact you can point at and re-digest. The receipt does not run the proof: it makes the thing the proof runs against reproducible and tamper-evident. The receipt is also the reason an airgapped tree can prove what it carries: only materializing a new fixture needs a registry.
 
 ## The decision that moves a date
 

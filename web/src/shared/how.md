@@ -13,7 +13,7 @@ npm i -D backstruct
 npx backstruct check
 ```
 
-The package has no dependencies; the whole tool is one file plus Node 20. In a checkout of this repo, `node bin/backstruct.mjs check` is the same verb without the install.
+The package has no dependencies; the whole tool is one file plus Node 20. Until the first publish it is not on the registry yet, so clone this repo and run `node bin/backstruct.mjs check` - the same verb, without the install.
 
 The first run needs a `back.json`, so it will tell you that none exists. That is the receipt: the tool fails at cause, naming the file it wanted.
 
