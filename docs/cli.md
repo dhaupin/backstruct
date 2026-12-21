@@ -52,8 +52,8 @@ Five verbs read the registry and act on it.
 | verb | reads | does |
 | --- | --- | --- |
 | `check` | `back.json` + the tree | runs the seven gates and names `file:line` for every finding |
-| `plan` | `back.json` + the version | lists what is retirable now and every reason `retire` would refuse, not just the first: no `replace`, a proof that still runs, an early death with no `decision`. A row that is only waiting on its date says `not due yet`, which is not a refusal - an early death is allowed once the `decision` is recorded |
-| `trace <name>` | `back.json` + the tree | answers "what happened to this?" for a live entry or a tombstone, and says why it matched: the id, the old or new name, a code path, a proof, a fixture spec, or the `file:line` an annotation sits on |
+| `plan` | `back.json` + the version | lists what is retirable now and every reason `retire` would refuse, not just the first: no `replace`, a proof that still runs, an early death with no `decision`. A row that is only waiting on its date says `not due yet`, which is not a refusal - an early death is allowed once the `decision` is recorded. A tree that names no version cannot be placed before or after an `until`, so the row says that instead of claiming an early death. In a date project the comparison is against today, so a date still ahead is an early death like any other |
+| `trace <name>` | `back.json` + the tree | answers "what happened to this?" for a live entry or a tombstone, and says why it matched: the id, the old or new name, the `why`, a code path, a migration's file, a proof, a fixture spec, the `file:line` an annotation sits on, or the person who owns, approved or retired it. The search is exact and case-sensitive; a query that only misses on case names the records it would have found instead of claiming nobody wrote them down |
 | `fixtures` | entry `fixtures` | materializes the old version itself and records its digest |
 | `retire <id>` | `back.json` + the proof | refuses while the proof still exists, then writes an append-only tombstone |
 
@@ -67,9 +67,9 @@ Three verbs render or judge a surface. `page` is the only one that reads the reg
 
 | verb | reads | does, or refuses |
 | --- | --- | --- |
-| `page` | `back.json` | writes `back/index.md` and, with `--html` or `--md`, one more surface |
+| `page` | `back.json` | writes `back/index.md` and, with `--html` or `--md`, one more surface. It refuses an output path that is the registry itself or inside `.backstruct/` - the ledger is the only copy, and `page --md back.json` used to overwrite it with a table - and refuses `--md` and `--html` naming the same file |
 | `drift --state <doc>` | `commit:` and `version:` lines | refuses a state doc that names no commit, is more than `--max-behind` commits behind, names a commit that is not an ancestor of HEAD, or disagrees with the packaged version |
-| `release` | `CHANGELOG.md`, `package.json`, `docs/discussions/` | refuses a top heading that names another version, entries left in `Unreleased`, or a version with no announcement |
+| `release` | `CHANGELOG.md`, `package.json` (or `--version`), `docs/discussions/` | refuses a top heading that names another version, entries left in `Unreleased`, or a version with no announcement; `--version` names the version being released and is refused when it disagrees with the manifest |
 
 `drift` is how a point-in-time document stays honest: a stone that cannot name its commit cannot be compared, and one that falls too far behind HEAD is a description of a tree that no longer exists. "Behind" means on the same line of history: a commit on a sibling branch is not behind HEAD, it is elsewhere, and the stone it names describes commits this tree never had. It compares commits and not the working tree, so uncommitted changes are not a drift - the state doc you are checking is usually one of them. A shallow clone cannot count what it did not fetch, and the finding says so instead of calling the commit unknown. `release` is how a version stays honest: the package version, the top changelog heading, and the announcement post are three statements of one fact.
 
@@ -82,7 +82,7 @@ Every verb reads the same switch set. A flag a verb does not use is ignored, nev
 | `--root <dir>` | all | the tree to read (default `.`) |
 | `--help`, `-h` | all | print the verbs and flags and exit 0; `backstruct help` is the same |
 | `--registry <file>` | registry verbs | the registry to read (default `back.json` under `--root`) |
-| `--dir <dir>` | `fixtures`, `check` | where fixture receipts live (default `.backstruct/fixtures`) |
+| `--dir <dir>` | `fixtures`, `check` | where fixture receipts live (default `.backstruct/fixtures`); the prune only deletes what `fixtures` writes - the receipt and one `<id>--<registry>--<spec>` directory per fixture - so a directory holding anything else is refused rather than emptied |
 | `--evidence <dir>` | `check` | write the audit bundle: the registry, the fixture receipts, the report, `manifest.json` and `SHA256SUMS` (an empty directory, or a previous bundle) |
 | `--version <x.y.z>` | `check`, `release`, `drift`, `retire` | the version this tree is at - the one a gate compares a date against, and the one `drift` compares a stone with; `retire` reads it as the version that removes the entry |
 | `--approver <who>` | `retire` | record who signed; refuses when the approver is the owner |

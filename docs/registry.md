@@ -28,8 +28,8 @@ nav_order: 3
 | --- | --- |
 | `spec` | the spec version the tree speaks; the loader refuses anything but `1` |
 | `project` | the name the generated pages and the evidence bundle carry |
-| `untilScheme` | `semver` or `date`, one per project and never mixed |
-| `scan` | the glob and comment-form pairs the annotation scan walks. Both are required: a glob nobody scans is invisible, and a rule that does not say where a claim lives cannot tell a comment from a string. The glob grammar is `*` within a segment and `**` as a segment of its own - nothing else. `?`, `[]`, `{}`, `!` and `..` are refused, because a rule that matches nothing is indistinguishable from a clean tree |
+| `untilScheme` | `semver` or `date`, one per project and never mixed. Required: the loader refuses a registry that names none, because the two schemes read the same string differently and guessing one would date every record by a rule nobody chose |
+| `scan` | the glob and comment-form pairs the annotation scan walks. Both are required: a glob nobody scans is invisible, and a rule that does not say where a claim lives cannot tell a comment from a string. The glob grammar is `*` within a segment and `**` as a segment of its own - nothing else. `?`, `[]`, `{}`, `!` and `..` are refused, because a rule that matches nothing is indistinguishable from a clean tree. A `**` at the end of a rule matches the files under it (`lib/**` reads every file under `lib`), and a glob with an empty segment - a leading, trailing or doubled slash - is refused, because it can never match a file |
 | `entries` | what the project still carries, each with an `until` |
 | `tombstones` | what the project has retired, each with a `died` version |
 
@@ -58,19 +58,19 @@ nav_order: 3
 | `id` | yes | unique across entries and tombstones; the annotation matches `^[a-z][a-z0-9-]{2,40}$` |
 | `kind` | yes | one of the seven kinds below |
 | `what` | yes | the old thing, as a reader would search for it |
-| `replace` | yes | what new work uses, or `null` when nothing replaces it |
+| `replace` | yes | what new work uses, or `null` when nothing replaces it. `null` is a state a live entry can carry; it is not a retirement, because a tombstone has to answer "what do I use instead" - `retire` asks for one first (a doc link or the word for what a reader should do), and the `back-tombstone` gate refuses a tombstone without one |
 | `since` | yes | the version the thing started being carried |
 | `until` | yes | the version or date it dies; an entry without one fails the gate |
 | `why` | yes | one sentence a newcomer can act on |
-| `proof` | yes | a runnable check that still exercises the old shape |
-| `code` | yes | the locations carrying the annotation, or the shim's files |
+| `proof` | yes | a runnable check that still exercises the old shape, inside the tree |
+| `code` | yes | the locations carrying the annotation, or the shim's files, inside the tree |
 | `owner` | yes | who answers for the entry |
 | `decision` | when past `until` | the issue, ADR, or PR that justifies carrying it longer. `retire` copies it into the tombstone, so an early death that was already argued for does not need the argument twice |
 | `fixtures` | when the proof needs an old artifact | a list of `{ registry, spec }` pairs to materialize |
 
 A field this table does not name is refused, with the field it probably meant: `unitl` is not a field, and an entry that spells it that way has no deadline - the same reason an unknown flag is a usage error rather than something to ignore. A field that belongs to the other record says so, because `died` on a live entry and `owner` on a tombstone are each the other record's business.
 
-A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the old flag still parses`). The gate checks that the file exists; the anchor is for the reader.
+A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the old flag still parses`). The gate checks that the file exists; the anchor is for the reader. A `proof` or a `code` path that leaves the tree is refused when the registry loads: `existsSync` would pass any file on the machine for a proof, and the annotation scan would never see it, so neither is evidence the tree carries.
 
 `code` locations are `path` or `path:line`. A `path:line` claim is checked at that line: if the annotation sits elsewhere in the file, the finding names where it is, because a record that writes a line is claiming that line. A directory is a valid location: the entry then owns every file under it, which is how a shell script or a fixture tree carries an annotation without being matched by a `scan` glob.
 
@@ -79,18 +79,18 @@ A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the 
 | kind | `what` | `replace` | the requirement it adds |
 | --- | --- | --- | --- |
 | `alias` | the old name | the new name | `resolves` is a boolean; a renamed owned name must be `false`, and a value-shaped name that may resolve (a preset, a config value) says so with `userFacing: true` |
-| `rename` | the old path | the new path | the old path is still served: a stub, a redirect, or a moved-link rewrite |
+| `rename` | the old path | the new path | both are tree-relative paths, and the old path is still served: a stub, a redirect, or a moved-link rewrite |
 | `key` | the old config path | the new config path, or `null` | `migration` names the code that reads the old shape |
 | `surface` | the verb, flag, or export | its replacement, or `null` | `deprecatedIn` names the version the warning started |
 | `shim` | the translation it performs | `null` | `code` lists exactly the shim's files, and the proof exercises both sides |
 | `data` | the schema version | the migration id | `from` and `to` versions; the migration is idempotent or refuses |
-| `artifact` | the frozen fixture path | `null` | the proof is the run that uses it, and the fixture is committed or reproducible |
+| `artifact` | the frozen artifact, named so a reader knows which one | `null` | the proof is the run that uses it, and the fixture is committed or reproducible |
 
 The two alias-shaped kinds behave differently on purpose. A user-facing flag that resolves, warns, and dies on schedule is an `alias`. A renamed owned name that resolves silently is a bug, because it becomes a permanent second name, so a `rename` of an owned name fails and names the replacement instead.
 
 The gate enforces what it can read from the tree: the code claim, the proof, the alias rule, the kind's own field, and a fixture's digest. The rest is review matter, which the spec names so a reviewer knows what to look for.
 
-Before any gate runs, the loader checks the grammar this page describes and refuses a registry that breaks it (exit 2, with the record named): `spec` must be `1`, `project` must name something, `entries` and `tombstones` must be arrays, `scan` must be an array of rules with readable globs, `untilScheme` is `semver` or `date`, an `id` matches `^[a-z][a-z0-9-]{2,40}$` and is unique within its list, `kind` is one of the seven, every entry names its `what` and its `owner`, and `fixtures` is an array of `{ registry, spec }` when present. An id outside that shape is the one worth refusing loudly: no annotation could ever match it, so the entry would sit in the registry looking healthy and enforcing nothing. `scan` is refused when it is missing for the same reason - without rules the tool is blind, and a blind run reports a clean tree.
+Before any gate runs, the loader checks the grammar this page describes and refuses a registry that breaks it (exit 2, with the record named): `spec` must be `1`, `project` must name something, `entries` and `tombstones` must be arrays, `scan` must be an array of rules with readable globs, `untilScheme` is present and is `semver` or `date` (an omitted `entries` or `tombstones` reads as an empty list; an omitted scheme is refused), an `id` matches `^[a-z][a-z0-9-]{2,40}$` and is unique within its list, `kind` is one of the seven, every entry names its `what` and its `owner`, and `fixtures` is an array of `{ registry, spec }` when present. An id outside that shape is the one worth refusing loudly: no annotation could ever match it, so the entry would sit in the registry looking healthy and enforcing nothing. `scan` is refused when it is missing for the same reason - without rules the tool is blind, and a blind run reports a clean tree.
 
 Dates are checked against the project's own scheme, not just parsed: `since`, `until`, `deprecatedIn`, a `data` move's `from`/`to`, and a tombstone's `died` all have to be versions (or calendar dates) the scheme can read, `since` has to come before `until`, and `deprecatedIn` cannot be later than `until`. A date the scheme cannot read is a finding, because a comparison that cannot be made is not a comparison that says "equal".
 
@@ -102,7 +102,7 @@ The code-side half of a record is a comment on one line, in a file matched by `s
 // BACKSTRUCT: profile-flag - reads --profile as --preset until 2.0.0
 ```
 
-The comment form is the scan rule's business, not the tool's: `//` for JavaScript, `#` for shell and Python, `<!--` for markdown. The rule enforces it - the marker has to appear before the token on the line - so a name that appears in a string with no comment around it is text, not a claim. A line scanner cannot see further than that: a string that contains the whole comment form reads as a comment, and no rule will save you from quoting the annotation. A line scanner cannot see where a block of code ends, so the only location an annotation satisfies is the line it sits on: `code` names the lines that carry an annotation, not the extent of the code it describes. The scan reads real files and does not follow symlinks, and it does not enter `node_modules` or `.git`; a `code` location that is a symlink is reported as one, because the annotation behind it is invisible to a scan that will not follow it.
+The comment form is the scan rule's business, not the tool's: `//` for JavaScript, `#` for shell and Python, `<!--` for markdown. In a markdown file a fenced block and an inline code span are examples of the form, not claims in the tree - the page that teaches the annotation has to be able to show one - so a real claim on a page sits outside both, as an HTML comment. The rule enforces it - the marker has to appear before the token on the line - so a name that appears in a string with no comment around it is text, not a claim. A line scanner cannot see further than that: a string that contains the whole comment form reads as a comment, and no rule will save you from quoting the annotation. A line scanner cannot see where a block of code ends, so the only location an annotation satisfies is the line it sits on: `code` names the lines that carry an annotation, not the extent of the code it describes. The scan reads real files and does not follow symlinks, and it does not enter `node_modules` or `.git`; a `code` location that is a symlink is reported as one, because the annotation behind it is invisible to a scan that will not follow it.
 
 The rule runs in both directions:
 

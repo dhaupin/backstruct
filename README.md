@@ -50,7 +50,7 @@ node bin/backstruct.mjs check --root /path/to/project --registry /path/to/back.j
 node bin/backstruct.mjs plan  --root /path/to/project --registry /path/to/back.json --version 1.9.0
 node bin/backstruct.mjs trace profile --root ...
 node bin/backstruct.mjs retire profile-flag --version 2.0.0 --decision dhaupin/coreforge#412 --approver @reviewer
-node bin/backstruct.mjs page  --root ... --md back/index.md   # render the /back surface
+node bin/backstruct.mjs page  --root ...            # writes back/index.md; --md and --html add a surface
 node bin/backstruct.mjs check --evidence evidence/  # registry + receipts + report + sha256 manifest
 node bin/backstruct.mjs drift --root ... --state STATE.md --max-behind 25   # does the stone still describe this tree?
 ```

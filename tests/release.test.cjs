@@ -14,7 +14,7 @@ test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: 
 function repo({ version = '1.10.0', changelog, post = true } = {}) {
   const root = tmp()
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 't', version }))
-  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', entries: [], tombstones: [] }))
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', untilScheme: 'semver', entries: [], tombstones: [] }))
   if (changelog !== null) fs.writeFileSync(path.join(root, 'CHANGELOG.md'), changelog ?? `# Changelog\n\n## [Unreleased]\n\n## [${version}] - 2026-12-19\n\n### Fixed\n\n- a thing (#1)\n`)
   if (post) {
     fs.mkdirSync(path.join(root, 'docs', 'discussions'), { recursive: true })
@@ -85,4 +85,27 @@ test('a manifest that is not JSON says it could not be read', () => {
   const out = gates(root)
   assert.equal(out.ok, false)
   assert.match(out.findings[0].msg, /cannot read a version/)
+})
+
+test('release reads --version, the flag the docs and --help both name', () => {
+  const root = repo()
+  assert.deepEqual(JSON.parse(run(root, '--version', '1.10.0').stdout), { ok: true, findings: [] })
+  const out = JSON.parse(run(root, '--version', '1.9.0').stdout)
+  assert.match(JSON.stringify(out), /--version says 1\.9\.0, package\.json says 1\.10\.0 - a release is one version/)
+  assert.match(JSON.stringify(out), /the version is 1\.9\.0/, 'the heading is compared with the flag, and the message does not call it the package')
+})
+
+test('a --version that is not a version is usage, not a finding', () => {
+  const r = run(repo(), '--version', 'banana')
+  assert.equal(r.status, 2)
+  assert.match(JSON.parse(r.stdout).error.message, /is not a version/)
+})
+
+test('a prerelease post does not stand in for the release', () => {
+  const root = repo({ post: false })
+  const disc = path.join(root, 'docs', 'discussions')
+  fs.mkdirSync(disc, { recursive: true })
+  fs.writeFileSync(path.join(disc, '2026-12-19-v1.10.0-rc.1.md'), '---\ntitle: rc\nversion: 1.10.0-rc.1\n---\n')
+  const out = JSON.parse(run(root).stdout)
+  assert.match(JSON.stringify(out), /no post for v1\.10\.0/)
 })

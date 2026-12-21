@@ -632,3 +632,134 @@ test('a due entry with no proof left is listed as retirable, and counted', () =>
   assert.match(r.stdout, /^backstruct plan: 1 retirable now, 0 carried$/m)
   assert.match(r.stdout, /^ {2}RETIRE +legacy-thing/m)
 })
+
+test('a proof or a code path outside the tree is refused, not passed by existsSync', () => {
+  const root = repo({ entries: [entry({ proof: '../outside.txt' })] })
+  fs.writeFileSync(path.join(root, '..', 'outside.txt'), 'not this tree\n')
+  const r = run(root, 'check')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stderr, /proof "\.\.\/outside\.txt" is outside the tree/)
+  const abs = repo({ entries: [entry({ code: ['/etc/hostname'] })] })
+  const r2 = run(abs, 'check')
+  assert.equal(r2.status, 2, r2.stdout + r2.stderr)
+  assert.match(r2.stderr, /code\[0\] "\/etc\/hostname" is outside the tree/)
+})
+
+test('a rename names two places in the tree, not a path on the machine', () => {
+  const root = repo({ entries: [entry({ kind: 'rename', what: '/etc/passwd' })] })
+  const r = run(root, 'check')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stderr, /what "\/etc\/passwd" is not a tree-relative path/)
+  const up = repo({ entries: [entry({ kind: 'rename', what: 'docs/old.md', replace: '../outside.md' })] })
+  const r2 = run(up, 'check')
+  assert.equal(r2.status, 2, r2.stdout + r2.stderr)
+  assert.match(r2.stderr, /replace "\.\.\/outside\.md" is not a tree-relative path/)
+})
+
+test('a code location under node_modules says why nothing there is evidence', () => {
+  const root = repo({ entries: [entry({ code: ['node_modules/dep/a.mjs'] })] }, { ...tree, 'node_modules/dep/a.mjs': '// BACKSTRUCT: legacy-thing\n' })
+  const r = run(root, 'check')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout + r.stderr, /is under node_modules\/ - the scan does not enter it/)
+})
+
+test('the loader quotes a spec it refuses, and names a missing one', () => {
+  const quoted = run(repo({ spec: '1' }), 'check')
+  assert.equal(quoted.status, 2)
+  assert.match(quoted.stderr, /spec "1" is not SPEC 1/)
+
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ project: 't', untilScheme: 'semver', scan: [], entries: [], tombstones: [] }))
+  const missing = raw('check', '--root', root)
+  assert.equal(missing.status, 2)
+  assert.match(missing.stderr, /no spec - the registry has to say which SPEC it speaks/)
+})
+
+test('a registry that names no untilScheme is refused, not read as semver', () => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', scan: [], entries: [], tombstones: [] }))
+  const r = raw('check', '--root', root)
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stderr, /no untilScheme - the registry has to say whether its dates are semver or calendar dates/)
+})
+
+test('plan does not call a missing version an early death', () => {
+  const root = repo({ entries: [entry()] })
+  const r = run(root, 'plan', '--json')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  const row = JSON.parse(r.stdout).entries[0]
+  assert.match(row.blocked, /not due - the tree names no version to compare/)
+  assert.doesNotMatch(row.blocked, /early death/)
+})
+
+test('a markdown cell does not let a value become a link', () => {
+  const root = repo({ entries: [entry({ what: '[x](javascript:alert(1))', why: 'see [docs](https://evil.example)' })] })
+  run(root, 'page', '--md', 'back.md')
+  const md = fs.readFileSync(path.join(root, 'back.md'), 'utf8')
+  assert.match(md, /\\\[x\\\]\(javascript:alert\(1\)\)/)
+  assert.match(md, /\\\[docs\\\]\(https:\/\/evil\.example\)/)
+  assert.doesNotMatch(md, /(?<!\\)\]\(https:\/\/evil/)
+})
+
+test('trace finds a record by the person who owns it, and a tombstone by its approver', () => {
+  const root = repo({
+    entries: [entry({ owner: '@alice' })],
+    tombstones: [{ id: 'dead-thing', kind: 'surface', what: '--dead', replace: '--live', since: '0.1.0', until: '1.0.0', died: '1.0.0', retiredBy: '@carol', approver: '@dave', why: 'gone' }],
+  })
+  const byOwner = JSON.parse(jrun(root, 'trace', '@alice').stdout).matches
+  assert.deepEqual(byOwner.map((m) => m.id), ['legacy-thing'])
+  assert.ok(byOwner[0].matched.includes('owner'))
+  const byApprover = JSON.parse(jrun(root, 'trace', '@dave').stdout).matches
+  assert.deepEqual(byApprover.map((m) => m.id), ['dead-thing'])
+  assert.ok(byApprover[0].matched.includes('approver'))
+})
+
+test('a trace that only misses on case says so, and names what it would have found', () => {
+  const root = repo({ entries: [entry()] })
+  const r = run(root, 'trace', 'LEGACY-THING')
+  assert.equal(r.status, 0)
+  assert.match(r.stdout, /nothing matches "LEGACY-THING" - the search is case-sensitive/)
+  assert.match(r.stdout, /ignoring case it matches 1 record\(s\): legacy-thing/)
+})
+
+test('a glob that ends in ** scans the files under it, not nothing', () => {
+  const tree = { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n', 'lib/deep/b.mjs': '// BACKSTRUCT: legacy-thing\n' }
+  const shallow = repo({ scan: [{ glob: 'lib/**', comment: '//' }], entries: [entry({ code: ['lib/a.mjs'], proof: 'lib/deep/b.mjs' })] }, tree)
+  assert.equal(run(shallow, 'check').status, 0)
+  const whole = repo({ scan: [{ glob: '**', comment: '//' }], entries: [entry({ code: ['lib/deep/b.mjs'], proof: 'lib/a.mjs' })] }, tree)
+  assert.equal(run(whole, 'check').status, 0)
+})
+
+test('a glob that can never match a file is refused', () => {
+  const trailing = run(repo({ scan: [{ glob: 'lib/**/', comment: '//' }] }), 'check')
+  assert.equal(trailing.status, 2)
+  assert.match(trailing.stderr, /cannot match a file/)
+  const doubled = run(repo({ scan: [{ glob: 'lib//a.mjs', comment: '//' }] }), 'check')
+  assert.equal(doubled.status, 2)
+  assert.match(doubled.stderr, /cannot match a file/)
+})
+
+test('page refuses to write over the registry or into the tool cache', () => {
+  const root = repo({ entries: [entry()] })
+  const before = fs.readFileSync(path.join(root, 'back.json'), 'utf8')
+  const md = run(root, 'page', '--md', 'back.json')
+  assert.equal(md.status, 2)
+  assert.match(md.stderr, /is the registry - a generated page cannot overwrite the ledger/)
+  const html = run(root, 'page', '--html', 'back.json')
+  assert.equal(html.status, 2)
+  assert.equal(fs.readFileSync(path.join(root, 'back.json'), 'utf8'), before)
+  const cache = run(root, 'page', '--md', '.backstruct/x.md')
+  assert.equal(cache.status, 2)
+  assert.match(cache.stderr, /is inside .backstruct - that directory is the tool's own cache/)
+  const same = run(root, 'page', '--md', 'one.html', '--html', 'one.html')
+  assert.equal(same.status, 2)
+  assert.match(same.stderr, /one file cannot be both/)
+})
+
+test('plan in a date project names the early death it would meet', () => {
+  const root = repo({ untilScheme: 'date', entries: [entry({ since: '2026-01-01', until: '2026-06-01', deprecatedIn: '2026-01-01' })] })
+  const early = JSON.parse(raw('plan', '--json', '--root', root, '--today', '2026-03-01').stdout)
+  assert.match(early.entries[0].blocked, /early death needs --decision \(due 2026-06-01\)/)
+  const due = JSON.parse(raw('plan', '--json', '--root', root, '--today', '2026-12-20').stdout)
+  assert.equal(due.entries[0].due, true)
+})

@@ -23,7 +23,7 @@ It exists because legacy is not usually removed - it is forgotten. A flag stays 
 ## Adopt it in four steps
 
 ```bash
-npm i -D backstruct
+# until the first publish the package is not on the registry: clone the repo
 # write back.json: spec, project, untilScheme, scan, and empty lists
 node bin/backstruct.mjs check        # seven gates; an empty registry passes
 node bin/backstruct.mjs page         # writes back/index.md

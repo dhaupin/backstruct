@@ -3,7 +3,7 @@
 // seven gates, five registry verbs, and three surface verbs (page, drift, release). No
 // dependencies: the whole tool is this file plus node:fs. See SPEC.md.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync } from 'node:fs'
-import { join, resolve, dirname, relative, sep, basename } from 'node:path'
+import { join, resolve, dirname, relative, sep, isAbsolute } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 
@@ -175,7 +175,8 @@ function shape(reg) {
   if (!Array.isArray(reg.tombstones)) bad('tombstones must be an array')
   if (typeof reg.project !== 'string' || !reg.project.trim()) bad('no project - the registry does not say whose compatibility this is')
   if (!Array.isArray(reg.scan)) bad('scan must be an array of { glob, comment }')
-  if (!['semver', 'date'].includes(reg.untilScheme)) bad(`untilScheme "${reg.untilScheme}" is not semver or date`)
+  if (reg.untilScheme === undefined) bad('no untilScheme - the registry has to say whether its dates are semver or calendar dates')
+  else if (!['semver', 'date'].includes(reg.untilScheme)) bad(`untilScheme ${JSON.stringify(reg.untilScheme)} is not semver or date`)
   reg.scan.forEach((rule, i) => {
     if (!rule || typeof rule !== 'object') bad(`scan[${i}] is not an object`)
     fields(`scan[${i}]`, rule, SCAN_FIELDS)
@@ -185,6 +186,7 @@ function shape(reg) {
     // The engine understands * within a segment and ** across them. Anything
     // else (?, [], {}, !, ..) would be taken literally and match nothing, which
     // is a rule that looks like it scans and does not.
+    if (glob.endsWith('/') || glob.includes('//')) bad(`scan[${i}] glob "${glob}" cannot match a file - a rule names files with no trailing or doubled slash, and one that matches nothing is a scan that never happens`)
     if (!/^[A-Za-z0-9._*/-]+$/.test(glob)) bad(`scan[${i}] glob "${glob}" uses characters this engine does not read - it understands * and ** only, so ${JSON.stringify(glob)} would match nothing`)
     if (glob.startsWith('/') || glob.split('/').includes('..') || glob.split('/').includes('')) bad(`scan[${i}] glob "${glob}" is not a path inside the tree`)
     if (glob.split('/').some((s2) => s2.includes('**') && s2 !== '**')) bad(`scan[${i}] glob "${glob}" has ** inside a segment - ** is a segment of its own`)
@@ -206,6 +208,25 @@ function shape(reg) {
     if (e.resolves !== undefined && typeof e.resolves !== 'boolean') bad(`${where}: resolves must be true or false, not ${JSON.stringify(e.resolves)}`)
     if (e.userFacing !== undefined && typeof e.userFacing !== 'boolean') bad(`${where}: userFacing must be true or false, not ${JSON.stringify(e.userFacing)}`)
     if (e.code !== undefined && (!Array.isArray(e.code) || e.code.some((c) => typeof c !== 'string' || !c))) bad(`${where}: code must be an array of locations`)
+    // A rename names two paths in the tree (SPEC 1 section 3): a path that
+    // leaves it is not a place in this repo, and the /back page would render it
+    // as one.
+    if (e.kind === 'rename') {
+      for (const k of ['what', 'replace']) {
+        const v = e[k]
+        if (typeof v !== 'string' || !v) continue
+        const q = v.split('#')[0]
+        if (isAbsolute(q) || relative(ROOT, resolve(ROOT, q)).startsWith('..')) bad(`${where}: ${k} ${JSON.stringify(v)} is not a tree-relative path - a rename names a place in this tree`)
+      }
+    }
+    // A proof or a code location is evidence the tree carries. A path that
+    // leaves the tree is not: `existsSync` would pass any file on the machine
+    // for a proof, and the annotation scan would never see it.
+    const inside = (v) => { const q = v.split('#')[0]; return q && !isAbsolute(q) && !relative(ROOT, resolve(ROOT, q)).startsWith('..') }
+    for (const [k, v] of [['proof', e.proof], ...(e.code ?? []).map((c, j) => [`code[${j}]`, c])]) {
+      if (typeof v !== 'string' || !v) continue
+      if (!inside(v)) bad(`${where}: ${k} ${JSON.stringify(v)} is outside the tree - evidence the tree does not carry cannot be checked`)
+    }
     if (e.fixtures !== undefined) {
       if (!Array.isArray(e.fixtures)) bad(`${where}: fixtures must be an array of { registry, spec }`)
       e.fixtures.forEach((f, j) => {
@@ -237,12 +258,15 @@ function loadRegistry() {
   // A byte-order mark is an editor's signature, not part of the JSON.
   if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1)
   let reg
-  try { reg = JSON.parse(raw) } catch (e) { die(`${REGISTRY} is not valid JSON (${e.message})`) }
+  if (!raw.trim()) die(`${relOf(REGISTRY)} is empty - a registry names spec, project, untilScheme, scan, and its lists`)
+  try { reg = JSON.parse(raw) } catch (e) { die(`${relOf(REGISTRY)} is not valid JSON (${e.message})`) }
   if (!reg || typeof reg !== 'object' || Array.isArray(reg)) die(`${REGISTRY}: the registry is not an object`)
-  if (reg.spec !== 1) die(`${relOf(REGISTRY)}: spec ${reg.spec} is not SPEC 1`)
+  // The value is quoted: `spec: "1"` printed as `spec 1 is not SPEC 1`, which
+  // reads like the tool arguing with itself.
+  if (reg.spec === undefined) die(`${relOf(REGISTRY)}: no spec - the registry has to say which SPEC it speaks, and this tool speaks SPEC 1`)
+  if (reg.spec !== 1) die(`${relOf(REGISTRY)}: spec ${JSON.stringify(reg.spec)} is not SPEC 1`)
   reg.entries ||= []
   reg.tombstones ||= []
-  reg.untilScheme ||= 'semver'
   shape(reg)
   return reg
 }
@@ -307,7 +331,15 @@ const inScheme = (scheme, v) => (scheme === 'date' ? isDate(v) : semver(v) !== n
 const order = (scheme, a, b) => (scheme === 'date' ? (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0) : cmp(a, b))
 
 const seg = (s) => (s === '**' ? '\u0000' : s.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*'))
-const globRe = (glob) => new RegExp(`^${glob.split('/').map(seg).join('/').replace(/\u0000\/?/g, '(?:[^/]+/)*')}$`)
+// A `**` segment matches any number of directories. At the end of a rule it has
+// to match the file as well: `lib/**` used to compile to `^lib/(?:[^/]+/)*$`,
+// which matches no path at all, so the rule scanned nothing and the tree looked
+// clean. A rule that cannot match is the one thing a scan must never be.
+const globRe = (glob) => {
+  const segs = glob.split('/')
+  const body = segs.map(seg).join('/').replace(/\u0000\/?/g, '(?:[^/]+/)*')
+  return new RegExp(`^${body}${segs[segs.length - 1] === '**' ? '[^/]+' : ''}$`)
+}
 
 function walk(dir, out = []) {
   let entries
@@ -321,7 +353,7 @@ function walk(dir, out = []) {
   }
   return out
 }
-const relOf = (f) => { const r = relative(ROOT, f).split(sep).join('/'); return r.startsWith('..') ? f : r }
+const relOf = (f) => { const r = relative(ROOT, f).split(sep).join('/'); return r === '' ? '.' : r.startsWith('..') ? f : r }
 
 // Every BACKSTRUCT annotation in the tree, with the line it sits on.
 function scanAnnotations(reg) {
@@ -398,6 +430,9 @@ function gates(reg) {
       // The scan walks real files and refuses to follow links, so an annotation
       // behind one is invisible. Say that instead of "no annotation here".
       if (lstatSync(path).isSymbolicLink()) { add('back-code', at, `code location ${loc} is a symlink - the scan does not follow links, so name the file it points at`); continue }
+      // Same reasoning for the two directories the scan refuses to enter: an
+      // annotation there is invisible, and the file may well carry one.
+      if (/(^|\/)(node_modules|\.git)\//.test(rel)) { add('back-code', at, `code location ${loc} is under ${rel.split('/').find((p) => p === 'node_modules' || p === '.git')}/ - the scan does not enter it, so nothing there can be evidence`); continue }
       // A directory entry owns everything under it, and the registry's scan
       // globs need not cover it (a shell script is not a module) - so look
       // there directly instead of consulting the glob scan.
@@ -422,9 +457,10 @@ function gates(reg) {
       else if (!/^[a-z]+:\/\//.test(p) && isDir && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} is a directory with no index.md - a proof is something you can run or read, not a folder`)
     }
     // back-proof, receipts: a declared fixture must have a receipt, and the receipt must match the bytes
+    const receipt = (e.fixtures || []).length ? fixtureReceipt() : { fixtures: {} }
     for (const f of e.fixtures || []) {
       const key = `${e.id}:${f.registry}:${f.spec}`
-      const rec = fixtureReceipt().fixtures[key]
+      const rec = receipt.fixtures[key]
       if (!rec && !['npm', 'pypi'].includes(f.registry)) { add('back-proof', at, `${f.registry} is not a registry this tool knows (npm, pypi) - no fixture can be materialized for it`); continue }
       if (!rec) { add('back-proof', at, `no receipt for ${f.registry}:${f.spec} - run \`backstruct fixtures\``); continue }
       const abs = join(ROOT, rec.file)
@@ -497,19 +533,34 @@ function render(findings, evidencePath) {
   console.log(`backstruct check: ${findings.length} finding(s) across ${new Set(findings.map((f) => f.gate)).size} gate(s)`)
 }
 
+// Why a row is not retirable, in the words of the refusal it would meet. A date
+// project is due against today, so a date still ahead is an early death like any
+// other; a semver project is due against its version, and a tree that names none
+// cannot be placed before or after the date at all.
+function notDueReason(reg, e, version, versionKnown) {
+  if (e.until == null) return 'no until - a record with no date cannot be planned'
+  if (!inScheme(reg.untilScheme, e.until)) return `until "${e.until}" is not a ${reg.untilScheme} - nothing can say whether it is due`
+  if (reg.untilScheme === 'date') return `early death needs --decision (due ${e.until})`
+  if (!versionKnown) return 'not due - the tree names no version to compare'
+  return `early death needs --decision (due ${e.until})`
+}
+
 function plan(reg) {
   const { version } = gates(reg)
+  // A tree with no version reads as 0.0.0 for the date comparison, but that is
+  // not the tree saying it is at 0.0.0: "early death" would be a claim about a
+  // version nobody named, so the row says what is actually missing.
+  const { known: versionKnown } = projectVersionKnown()
   const rows = []
   for (const e of reg.entries) {
     const c = reg.untilScheme === 'date' ? (String(e.until) <= TODAY ? 1 : -1) : cmp(version, e.until)
     const due = c !== null && c >= 0
     const proofPath = e.proof ? e.proof.split('#')[0] : null
     const proofLive = proofPath ? existsSync(join(ROOT, proofPath)) : false
-    const early = !due && c !== null && version && cmp(version, e.until) !== null
     const blockers = []
     if (!e.replace) blockers.push('no replace')
     if (proofLive) blockers.push('proof still runs')
-    if (!due && !e.decision) blockers.push(early ? `early death needs --decision (due ${e.until})` : 'not due')
+    if (!due && !e.decision) blockers.push(notDueReason(reg, e, version, versionKnown))
     rows.push({ id: e.id, kind: e.kind, until: e.until, due, proofLive, blocked: blockers.length ? blockers.join('; ') : null })
   }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: true, entries: rows }, null, 2)); return }
@@ -526,26 +577,41 @@ function plan(reg) {
 }
 
 // "Who still touches this" is not only the id: a path, a proof, a fixture spec,
-// or the file an annotation sits in are all ways to arrive at the same record.
+// the file an annotation sits in, or the person who owns it are all ways to
+// arrive at the same record. `fold` is identity for the search and lowercase for
+// the hint a case-mismatched query earns.
+const TRACE_FIELDS = ['id', 'what', 'replace', 'why', 'owner', 'retiredBy', 'approver', 'migration']
+function traceReasons(h, needle, annotations, fold = String) {
+  const n = fold(needle)
+  const hit = (v) => v != null && fold(v).includes(n)
+  const matched = []
+  for (const k of TRACE_FIELDS) if (hit(h[k])) matched.push(k)
+  for (const c of h.code || []) if (hit(c)) matched.push(`code ${c}`)
+  if (hit(h.proof)) matched.push(`proof ${h.proof}`)
+  for (const f of h.fixtures || []) if (hit(`${f.registry}:${f.spec}`)) matched.push(`fixture ${f.registry}:${f.spec}`)
+  for (const a of annotations) if (a.id === h.id && hit(a.where)) matched.push(`annotation ${a.where}`)
+  return matched
+}
+
 function trace(reg, q) {
-  const needle = String(q)
   const { found: annotations } = scanAnnotations(reg)
-  const hits = []
   const all = [
     ...reg.entries.map((e) => ({ ...e, state: 'live' })),
     ...reg.tombstones.map((t) => ({ ...t, state: 'retired' })),
   ]
-  for (const h of all) {
-    const matched = []
-    for (const k of ['id', 'what', 'replace', 'why']) if (h[k] && String(h[k]).includes(needle)) matched.push(k)
-    for (const c of h.code || []) if (String(c).includes(needle)) matched.push(`code ${c}`)
-    if (h.proof && String(h.proof).includes(needle)) matched.push(`proof ${h.proof}`)
-    for (const f of h.fixtures || []) if (`${f.registry}:${f.spec}`.includes(needle)) matched.push(`fixture ${f.registry}:${f.spec}`)
-    for (const a of annotations) if (a.id === h.id && a.where.includes(needle)) matched.push(`annotation ${a.where}`)
-    if (matched.length) hits.push({ ...h, matched })
-  }
+  const hits = all
+    .map((h) => ({ ...h, matched: traceReasons(h, q, annotations) }))
+    .filter((h) => h.matched.length)
   if (JSON_OUT) { console.log(JSON.stringify({ ok: true, matches: hits }, null, 2)); return }
-  if (!hits.length) { console.log(`backstruct trace: nothing knows "${q}" - which is not the same as it never existed, it means nobody wrote it down`); return }
+  if (!hits.length) {
+    // A case-mismatched query is the one miss the tool can explain: the record
+    // is there, the search is exact. Saying "nobody wrote it down" here would be
+    // false, and a false answer is the thing this verb exists to prevent.
+    const near = all.filter((h) => traceReasons(h, q, annotations, (v) => String(v).toLowerCase()).length)
+    if (near.length) console.log(`backstruct trace: nothing matches "${q}" - the search is case-sensitive; ignoring case it matches ${near.length} record(s): ${near.map((h) => h.id).join(', ')}`)
+    else console.log(`backstruct trace: nothing knows "${q}" - which is not the same as it never existed, it means nobody wrote it down`)
+    return
+  }
   for (const h of hits) {
     const line = `${h.state === 'retired' ? 'died' : 'live'} ${h.id}: ${h.what ?? '?'} -> ${h.replace ?? 'nothing'}${h.state === 'retired' ? ` (died ${h.died}, ${h.decision || 'no decision recorded'})` : ` until ${h.until}`}`
     console.log(`${line} [${h.matched.join(', ')}]`)
@@ -596,7 +662,10 @@ function retire(reg, id) {
 // text to render, never markup to run: one pipe would break a markdown cell and
 // one tag would run on the page.
 const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const cell = (v) => esc(v).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|')
+// A markdown cell: the pipes keep the table's shape, and the brackets keep a
+// `why` from turning into a link (or an image) on the rendered page. The HTML
+// renderer escapes for HTML and needs neither.
+const cell = (v) => esc(v).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').replace(/\[/g, '\\[').replace(/\]/g, '\\]')
 
 // A file where a directory belongs is the tree's shape, not a tool bug: the
 // message says which path is in the way instead of printing an errno.
@@ -629,18 +698,30 @@ ${dead || '| none | - | - | - | - | - |'}
 
 ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only superseded. If you are reading this because something you used has gone, the row above names what took its place and the version it left in.' : 'Nothing has been retired yet.'}
 `
+  const mdOut = flag('--md')
+  const htmlOut = flag('--html')
+  // The page is generated output, and the registry is the only copy of the
+  // ledger: `page --md back.json` used to overwrite it with a markdown table.
+  // The tool's own cache is off limits for the same reason - it is the tool's.
+  const cache = join(ROOT, '.backstruct')
+  const guard = (p) => {
+    const abs = resolve(p)
+    if (abs === resolve(REGISTRY)) die(`${relOf(abs)} is the registry - a generated page cannot overwrite the ledger`)
+    if (abs === cache || abs.startsWith(`${cache}${sep}`)) die(`${relOf(abs)} is inside ${relOf(cache)} - that directory is the tool's own cache`)
+  }
+  const mdPath = mdOut ? resolve(ROOT, mdOut) : null
+  const htmlPath = htmlOut ? resolve(ROOT, htmlOut) : null
+  if (mdPath) guard(mdPath)
+  if (htmlPath) guard(htmlPath)
+  if (mdPath && htmlPath && mdPath === htmlPath) die('--md and --html name the same file - one file cannot be both')
   const wrote = [relOf(join(dir, 'index.md'))]
   writeFileSync(join(dir, 'index.md'), body)
-  const mdOut = flag('--md')
-  if (mdOut) {
+  if (mdPath) {
     const front = `---\npermalink: back/\nlayout: default\ntitle: /back - carried and retired\ndescription: What ${reg.project} still carries for compatibility, and what it has retired. Generated from back.json by backstruct page - do not edit.\nnav_order: 3\n---\n\n`
-    const mdPath = resolve(ROOT, mdOut)
     mkdirOr(dirname(mdPath), 'the markdown page')
     writeFileSync(mdPath, front + body)
     wrote.push(relOf(mdPath))
   }
-  const htmlOut = flag('--html')
-  const htmlPath = htmlOut ? resolve(ROOT, htmlOut) : null
   if (htmlPath) wrote.push(relOf(htmlPath))
   const done = () => {
     if (JSON_OUT) { console.log(JSON.stringify({ ok: true, wrote, entries: reg.entries.length, tombstones: reg.tombstones.length }, null, 2)); return }
@@ -703,12 +784,22 @@ function fixtureReceipt() {
     if (e.code === 'ENOENT') return { fixtures: {} }
     die(`cannot read ${relOf(p)} (${e.code ?? e.message}) - the receipt is the evidence for the artifacts beside it`)
   }
-  try { return JSON.parse(raw) } catch (e) {
+  let parsed
+  try { parsed = JSON.parse(raw) } catch (e) {
     // An unreadable receipt is not an empty one: the prune below deletes every
     // artifact the receipt does not account for, so reading a corrupt file as
     // "nothing was ever materialized" would destroy the evidence silently.
     die(`${relOf(p)} is not valid JSON (${e.message}) - the receipt is the evidence for the artifacts beside it; repair or remove it by hand`)
   }
+  // A receipt names files in the cache beside it. One that points elsewhere is
+  // not this cache's receipt, and the prune would act on a directory it cannot
+  // account for.
+  const dir = FIXTURE_DIR()
+  for (const [key, rec] of Object.entries(parsed?.fixtures ?? {})) {
+    const file = typeof rec?.file === 'string' ? resolve(ROOT, rec.file) : null
+    if (!file || relative(dir, file).startsWith('..')) die(`${relOf(p)} names ${JSON.stringify(rec?.file)} for ${key}, which is not in ${relOf(dir)} - the receipt and the artifacts beside it are one record; repair or remove it by hand`)
+  }
+  return parsed
 }
 
 // A package manager's reason is never the first line it prints (a bare code)
@@ -737,6 +828,15 @@ function whyFailed(r, bin) {
 function fixtures(reg) {
   const dir = FIXTURE_DIR()
   mkdirOr(dir, 'the fixture cache')
+  // A prune is a delete, so the cache may only hold what this tool writes: the
+  // receipt and one `<id>--<registry>--<spec>` directory per fixture. Anything
+  // else means --dir pointed somewhere else, and `--dir .` would take the tree
+  // with it.
+  const ours = (name) => name === 'receipt.json' || /^[a-z][a-z0-9-]{2,40}--[A-Za-z0-9._-]+--/.test(name)
+  const foreign = readdirSync(dir).filter((n) => !ours(n))
+  if (foreign.length) {
+    usage(`${relOf(dir)} holds ${foreign.slice(0, 3).join(', ')}${foreign.length > 3 ? ', ...' : ''} - that is not a fixture cache, and the prune would delete it; point --dir at an empty directory or the one \`fixtures\` already wrote`)
+  }
   const receipt = fixtureReceipt()
   // A receipt for a fixture nobody declares any more is not evidence, it is junk
   // that keeps its directory alive. A declared fixture whose re-run failed keeps
@@ -755,26 +855,26 @@ function fixtures(reg) {
       // worked: a failed re-run must leave the artifact and receipt it already had,
       // and whatever the pack writes is the only thing that ends up in `target`.
       const staging = `${target}.staging`
+      // Every way out of this fixture removes its staging directory: a failed
+      // run leaves the artifact and receipt it already had, and nothing else.
+      const failed = (msg) => { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg }); rmSync(staging, { recursive: true, force: true }) }
       rmSync(staging, { recursive: true, force: true })
-      mkdirSync(staging, { recursive: true })
+      mkdirOr(staging, 'the fixture cache')
       const spec = String(f.spec ?? '')
-      if (!spec || spec.startsWith('-') || /\s/.test(spec)) {
-        findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag` })
-        continue
-      }
+      if (!spec || spec.startsWith('-') || /\s/.test(spec)) { failed(`fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag`); continue }
       const args = f.registry === 'npm' ? ['pack', '--pack-destination', staging, '--loglevel=error', '--', spec]
         : f.registry === 'pypi' ? ['download', '-d', staging, '--no-deps', '-q', spec]
         : null
-      if (!args) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
+      if (!args) { failed(`registry ${f.registry} is not supported yet (npm, pypi)`); continue }
       const bin = f.registry === 'npm' ? 'npm' : 'pip'
       // A fixture is a write verb: inheriting an ambient `npm publish --dry-run`
       // would turn materialization into a silent no-op.
       const env = { ...process.env }
       delete env.npm_config_dry_run
       const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', env })
-      if (r.status !== 0) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `cannot materialize ${f.registry}:${f.spec} - ${whyFailed(r, bin)}` }); continue }
+      if (r.status !== 0) { failed(`cannot materialize ${f.registry}:${f.spec} - ${whyFailed(r, bin)}`); continue }
       const file = readdirSync(staging).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x)).pop()
-      if (!file) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `${bin} produced nothing for ${f.spec}` }); rmSync(staging, { recursive: true, force: true }); continue }
+      if (!file) { failed(`${bin} produced nothing for ${f.spec}`); continue }
       const digest = createHash('sha256').update(readFileSync(join(staging, file))).digest('hex')
       rmSync(target, { recursive: true, force: true })
       renameSync(staging, target)
@@ -783,7 +883,7 @@ function fixtures(reg) {
       if (!JSON_OUT) console.log(`fixtures: ${e.id} <- ${f.registry}:${f.spec} (${file}, ${digest.slice(0, 12)})`)
     }
   }
-  const keep = new Set(Object.values(receipt.fixtures).map((r) => basename(dirname(resolve(ROOT, r.file)))))
+  const keep = new Set(Object.values(receipt.fixtures).map((r) => relative(dir, resolve(ROOT, r.file)).split(sep)[0]))
   for (const entry of readdirSync(dir)) if (entry !== 'receipt.json' && !keep.has(entry)) rmSync(join(dir, entry), { recursive: true, force: true })
   writeFileSync(join(dir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`)
   if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings, materialized: made }, null, 2)); return findings }
@@ -840,22 +940,30 @@ function release() {
   const discRel = flag('--discussions', 'docs/discussions')
   const findings = []
   const add = (gate, where, msg) => findings.push({ gate, where, msg })
-  let version = null
+  // The version is the manifest's, unless the caller names it: `--version` is
+  // documented for release, and CI knows the version it is releasing even when
+  // the manifest it reads is not this tree's.
+  const fromFlag = typeof flag('--version') === 'string' && flag('--version').trim() ? flag('--version').trim() : null
+  if (fromFlag && !new RegExp(`^${SEMVER_SRC}$`).test(fromFlag)) usage(`--version ${JSON.stringify(fromFlag)} is not a version - release compares a version with its notes, so the flag has to be one`)
+  let manifest = null
   let pkgErr = null
   try {
     const said = JSON.parse(readFileSync(join(ROOT, pkgRel), 'utf8')).version
-    version = typeof said === 'string' && said.trim() ? said.trim() : null
+    manifest = typeof said === 'string' && said.trim() ? said.trim() : null
   } catch (e) { pkgErr = e.message }
   // A manifest with no version leaves nothing to compare the notes against, and
   // an undefined version compares equal to nothing while reporting a pass.
   if (pkgErr) add('release-pkg', pkgRel, `cannot read a version from ${pkgRel} (${pkgErr}) - a release is a version with notes`)
-  else if (!version) add('release-pkg', pkgRel, `${pkgRel} names no version - a release is a version with notes, and there is nothing to check`)
+  else if (!manifest) add('release-pkg', pkgRel, `${pkgRel} names no version - a release is a version with notes, and there is nothing to check`)
+  if (fromFlag && manifest && fromFlag !== manifest) add('release-pkg', pkgRel, `--version says ${fromFlag}, ${pkgRel} says ${manifest} - a release is one version, and the flag and the manifest disagree`)
+  const version = fromFlag ?? manifest
+  const which = manifest === version ? `the package is ${version}` : `the version is ${version}`
   let cl = ''
   try { cl = readFileSync(join(ROOT, clRel), 'utf8') } catch { add('release-changelog', clRel, 'no changelog - a published version with no notes is a version nobody can trust or find') }
   if (cl) {
     const top = cl.match(new RegExp(`^##\\s*\\[?${SEMVER_SRC}\\]?\\s*-\\s*(\\d{4}-\\d{2}-\\d{2})`, 'm'))
     if (!top) add('release-changelog', clRel, 'no dated version heading (## [x.y.z] - YYYY-MM-DD)')
-    else if (version && top[1] !== version) add('release-changelog', clRel, `top heading is ${top[1]}, the package is ${version}`)
+    else if (version && top[1] !== version) add('release-changelog', clRel, `top heading is ${top[1]}, ${which}`)
     const un = cl.match(/^##\s*\[?Unreleased\]?\s*$/m)
     if (un) {
       const rest = cl.slice(un.index + un[0].length)
@@ -866,8 +974,9 @@ function release() {
   }
   if (version) {
     // `includes('v0.2.1')` would also match a post for v0.2.10, so the version
-    // is matched as a whole token.
-    const token = new RegExp(`v(?:${version.replace(/\./g, '\\.')}|${version.replace(/\./g, '-')})(?![0-9])`)
+    // is matched as a whole token - and v0.9.0 must not be satisfied by a post
+    // named for v0.9.0-rc.1, which is a different version.
+    const token = new RegExp(`v(?:${version.replace(/\./g, '\\.')}|${version.replace(/\./g, '-')})(?![0-9])(?!-(?=[0-9A-Za-z]))`)
     let hit = null
     try { hit = readdirSync(resolve(ROOT, discRel)).find((f) => token.test(f)) } catch { /* no dir */ }
     if (!hit) add('release-post', discRel, `no post for v${version} - every version gets an announcement`)
@@ -875,7 +984,7 @@ function release() {
       const body = readFileSync(join(resolve(ROOT, discRel), hit), 'utf8')
       const said = (body.match(new RegExp(`^version:\\s*["'\`]?v?${SEMVER_SRC}["'\`]?\\s*(?:#.*)?$`, 'm')) || [])[1]
       if (!said) add('release-post', `${discRel}/${hit}`, 'the post names no version in its frontmatter - a post that does not claim a version cannot be the announcement for one')
-      else if (said !== version) add('release-post', `${discRel}/${hit}`, `the post says ${said}, the package is ${version}`)
+      else if (said !== version) add('release-post', `${discRel}/${hit}`, `the post says ${said}, ${which}`)
     }
   }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return findings }
