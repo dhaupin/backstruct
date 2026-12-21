@@ -349,7 +349,11 @@ function walk(dir, out = []) {
   let entries
   try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return out }
   for (const e of entries) {
-    if (e.name === 'node_modules' || e.name === '.git') continue
+    // The tool's own cache is not the project's tree: a materialized fixture is
+    // a frozen copy of old code, so an annotation inside one is history, not a
+    // claim in this tree. `**` reaches it now that a trailing globstar matches
+    // files, which is why it is named here beside the two directories that were.
+    if (e.name === 'node_modules' || e.name === '.git' || e.name === '.backstruct') continue
     if (e.isSymbolicLink()) continue
     const full = join(dir, e.name)
     if (e.isDirectory()) walk(full, out)

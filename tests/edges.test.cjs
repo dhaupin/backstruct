@@ -788,3 +788,10 @@ test('two scan rules that match one file do not double the finding', () => {
   assert.equal(f.length, 1)
   assert.match(f[0].msg, /BACKSTRUCT: legacy-thing has no entry/)
 })
+
+test('the scan does not read the tool cache', () => {
+  const root = repo({ scan: [{ glob: '**', comment: '//' }], entries: [] },
+    { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n', '.backstruct/fixtures/one-thing--npm--pkg/index.mjs': '// BACKSTRUCT: ancient-thing\n' })
+  const f = JSON.parse(jrun(root, 'check').stdout).findings
+  assert.deepEqual(f.map((x) => x.where), ['lib/a.mjs:1'])
+})
