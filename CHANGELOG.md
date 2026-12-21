@@ -24,6 +24,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 
 ### Fixed
 
+- `plan` called a row an early death when the tree named no version at all: a tree with no `package.json` reads as `0.0.0` for the date comparison, which is not the tree saying it is at `0.0.0`. The row says the version is missing instead of claiming one nobody named.
 - A registry that named no `untilScheme` was silently read as `semver`. The two schemes parse the same string differently, so a calendar-date project that forgot the field had every date read by a rule it never chose - and an empty registry passed without the question being asked. The loader refuses it now, the way it refuses an unknown scheme; an omitted `entries` or `tombstones` still reads as an empty list, which has one reading.
 - The loader printed `spec 1 is not SPEC 1` for `spec: "1"` and `spec undefined is not SPEC 1` for a registry with no `spec` at all. The value is quoted, and a missing one is named.
 - A `code` location under `node_modules/` or `.git/` reported "no annotation in ...", although the annotation was there: the scan refuses to enter either directory, so the annotation is invisible. The finding says that now, the way the symlink case already did.

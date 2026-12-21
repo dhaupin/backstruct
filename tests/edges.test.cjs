@@ -682,3 +682,12 @@ test('a registry that names no untilScheme is refused, not read as semver', () =
   assert.equal(r.status, 2, r.stdout + r.stderr)
   assert.match(r.stderr, /no untilScheme - the registry has to say whether its dates are semver or calendar dates/)
 })
+
+test('plan does not call a missing version an early death', () => {
+  const root = repo({ entries: [entry()] })
+  const r = run(root, 'plan', '--json')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  const row = JSON.parse(r.stdout).entries[0]
+  assert.match(row.blocked, /not due - the tree names no version to compare/)
+  assert.doesNotMatch(row.blocked, /early death/)
+})

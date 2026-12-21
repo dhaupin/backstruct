@@ -525,6 +525,10 @@ function render(findings, evidencePath) {
 
 function plan(reg) {
   const { version } = gates(reg)
+  // A tree with no version reads as 0.0.0 for the date comparison, but that is
+  // not the tree saying it is at 0.0.0: "early death" would be a claim about a
+  // version nobody named, so the row says what is actually missing.
+  const { known: versionKnown } = projectVersionKnown()
   const rows = []
   for (const e of reg.entries) {
     const c = reg.untilScheme === 'date' ? (String(e.until) <= TODAY ? 1 : -1) : cmp(version, e.until)
@@ -535,7 +539,7 @@ function plan(reg) {
     const blockers = []
     if (!e.replace) blockers.push('no replace')
     if (proofLive) blockers.push('proof still runs')
-    if (!due && !e.decision) blockers.push(early ? `early death needs --decision (due ${e.until})` : 'not due')
+    if (!due && !e.decision) blockers.push(!versionKnown && reg.untilScheme !== 'date' ? 'not due - the tree names no version to compare' : early ? `early death needs --decision (due ${e.until})` : 'not due')
     rows.push({ id: e.id, kind: e.kind, until: e.until, due, proofLive, blocked: blockers.length ? blockers.join('; ') : null })
   }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: true, entries: rows }, null, 2)); return }
