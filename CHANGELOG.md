@@ -24,6 +24,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 
 ### Fixed
 
+- A `code` location under `node_modules/` or `.git/` reported "no annotation in ...", although the annotation was there: the scan refuses to enter either directory, so the annotation is invisible. The finding says that now, the way the symlink case already did.
 - A `rename` whose `what` or `replace` left the tree passed every gate: SPEC 1 section 3 says both are tree-relative paths, and `what: "/etc/passwd"` was rendered on the `/back` page as if it were a place in the repo. The loader refuses it now. The `artifact` row's `what` is a name, not a path - the shipped coreforge registry names "the 1.4-1.9 upgrade matrix" - so the SPEC and `docs/registry.md` say that instead of "the frozen fixture path".
 - `release` ignored `--version`, which `docs/cli.md` and `--help` both name for it: the version came from `package.json` only, so `release --version 0.9.0` in CI checked the manifest's version and said nothing about the flag. The flag names the version being released now, a disagreement between the flag and the manifest is a finding, and a `--version` that is not a version is usage.
 - A prerelease announcement stood in for the release: the post for `v0.9.0` was satisfied by `v0.9.0-rc.1.md`, because the version token only refused a following digit. A post named for a prerelease is a post for a different version.

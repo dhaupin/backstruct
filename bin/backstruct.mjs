@@ -417,6 +417,9 @@ function gates(reg) {
       // The scan walks real files and refuses to follow links, so an annotation
       // behind one is invisible. Say that instead of "no annotation here".
       if (lstatSync(path).isSymbolicLink()) { add('back-code', at, `code location ${loc} is a symlink - the scan does not follow links, so name the file it points at`); continue }
+      // Same reasoning for the two directories the scan refuses to enter: an
+      // annotation there is invisible, and the file may well carry one.
+      if (/(^|\/)(node_modules|\.git)\//.test(rel)) { add('back-code', at, `code location ${loc} is under ${rel.split('/').find((p) => p === 'node_modules' || p === '.git')}/ - the scan does not enter it, so nothing there can be evidence`); continue }
       // A directory entry owns everything under it, and the registry's scan
       // globs need not cover it (a shell script is not a module) - so look
       // there directly instead of consulting the glob scan.

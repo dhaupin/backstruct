@@ -655,3 +655,10 @@ test('a rename names two places in the tree, not a path on the machine', () => {
   assert.equal(r2.status, 2, r2.stdout + r2.stderr)
   assert.match(r2.stderr, /replace "\.\.\/outside\.md" is not a tree-relative path/)
 })
+
+test('a code location under node_modules says why nothing there is evidence', () => {
+  const root = repo({ entries: [entry({ code: ['node_modules/dep/a.mjs'] })] }, { ...tree, 'node_modules/dep/a.mjs': '// BACKSTRUCT: legacy-thing\n' })
+  const r = run(root, 'check')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout + r.stderr, /is under node_modules\/ - the scan does not enter it/)
+})
