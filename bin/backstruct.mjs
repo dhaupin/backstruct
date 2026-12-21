@@ -868,22 +868,30 @@ function release() {
   const discRel = flag('--discussions', 'docs/discussions')
   const findings = []
   const add = (gate, where, msg) => findings.push({ gate, where, msg })
-  let version = null
+  // The version is the manifest's, unless the caller names it: `--version` is
+  // documented for release, and CI knows the version it is releasing even when
+  // the manifest it reads is not this tree's.
+  const fromFlag = typeof flag('--version') === 'string' && flag('--version').trim() ? flag('--version').trim() : null
+  if (fromFlag && !new RegExp(`^${SEMVER_SRC}$`).test(fromFlag)) usage(`--version ${JSON.stringify(fromFlag)} is not a version - release compares a version with its notes, so the flag has to be one`)
+  let manifest = null
   let pkgErr = null
   try {
     const said = JSON.parse(readFileSync(join(ROOT, pkgRel), 'utf8')).version
-    version = typeof said === 'string' && said.trim() ? said.trim() : null
+    manifest = typeof said === 'string' && said.trim() ? said.trim() : null
   } catch (e) { pkgErr = e.message }
   // A manifest with no version leaves nothing to compare the notes against, and
   // an undefined version compares equal to nothing while reporting a pass.
   if (pkgErr) add('release-pkg', pkgRel, `cannot read a version from ${pkgRel} (${pkgErr}) - a release is a version with notes`)
-  else if (!version) add('release-pkg', pkgRel, `${pkgRel} names no version - a release is a version with notes, and there is nothing to check`)
+  else if (!manifest) add('release-pkg', pkgRel, `${pkgRel} names no version - a release is a version with notes, and there is nothing to check`)
+  if (fromFlag && manifest && fromFlag !== manifest) add('release-pkg', pkgRel, `--version says ${fromFlag}, ${pkgRel} says ${manifest} - a release is one version, and the flag and the manifest disagree`)
+  const version = fromFlag ?? manifest
+  const which = manifest === version ? `the package is ${version}` : `the version is ${version}`
   let cl = ''
   try { cl = readFileSync(join(ROOT, clRel), 'utf8') } catch { add('release-changelog', clRel, 'no changelog - a published version with no notes is a version nobody can trust or find') }
   if (cl) {
     const top = cl.match(new RegExp(`^##\\s*\\[?${SEMVER_SRC}\\]?\\s*-\\s*(\\d{4}-\\d{2}-\\d{2})`, 'm'))
     if (!top) add('release-changelog', clRel, 'no dated version heading (## [x.y.z] - YYYY-MM-DD)')
-    else if (version && top[1] !== version) add('release-changelog', clRel, `top heading is ${top[1]}, the package is ${version}`)
+    else if (version && top[1] !== version) add('release-changelog', clRel, `top heading is ${top[1]}, ${which}`)
     const un = cl.match(/^##\s*\[?Unreleased\]?\s*$/m)
     if (un) {
       const rest = cl.slice(un.index + un[0].length)
@@ -894,8 +902,9 @@ function release() {
   }
   if (version) {
     // `includes('v0.2.1')` would also match a post for v0.2.10, so the version
-    // is matched as a whole token.
-    const token = new RegExp(`v(?:${version.replace(/\./g, '\\.')}|${version.replace(/\./g, '-')})(?![0-9])`)
+    // is matched as a whole token - and v0.9.0 must not be satisfied by a post
+    // named for v0.9.0-rc.1, which is a different version.
+    const token = new RegExp(`v(?:${version.replace(/\./g, '\\.')}|${version.replace(/\./g, '-')})(?![0-9])(?!-(?=[0-9A-Za-z]))`)
     let hit = null
     try { hit = readdirSync(resolve(ROOT, discRel)).find((f) => token.test(f)) } catch { /* no dir */ }
     if (!hit) add('release-post', discRel, `no post for v${version} - every version gets an announcement`)
@@ -903,7 +912,7 @@ function release() {
       const body = readFileSync(join(resolve(ROOT, discRel), hit), 'utf8')
       const said = (body.match(new RegExp(`^version:\\s*["'\`]?v?${SEMVER_SRC}["'\`]?\\s*(?:#.*)?$`, 'm')) || [])[1]
       if (!said) add('release-post', `${discRel}/${hit}`, 'the post names no version in its frontmatter - a post that does not claim a version cannot be the announcement for one')
-      else if (said !== version) add('release-post', `${discRel}/${hit}`, `the post says ${said}, the package is ${version}`)
+      else if (said !== version) add('release-post', `${discRel}/${hit}`, `the post says ${said}, ${which}`)
     }
   }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return findings }
