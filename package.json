@@ -48,6 +48,7 @@
     "update": "coreforge update",
     "update:check": "coreforge update --check",
     "lint:packs": "packstruct lint packs/",
+    "lint:relations": "node packs/public/backstruct-relations/lint.mjs",
     "prepublishOnly": "npm test && npm run sync:check",
     "build:web": "npm run build --prefix web",
     "build:verify": "coreforge build --verify",
@@ -56,6 +57,7 @@
   "devDependencies": {
     "coreforge": "1.9.0",
     "packstruct": "1.1.5",
-    "poststruct": "1.6.1"
+    "poststruct": "1.6.1",
+    "tresridge": "1.2.0"
   }
 }

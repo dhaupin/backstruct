@@ -1,6 +1,6 @@
 # packs/ - the extension-surface directory
 
-This directory is the shell's slot for **packs**: optional, self-contained extension bundles that adopters (or you) drop in to teach a host new behaviors. It ships EMPTY on purpose - the `packs/` contract is a family spec, not shell content.
+This directory is the shell's slot for **packs**: optional, self-contained extension bundles that adopters (or you) drop in to teach a host new behaviors. The `packs/` contract is a family spec, not shell content - the shell shipped the slot empty, and this repo now keeps one pack of its own in it, `public/backstruct-relations` (a tresridge pack; see its README).
 
 ## The shape (the 30-second version)
 
@@ -22,6 +22,7 @@ packs/local/<pack-name>/      gitignored, private packs (same semantics,
 - **dhaupin/crashtest** is the `scenario`-profile reference implementation: its loaders execute hostile scenarios in-process against a fake transport (the fake transport IS the product - zero sockets), and its docs + packs (`packs/public/*/pack.json`) double as the real-world corpus packstruct lints against.
 - **dhaupin/poststruct** is the `check`-profile sibling: declarative, pure-reading verifiers over files on disk. It is queued on the same SPEC; its birth thread reserves its column in the shared refusal matrix.
 - **dhaupin/eyestruct** is the `check`-profile capture lane: it loads `eye-shapes` / `eye-text-leg` / `eye-ci-gate` through the same pinned SPEC, conformance-checked at load, so its `implements: packstruct@1` pin is verifiable rather than honorary.
+- **dhaupin/tresridge** is the relation lint: one edge grammar and one resolution contract, so a directory of records becomes a declared graph. This repo's `public/backstruct-relations` pack is the backstruct side of it - the cross-record law `check` does not run - and `npm run lint:relations` projects `back.json` into the tree tresridge reads (derived per run, never committed). The interop law holds: tresridge is invoked, never imported by `bin/`, so the published tool still has zero runtime dependencies.
 - **dhaupin/govstruct** is the govern arm: it holds `registry.v1.json` and `members/<id>.json` - the family roster this rig's site half is a member of. It lints its own pack battery through the same SPEC and publishes the per-member conformance status the family reads.
 
 The two forges compose a member's two halves and are not arms themselves: **coreforge** (the shell's rig) rigs the site half, **monoforge** stamps the repo half, and **railyard** composes them.

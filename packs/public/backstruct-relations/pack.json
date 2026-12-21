@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "backstruct-relations",
+  "description": "The cross-record law a backstruct registry implies but `check` does not enforce: one proof cannot stand for two claims, one decision cannot close two tombstones, a rename cannot rename a thing to itself, and a deprecation cannot predate the arrival of what it deprecates.",
+  "version": "0.1.0",
+  "entry": "index.mjs",
+  "implements": "packstruct@1",
+  "requires": ["tres-tree"],
+  "armedCoverage": "test/fixtures/run.mjs",
+  "adds": [
+    "backstruct/proof-shared",
+    "backstruct/decision-shared",
+    "backstruct/replace-equals-what",
+    "backstruct/deprecated-before-since"
+  ],
+  "vocabulary": "refusals.json"
+}

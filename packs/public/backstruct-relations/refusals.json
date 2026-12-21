@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "what": "The codes this pack adds to the vocabulary tresridge hands the lint. A pack code that is not here is refused as unknown-rule.",
+  "codes": [
+    {
+      "code": "backstruct/proof-shared",
+      "severity": "warning",
+      "section": "profile",
+      "detail": "two records name the same proof file, so one proof stands for two claims"
+    },
+    {
+      "code": "backstruct/decision-shared",
+      "severity": "warning",
+      "section": "profile",
+      "detail": "two tombstones carry the same decision link, so one argument closes two deaths"
+    },
+    {
+      "code": "backstruct/replace-equals-what",
+      "severity": "violation",
+      "section": "profile",
+      "detail": "replace names the same thing as what, so the entry declares a rename to itself"
+    },
+    {
+      "code": "backstruct/deprecated-before-since",
+      "severity": "violation",
+      "section": "profile",
+      "detail": "deprecatedIn is earlier than since, so the record was deprecated before it arrived"
+    }
+  ]
+}
