@@ -98,4 +98,4 @@ Do not try to inventory the whole tree. Add one entry per release, starting with
 
 A registry of three honest entries is worth more than a `DEPRECATED.md` with forty, because the three are checked on every push and the forty are checked by nobody.
 
-The rest of the story is [the life of an entry](https://docs.creadev.org/backstruct/start/): one flag from carried to tombstoned, with the output of every command. Or start from [why backstruct exists](/why/), and read [the registry file](https://docs.creadev.org/backstruct/registry/) for the field-by-field reference.
+The rest of the story is [the life of an entry](https://docs.creadev.org/backstruct/start/): one flag from carried to tombstoned, with the output of every command. Or start from [why backstruct exists](/why/), read [the registry file](https://docs.creadev.org/backstruct/registry/) for the field-by-field reference, and take the shapes around it from [the recipes](https://docs.creadev.org/backstruct/recipes/): a moved path, a moved key, an aliased value, and a code claim.
