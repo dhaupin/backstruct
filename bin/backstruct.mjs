@@ -515,7 +515,14 @@ function plan(reg) {
   if (JSON_OUT) { console.log(JSON.stringify({ ok: true, entries: rows }, null, 2)); return }
   const ready = rows.filter((r) => r.due && !r.blocked)
   console.log(`backstruct plan: ${ready.length} retirable now, ${rows.length - ready.length} carried`)
-  for (const r of rows) console.log(`  ${r.blocked ? 'carried ' : 'RETIRE  '} ${r.id.padEnd(18)} ${r.kind.padEnd(9)} until ${String(r.until).padEnd(9)}${r.blocked ? ` - ${r.blocked}` : ''}`)
+  const width = Math.max(4, ...rows.map((r) => r.id.length))
+  for (const r of rows) {
+    // A carried row says why, and a row is only RETIRE when both are true: a
+    // date that has not arrived is not a blocker retire would raise, but it is
+    // still the reason the row is not retirable.
+    const why = r.blocked ?? (r.due ? null : 'not due yet')
+    console.log(`  ${r.due && !r.blocked ? 'RETIRE  ' : 'carried '} ${r.id.padEnd(width)} ${r.kind.padEnd(9)} until ${String(r.until).padEnd(9)}${why ? ` - ${why}` : ''}`)
+  }
 }
 
 // "Who still touches this" is not only the id: a path, a proof, a fixture spec,

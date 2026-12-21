@@ -611,3 +611,24 @@ test('an unknown id is answered before the missing version it would also need', 
   const ok = run(root, 'retire', 'legacy-thing')
   assert.match(ok.stderr, /needs --version/, 'a real id still asks for the version')
 })
+
+test('a row says RETIRE only when the date has passed and nothing blocks it', () => {
+  // Nothing blocks this one - the decision is recorded, the proof is gone - but
+  // the date has not arrived, so the headline counts it as carried and the row
+  // must agree with the headline.
+  const root = repo({ entries: [entry({ until: '9.9.9', decision: 'ADR-1', proof: 'lib/gone.test.cjs' })] })
+  const r = raw('plan', '--root', root, '--version', '2.0.0')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /^backstruct plan: 0 retirable now, 1 carried$/m)
+  assert.match(r.stdout, /^ {2}carried +legacy-thing/m)
+  assert.doesNotMatch(r.stdout, /RETIRE/)
+  assert.match(r.stdout, /not due yet/)
+})
+
+test('a due entry with no proof left is listed as retirable, and counted', () => {
+  const root = repo({ entries: [entry({ proof: 'lib/gone.test.cjs' })] })
+  const r = raw('plan', '--root', root, '--version', '2.0.0')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /^backstruct plan: 1 retirable now, 0 carried$/m)
+  assert.match(r.stdout, /^ {2}RETIRE +legacy-thing/m)
+})

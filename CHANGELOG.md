@@ -23,6 +23,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 
 ### Fixed
 
+- `plan` contradicted itself on one screen. A row was labelled `RETIRE` whenever nothing blocked it, while the headline counted only rows that were also due - so an entry with a recorded decision, no proof and a date in the future printed `RETIRE` under `0 retirable now, 1 carried`. A row is `RETIRE` only when both are true, and a carried row that is waiting on its date says `not due yet` instead of saying nothing.
 - A fixture that could not be materialized reported npm's stack frame instead of its sentence: the offline message was `cannot materialize npm:left-pad@1.3.0 - at ClientRequest.<anonymous> (/usr/local/lib/node_modules/npm/...)`. It is the registry's own line now (`FetchError: request to ... failed, reason: connect ECONNREFUSED ...`), and a missing binary reads `npm is not on PATH` instead of `spawnSync npm ENOENT`.
 - A `fixtures` finding named its record `old-pkg` where every other finding names it `back.json:old-pkg`, so a consumer joining findings by `where` missed them.
 - `drift` called a stone from a sibling branch "agrees with". The count came from `git rev-list --count <stone>..HEAD`, which counts the commits HEAD has that the stone does not - and on a diverged branch that is a small number under the default `--max-behind`, so a state doc describing a different line of history passed. A stone's commit must now be an ancestor of HEAD; one that is not is a finding that says it describes a different line of history.
