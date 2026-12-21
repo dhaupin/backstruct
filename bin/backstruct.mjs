@@ -190,6 +190,11 @@ function shape(reg) {
     if (!/^[A-Za-z0-9._*/-]+$/.test(glob)) bad(`scan[${i}] glob "${glob}" uses characters this engine does not read - it understands * and ** only, so ${JSON.stringify(glob)} would match nothing`)
     if (glob.startsWith('/') || glob.split('/').includes('..') || glob.split('/').includes('')) bad(`scan[${i}] glob "${glob}" is not a path inside the tree`)
     if (glob.split('/').some((s2) => s2.includes('**') && s2 !== '**')) bad(`scan[${i}] glob "${glob}" has ** inside a segment - ** is a segment of its own`)
+    // The scan never enters these, so a glob naming one of them is a rule that
+    // matches nothing - the same dead rule the empty-segment and ** checks
+    // refuse, one directory over.
+    const skipped = glob.split('/').find((s2) => s2 === 'node_modules' || s2 === '.git' || s2 === '.backstruct')
+    if (skipped) bad(`scan[${i}] glob "${glob}" names ${skipped}, which the scan never enters - a rule that matches nothing is a scan that never happens`)
   })
   const seen = new Set()
   reg.entries.forEach((e, i) => {
