@@ -134,7 +134,7 @@ Three forms, all required where they apply:
   "since": "1.0.0",              // the dates the entry claimed when it died,
   "until": "2.0.0",              // kept so back-order can judge `died`
   "died": "2.0.0",               // the version that removed it, never a range
-  "decision": "dhaupin/coreforge#412",
+  "decision": "your-org/your-repo#412",
   "retiredBy": "@dhaupin",
   "proof": "runs/receipts/2026-12-19T22-10-profile-flag.json",
   "why": "one minor of warning was enough; no tree in the matrix used it"

@@ -125,7 +125,7 @@ A retired entry moves to `tombstones`, with the version it died in and the thing
   "since": "1.10.0",
   "until": "2.0.0",
   "died": "2.0.0",
-  "decision": "dhaupin/backstruct#412",
+  "decision": "your-org/your-repo#412",
   "retiredBy": "@dhaupin",
   "approver": "@reviewer",
   "proof": "runs/receipts/2026-12-19T22-10-profile-flag.json",

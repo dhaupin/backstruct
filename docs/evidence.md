@@ -50,7 +50,7 @@ The decision field is the record; the diff of `back.json` is the audit trail. A 
 A solo repo is lean by default: `retire` records the owner as `retiredBy` and moves on. A team turns the rule on by passing `--approver <who>`:
 
 ```bash
-backstruct retire profile-flag --version 2.0.0 --decision dhaupin/backstruct#412 --approver @reviewer
+backstruct retire profile-flag --version 2.0.0 --decision your-org/your-repo#412 --approver @reviewer
 ```
 
 The verb refuses when the approver and the owner are the same person, and the tombstone records both names. That is the check an auditor actually looks for: the person who decided to remove something is not the only person who agreed.
