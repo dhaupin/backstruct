@@ -39,6 +39,7 @@ It will not delete your legacy for you, and it will not decide what is safe to r
 
 - [Why backstruct exists](/backstruct/why/): the receipt from a real audit, and why a registry beats a DEPRECATED.md.
 - [What it is](/backstruct/what/): the registry, the annotation, the gates, the verbs, the tombstone.
+- [The life of an entry](/backstruct/start/): one flag from carried to tombstoned, with the output of every command.
 - [The registry file](/backstruct/registry/): the field-by-field reference and the seven kinds.
 - [The gates](/backstruct/gates/): every refusal and the message it prints.
 - [Evidence and tombstones](/backstruct/evidence/): receipts, decisions, separation of duties, and the audit bundle.
