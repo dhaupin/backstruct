@@ -128,7 +128,7 @@ A retired entry moves to `tombstones`, with the version it died in and the thing
 }
 ```
 
-A tombstone is append-only, has no `until` because it is already dead, and `plan` never lists it. `retire` is the only writer. [Evidence and tombstones](/backstruct/evidence/) covers the three forms a tombstone takes and the rules that keep it trustworthy.
+A tombstone is append-only, and `plan` never lists it. It keeps the `since`/`until` the entry claimed when it died, so `back-order` can judge an early death; those are a record, not a deadline. `retire` is the only writer. [Evidence and tombstones](/backstruct/evidence/) covers the three forms a tombstone takes and the rules that keep it trustworthy.
 
 ## A real registry
 

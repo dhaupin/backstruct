@@ -89,7 +89,7 @@ The rules that keep a tombstone trustworthy:
 - It is append-only. A tombstone is never edited, only superseded by a later one.
 - It names the `died` version and the `replace`, and the gate refuses one that cannot.
 - `trace <old name>` finds it, because the whole point is that the old name still answers "what happened to me".
-- It is not an entry. It has no `until`, because it is already dead, and `plan` never lists it.
+- It is not an entry. `plan` never lists it, and its `since`/`until` are the dates the entry claimed when it died - kept so `back-order` can judge whether `died` came early, not a deadline, because the thing is already gone.
 
 ## Traceability of a version
 

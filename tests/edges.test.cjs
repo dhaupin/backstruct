@@ -208,6 +208,15 @@ test('a hand-written tombstone that died early with no decision fails back-order
   assert.match(JSON.stringify(findings(root)), /back-order.*retired at 1\.9\.0 before its until 2\.0\.0/)
 })
 
+test('a tombstone date the scheme cannot read is a finding, not a silent skip', () => {
+  const tomb = { kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', died: '2.0.0', decision: null, retiredBy: '@x' }
+  const root = repo({ entries: [], tombstones: [{ ...tomb, id: 'gone-one', until: 'banana' }, { ...tomb, id: 'gone-two', since: 'apple' }] }, {})
+  const found = findings(root)
+  assert.deepEqual(found.map((f) => f.gate), ['back-tombstone', 'back-tombstone'], JSON.stringify(found))
+  assert.match(found[0].msg, /^until "banana" is not a semver/)
+  assert.match(found[1].msg, /^since "apple" is not a semver/)
+})
+
 test('retire leaves no temp file behind and the registry still parses', () => {
   const root = repo({ entries: [entry({ proof: 'lib/missing.test.cjs' })] })
   assert.equal(run(root, 'retire', 'legacy-thing', '--version', '2.0.0').status, 0)

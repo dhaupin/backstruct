@@ -420,6 +420,11 @@ function gates(reg) {
     if (!t.died) add('back-tombstone', at, 'no died version')
     else if (!inScheme(reg.untilScheme, t.died)) add('back-tombstone', at, `died "${t.died}" is not a ${reg.untilScheme} - a tombstone whose date cannot be read cannot be ordered or compared`)
     if (!t.what) add('back-tombstone', at, 'no what - a tombstone has to name the thing that died')
+    // A date the scheme cannot read is a finding, not a comparison that quietly
+    // does not happen: the tombstone would look dated and judge nothing.
+    for (const field of ['since', 'until']) {
+      if (t[field] && !inScheme(reg.untilScheme, t[field])) add('back-tombstone', at, `${field} "${t[field]}" is not a ${reg.untilScheme} - a tombstone whose date cannot be read cannot be ordered or compared`)
+    }
     if (t.since && t.died && inScheme(reg.untilScheme, t.since) && inScheme(reg.untilScheme, t.died)) {
       const c = order(reg.untilScheme, t.died, t.since)
       if (c !== null && c < 0) add('back-tombstone', at, `died ${t.died} is before since ${t.since} - a thing cannot die before it was carried, and a reader would date its life wrong`)
@@ -516,8 +521,11 @@ function retire(reg, id) {
   // A torn registry loses the whole ledger, so the new one lands in one rename.
   const target = existsSync(REGISTRY) && lstatSync(REGISTRY).isSymbolicLink() ? realpathSync(REGISTRY) : REGISTRY
   const tmp = `${target}.tmp-${process.pid}`
+  // A retire is a two-record edit to a file a person maintains, so the file
+  // keeps the indent it already uses: rewriting every line buries the change.
+  const indent = (existsSync(target) ? readFileSync(target, 'utf8').match(/^([ \t]+)"/m) : null)?.[1] ?? '  '
   try {
-    writeFileSync(tmp, `${JSON.stringify(reg, null, 2)}\n`)
+    writeFileSync(tmp, `${JSON.stringify(reg, null, indent)}\n`)
     renameSync(tmp, target)
   } catch (err) {
     if (existsSync(tmp)) unlinkSync(tmp)

@@ -112,7 +112,7 @@ A retirement is the moment the record matters most, so it leaves three marks:
 2. A one-line comment where the code was: `BACKSTRUCT-TOMBSTONE: profile-flag -> --preset, died 2.0.0`.
 3. A stub at the old URL when the retired thing was a surface: the old permalink, one sentence, and a link to the replacement.
 
-A tombstone is append-only, has no `until` because it is already dead, and `plan` never lists it. [Evidence and tombstones](https://docs.creadev.org/backstruct/evidence/) is the long form.
+A tombstone is append-only, and `plan` never lists it. It keeps the `since`/`until` the entry claimed when it died, so `back-order` can judge an early death; those are a record, not a deadline. [Evidence and tombstones](https://docs.creadev.org/backstruct/evidence/) is the long form.
 
 ## What it needs from you
 

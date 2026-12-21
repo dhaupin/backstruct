@@ -131,6 +131,8 @@ Three forms, all required where they apply:
   "kind": "surface",
   "what": "--profile <name>",
   "replace": "--preset <name>",
+  "since": "1.0.0",              // the dates the entry claimed when it died,
+  "until": "2.0.0",              // kept so back-order can judge `died`
   "died": "2.0.0",               // the version that removed it, never a range
   "decision": "dhaupin/coreforge#412",
   "retiredBy": "@dhaupin",
@@ -143,7 +145,7 @@ Three forms, all required where they apply:
 
 3. **Surface tombstone** (where a URL or a name was). A `rename` or an `alias` whose old name is still served is already a tombstone with a redirect. When the old name is no longer served, the docs page it pointed at keeps a stub: the old permalink, one sentence, and a link to the replacement. A 404 is a tombstone with the inscription sanded off.
 
-Rules: a tombstone is **append-only** (a tombstone is never edited, only superseded by a later one), it MUST name the `died` version and the `replace`, and `trace <old name>` MUST find it - the whole point is that the old name still answers "what happened to me". A tombstone is not an entry: it has no `until`, because it is already dead, and `plan` never lists it.
+Rules: a tombstone is **append-only** (a tombstone is never edited, only superseded by a later one), it MUST name the `died` version and the `replace`, and `trace <old name>` MUST find it - the whole point is that the old name still answers "what happened to me". A tombstone is not an entry: `plan` never lists it, and its `since`/`until` are the dates the entry claimed at the moment it died - kept so `back-order` can judge whether `died` came early, and read in the project's scheme like every other date, not a deadline, because the thing is already gone.
 
 The two comment forms are not interchangeable, and `back-code` enforces the difference: a live `BACKSTRUCT:` annotation on a retired id fails (a shim that outlives its entry is the permanent second name this spec exists to prevent), and a `BACKSTRUCT-TOMBSTONE:` annotation on a live id fails as well.
 
