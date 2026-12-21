@@ -45,9 +45,19 @@ function parseArgv(tokens) {
       const hint = positional[0] === 'trace' ? `; a name from the registry that begins with -- goes after the separator: backstruct trace -- ${name}` : ''
       usage(`unknown flag ${name} - \`backstruct --help\` lists the flags${hint}`)
     }
-    if (eq > 0) { flags.set(name, token.slice(eq + 1)); continue }
+    // An empty value is an unset variable in the caller's shell, not a request:
+    // `--root ""` resolved to the working directory and judged a tree nobody
+    // named, and `--approver ""` recorded no approver while the caller believed
+    // they had signed. Both used to be silent.
+    if (eq > 0) {
+      const inline = token.slice(eq + 1)
+      if (!inline) usage(`${name} needs a value, and "" is not one - an empty value is an unset variable, not a request`)
+      flags.set(name, inline)
+      continue
+    }
     const value = tokens[i + 1]
     if (value === undefined || value.startsWith('--')) usage(`${name} needs a value`)
+    if (value === '') usage(`${name} needs a value, and "" is not one - an empty value is an unset variable, not a request`)
     flags.set(name, value)
     i += 1
   }
