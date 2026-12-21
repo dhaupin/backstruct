@@ -4,6 +4,26 @@
 
 The point is not to keep legacy alive. It is to make legacy **findable, provable and finite**: every entry names its replacement (or records that there is none), a proof, and the date it dies. A passed date fails the build; moving that date later needs a recorded decision.
 
+A record is a JSON object with a date, a replacement, a proof, and an owner:
+
+```json
+{
+  "id": "quiet-flag",
+  "kind": "surface",
+  "what": "--quiet",
+  "replace": "--silent",
+  "since": "1.0.0",
+  "until": "2.0.0",
+  "deprecatedIn": "1.4.0",
+  "why": "one spelling for one idea",
+  "proof": "proofs/quiet-flag.mjs",
+  "code": ["bin/acme.mjs:88"],
+  "owner": "@you"
+}
+```
+
+The code carries one line where the claim lives - `// BACKSTRUCT: quiet-flag` - and the gate refuses either half without the other: an entry with no annotation, or an annotation with no entry. When the flag dies, `retire` moves the record to a tombstone naming the version it died in and the decision that killed it, so the next person finds an answer instead of a 404.
+
 | | |
 | --- | --- |
 | **[SPEC.md](https://github.com/dhaupin/backstruct/blob/main/SPEC.md)** | SPEC 1, normative: the registry grammar, the seven kinds, the seven gates, the verb contract, the evidence model |
@@ -43,7 +63,7 @@ Retirement leaves a **tombstone** at the site of the removal - a registry record
 
 Traceability is files, not a service: entries are records, `fixtures` writes run receipts, `retire` appends to an append-only history, `check --evidence <dir>` writes an audit bundle with sha256 digests, and a release that retires something names it in the changelog. That is the ISO/enterprise half, and it needs no database - see SPEC 1 section 7.
 
-Status: **implemented, v1.0.0.** `bin/backstruct.mjs` - one file, no dependencies - runs the seven gates, `plan`, `trace`, `fixtures`, `retire` (which writes a tombstone), `page` (which generates the human `/back` surface), `check --evidence` (which writes an offline-verifiable audit bundle), and the two receipt verbs, `drift` and `release` - five registry verbs and three surface verbs. The SPEC is the contract; the code is the proof that the contract is executable.
+Status: **implemented, v1.0.0.** `bin/backstruct.mjs` - one file, no dependencies - runs the seven gates, `plan`, `trace`, `fixtures`, `retire` (which writes a tombstone), `page` (which generates the human `/back` surface), `check --evidence` (which writes an offline-verifiable audit bundle), and the two receipt verbs, `drift` and `release` - five registry verbs and three surface verbs. The SPEC is the contract; the code is the proof that the contract is executable. The repo also ships a [tresridge](https://github.com/dhaupin/tresridge) pack, `packs/public/backstruct-relations`, which lints the cross-record law `check` does not run (one proof standing for two claims, a decision closing two tombstones); it is a CI lane and a devDependency, not part of the published tool, which still installs with nothing.
 
 ```bash
 node bin/backstruct.mjs check --root /path/to/project --registry /path/to/back.json --version 1.9.0
@@ -55,4 +75,4 @@ node bin/backstruct.mjs check --evidence evidence/  # registry + receipts + repo
 node bin/backstruct.mjs drift --root ... --state STATE.md --max-behind 25   # does the stone still describe this tree?
 ```
 
-The docs live at https://docs.creadev.org/backstruct/, and this repo's own registry is the `/back` page there: no entries today, and one tombstone - a docs page rename that the shell took back, recorded with its decision and its version.
+The docs live at https://docs.creadev.org/backstruct/. If you read one page, read [the life of an entry](https://docs.creadev.org/backstruct/start/): one flag from carried to tombstoned, with the output of every command, including the refusal that catches a deadline that passed with no decision. This repo's own registry is the `/back` page there: no entries today, and one tombstone - a docs page rename that the shell took back, recorded with its decision and its version.
