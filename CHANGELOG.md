@@ -24,6 +24,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 
 ### Fixed
 
+- Four worked examples cited `dhaupin/coreforge#412` and `dhaupin/backstruct#412` as a retirement `decision`, and neither issue exists. A decision is a receipt, so the example now reads `your-org/your-repo#412`: the shape a reader copies, with nothing that resolves to a 404.
 - A `scan` glob under `node_modules`, `.git` or `.backstruct` was accepted and matched nothing, because the scan never enters those directories. It is the same dead rule the empty-segment and `**` checks already refuse, one directory over: the loader names the directory now.
 - The `check` receipt said "every entry has a date, a code claim, and a proof", and `docs/registry.md` marked `code` as required. SPEC section 2 does not require it (only a `shim` does), so an entry that named no location passed while the receipt claimed a code claim it did not have. The table says what the SPEC says, and the receipt says what is true either way: every entry has a date and a proof, and every code claim matches the tree.
 - The scan walked the tool's own cache. `.backstruct/` was not skipped the way `node_modules` and `.git` are, so a broad rule read the materialized fixtures - frozen copies of old code, whose annotations are history rather than claims in this tree - and could report them as undeclared. Reachable now that a trailing `**` matches files.
