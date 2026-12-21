@@ -3,7 +3,7 @@
 // seven gates, five registry verbs, and three surface verbs (page, drift, release). No
 // dependencies: the whole tool is this file plus node:fs. See SPEC.md.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync } from 'node:fs'
-import { join, resolve, dirname, relative, sep, basename, isAbsolute } from 'node:path'
+import { join, resolve, dirname, relative, sep, isAbsolute } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 
