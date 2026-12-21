@@ -267,3 +267,10 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - 1.0.1 opened the way 1.0.0 was: package.json, both lockfiles and `web/package.json` at 1.0.1, a dated changelog section, `docs/discussions/announcing-v1.0.1.md`, and the index row reading `staged - not on npm yet` until the cut.
 - The three shell pages that stamped `version: 1.0.0` drop the field: coreforge 1.10.x compares it with the tree, so every release would have meant editing pages the shell owns.
 - Battery: 192 pass, 0 fail (14 new); `check`, `release`, `sync:check`, `lint:packs`, `lint:relations`, `coreforge check` (45 gates), `doctor` all green.
+
+## Coreforge 1.10.3
+
+- Moved the shell to 1.10.3. `update` replaced the docs-deploy lane and `docs/shell-cli.md` cleanly, and staged the three docs pages I edited last pass as conflicts - 1.10.3 stamps `version: 1.0.1` into them again, so I took the shell's copy and dropped my edit. The shell owns that field now; the next release restamps it.
+- The update left a lane the new renderer would not produce (`LANE: the publish lane is not the lane this coreforge renders`), because 1.10.3 changed the publish lane: installs at the tree root, an already-published version read as an answer rather than a failure, and `prepublishOnly` before the verify pack. `coreforge publish declare` + `sync` re-rendered it; the notice is gone.
+- `coreforge build` passes on this tree (HEAD: 8 baked pages; SHIPPED: prose pack armed, zero warnings), which is why this repo never had the silent pass tresridge did - its battery runs `coreforge check` *after* the build, so the dist-reading gates have bytes.
+- Battery: 192 pass, 0 fail; `check`, `release`, `sync:check`, `coreforge check --all` (47 gates, 2 skipped - this tree is not the shell), `doctor` 0 fails, `update --check` up to date.
