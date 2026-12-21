@@ -221,3 +221,15 @@ test('a tombstone cannot have died before it was carried', () => {
   assert.match(out.findings[0].msg, /died 1\.0\.0 is before since 2\.0\.0/)
   assert.deepEqual(gates(repo({ tombstones: [{ id: 'dead-one', kind: 'rename', what: 'old/path', replace: 'new/path', since: '2.0.0', died: '3.0.0' }] })), { ok: true, findings: [] })
 })
+
+test('a tree with no version writes null in the bundle instead of 0.0.0', () => {
+  const root = repo({ entries: [entry()] }, tree)
+  const out = path.join(root, 'evidence')
+  const r = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--evidence', out], { encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8')).version, null)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')).version, null)
+  const withVersion = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--version', '1.10.0', '--evidence', out], { encoding: 'utf8' })
+  assert.equal(withVersion.status, 0, withVersion.stdout + withVersion.stderr)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8')).version, '1.10.0')
+})

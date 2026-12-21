@@ -68,8 +68,8 @@ cd evidence && sha256sum -c SHA256SUMS
 | --- | --- |
 | `back.json` | the registry as it stood at the run |
 | `receipts/fixtures.json` | the fixture receipts, when the tree has any |
-| `report.json` | the run's findings, the version, and the date |
-| `manifest.json` | the project, the spec, the version, and a sha256 for each file it lists |
+| `report.json` | the run's findings, the version (`null` when the tree has none), and the date |
+| `manifest.json` | the project, the spec, the version (`null` when the tree has none), and a sha256 for each file it lists |
 | `SHA256SUMS` | a digest for every file in the bundle but itself, in the form `sha256sum -c` reads |
 
 Tampering shows up as a digest mismatch, and nothing about the check needs a server. The manifest cannot carry its own digest, so `SHA256SUMS` carries it: `sha256sum -c` covers every file in the directory but itself. The bundle is a point-in-time record, so it carries the run date; every other generated surface is deterministic.
