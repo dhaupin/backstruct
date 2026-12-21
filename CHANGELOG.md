@@ -6,6 +6,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-21
+
+The first patch, and every fix in it came from walking the tool's own surfaces instead of reading them. Eight runs came back clean without judging the tree, or wrote something the caller never named: a proof that was a link, a scan rule that reached no file, a plan printed over a registry the gates had just refused, a fixture spec that named a path on the machine, a JSON key stated twice, a page written outside the repo, a project name that rewrote the frontmatter, and a tilde fence read as a claim. Nothing in SPEC 1's grammar changes; what changes is that the loader and the gates refuse the shapes that let a claim go unread.
+
+### Fixed
+
+- **A proof could be a URL, and was then never checked.** `resolve` reads `https://host/proof.json` as the path `https:/host/proof.json`, which passes the containment test, and the gate skipped the existence check for anything with a scheme - so an entry could carry a link instead of a proof and pass with no evidence at all. SPEC 1 says a proof is a path inside the tree; the loader refuses a URL by name now, and the gate checks existence for every proof.
+- **A scan rule that matched no file judged nothing.** The loader checked the glob's shape but only the tree can say whether anything is under it, so `src/**` after a move to `lib/` scanned nothing, found no annotations, and reported a clean tree. `back-code` now reports `glob "src/**" matched no file in this tree - a rule that matches nothing is a scan that never happens`.
+- **`plan` threw away the findings it had already computed.** It runs the gates to compare dates and then printed a plan as if the registry were sound, so a row whose proof path was a typo looked retirable. The headline names the finding count, and `plan --json` carries `findings`.
+- **A fixture spec could be a URL or any path on the machine.** `npm pack` and `pip download` both accept one, so `spec: "file:///etc/passwd"`, `"/etc"` or `"../.."` made the tool read and digest a file the tree never named. A spec is a package (`name`, `name@version`, `@scope/name@version`, `name==1.0`) or a `./`-relative artifact the tree carries.
+- **A key stated twice was silently last-wins.** `{"until": "2.0.0", "until": "9.9.9"}` showed two claims and handed the tool one: the diff a reviewer approved was not the registry that ran. The loader walks the raw text and refuses the second key, escaped spellings included, and the same key in two sibling objects is still legal.
+- **`page --md ../back.md` wrote outside the tree and reported success.** The page that belongs to the repo landed beside it, the docs never updated, and nothing said so. `--md` and `--html` must resolve inside `--root`.
+- **A newline in `project` rewrote the page frontmatter.** The name is rendered into `docs/back.md`'s frontmatter, where `acme\n---\ntitle: pwned` closed the block and opened a key of its own. The loader refuses a control character in the project name.
+- **`~~~` fences were scanned as claims.** Only a backtick fence toggled the example state, so a docs page that taught the annotation with a tilde fence produced a `has no entry` finding, and a backtick block inside a tilde block closed the outer fence. Both spellings count now, and a fence is closed only by its own marker.
+
+### Changed
+
+- Three shell-owned docs pages carried `version: 1.0.0` in their frontmatter, and the FRONTMATTER gate compares that field with the tree, so every release would have meant editing pages the shell owns. `docs/connectors.md`, `docs/release-lanes.md` and `docs/theme.md` drop the field: it is not one of the four a page must carry, and nothing renders it.
+- `plan --json` is `{ ok, findings[], entries[] }`. `ok` still means "the verb ran" - a plan is useful while a registry is mid-repair - so the findings are what say whether the rows can be trusted.
+
 ## [1.0.0] - 2026-12-21
 
 The contract, frozen. 0.9.0 was the first version on the registry; 1.0.0 is the first whose cut can be proved, because the tree now owns a publish lane that publishes over OIDC trusted publishing - no token exists anywhere - attaches the tarball it packed to the release, and then verifies what the registry actually serves. SPEC 1 does not change in this release, which is the point of the number: a `back.json` written against 0.9.0 is read here without a change.

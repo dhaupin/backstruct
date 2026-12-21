@@ -95,12 +95,19 @@ test('a wrong call exits 2, a refusal the tree caused exits 1', () => {
 
 test('a directory code entry finds the annotation anywhere under it', () => {
   const root = repo({ entries: [entry({ code: ['labs/fixtures/'], proof: 'labs/fixtures/m.sh' })] },
-    { 'labs/fixtures/m.sh': '#!/bin/sh\n# BACKSTRUCT: legacy-thing - the harness\n' })
+    { 'lib/a.mjs': 'export {}\n', 'labs/fixtures/m.sh': '#!/bin/sh\n# BACKSTRUCT: legacy-thing - the harness\n' })
   assert.deepEqual(gates(root), { ok: true, findings: [] })
 })
 test('a directory code entry with no annotation under it fails', () => {
   const root = repo({ entries: [entry({ code: ['labs/fixtures/'], proof: 'labs/fixtures/m.sh' })] },
     { 'labs/fixtures/m.sh': '#!/bin/sh\n' })
+  assert.match(JSON.stringify(gates(root)), /no BACKSTRUCT: legacy-thing annotation under labs\/fixtures\//)
+})
+test('a directory code entry does not take a longer id as its own', () => {
+  // `\b` matches between `g` and `-`, so `legacy-thing-old` counted as evidence
+  // for `legacy-thing` here while the file-path branch refused the same line.
+  const root = repo({ entries: [entry({ code: ['labs/fixtures/'], proof: 'labs/fixtures/m.sh' })] },
+    { 'labs/fixtures/m.sh': '#!/bin/sh\n# BACKSTRUCT: legacy-thing-old - a different entry\n' })
   assert.match(JSON.stringify(gates(root)), /no BACKSTRUCT: legacy-thing annotation under labs\/fixtures\//)
 })
 test('--help names the verbs and the flags, and exits 0', () => {
@@ -215,11 +222,11 @@ test('the code emits exactly the seven documented gate ids', () => {
 })
 
 test('a tombstone cannot have died before it was carried', () => {
-  const out = gates(repo({ tombstones: [{ id: 'dead-one', kind: 'rename', what: 'old/path', replace: 'new/path', since: '2.0.0', died: '1.0.0' }] }))
+  const out = gates(repo({ tombstones: [{ id: 'dead-one', kind: 'rename', what: 'old/path', replace: 'new/path', since: '2.0.0', died: '1.0.0' }] }, { 'lib/a.mjs': 'export {}\n' }))
   assert.equal(out.ok, false)
   assert.equal(out.findings[0].gate, 'back-tombstone')
   assert.match(out.findings[0].msg, /died 1\.0\.0 is before since 2\.0\.0/)
-  assert.deepEqual(gates(repo({ tombstones: [{ id: 'dead-one', kind: 'rename', what: 'old/path', replace: 'new/path', since: '2.0.0', died: '3.0.0' }] })), { ok: true, findings: [] })
+  assert.deepEqual(gates(repo({ tombstones: [{ id: 'dead-one', kind: 'rename', what: 'old/path', replace: 'new/path', since: '2.0.0', died: '3.0.0' }] }, { 'lib/a.mjs': 'export {}\n' })), { ok: true, findings: [] })
 })
 
 test('a tree with no version writes null in the bundle instead of 0.0.0', () => {
@@ -244,4 +251,39 @@ test('a value with a pipe, a tag and a newline cannot break the page it lands in
   const html = fs.readFileSync(path.join(root, 'out.html'), 'utf8')
   assert.doesNotMatch(html, /<script>alert/, 'and the same value is escaped in the html surface')
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
+})
+
+test('a scan rule that matches no file is a finding, not a clean tree', () => {
+  // The glob's syntax is the loader's business; whether the tree has a file for
+  // it is the gate's. `src/**` after a move to `lib/` matched nothing, so the
+  // annotation direction judged nothing and the tree looked clean.
+  const root = repo({ scan: [{ glob: 'src/**', comment: '//' }] }, { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n' })
+  const [finding] = gates(root).findings
+  assert.equal(finding.gate, 'back-code')
+  assert.match(finding.msg, /glob "src\/\*\*" matched no file in this tree/)
+  const withFile = repo({ scan: [{ glob: 'src/**', comment: '//' }] }, { 'src/a.mjs': 'export {}\n' })
+  assert.deepEqual(gates(withFile), { ok: true, findings: [] })
+})
+
+test('a ~~~ fence is an example of the form, like a ``` fence', () => {
+  const scan = [{ glob: 'docs/**', comment: '<!--' }]
+  const tilde = repo({ scan }, { 'docs/x.md': '~~~\n<!-- BACKSTRUCT: shown-as-an-example -->\n~~~\n' })
+  assert.deepEqual(gates(tilde), { ok: true, findings: [] })
+  const backtick = repo({ scan }, { 'docs/x.md': '```\n<!-- BACKSTRUCT: shown-as-an-example -->\n```\n' })
+  assert.deepEqual(gates(backtick), { ok: true, findings: [] })
+})
+
+test('a ``` block inside a ~~~ block does not close the outer fence', () => {
+  const root = repo({ scan: [{ glob: 'docs/**', comment: '<!--' }] },
+    { 'docs/x.md': '~~~markdown\n```\n<!-- BACKSTRUCT: still-an-example -->\n```\n~~~\n' })
+  assert.deepEqual(gates(root), { ok: true, findings: [] })
+})
+
+test('a proof that is a URL is refused by the loader, not skipped by the gate', () => {
+  // `resolve` reads https://host/x as https:/host/x, which passed the
+  // containment test; the gate then skipped the existence check for anything
+  // with a scheme, so the entry passed with no evidence at all.
+  const r = run(repo({ entries: [entry({ proof: 'https://example.invalid/proof.json' })] }), 'check')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stdout, /is a URL, not a path inside the tree/)
 })

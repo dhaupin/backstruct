@@ -51,3 +51,55 @@ test('a refusal is the same envelope on every verb', () => {
   }
   fs.rmSync(root, { recursive: true, force: true })
 })
+
+// JSON keeps the last of two identical keys, so a file can show two claims and
+// hand the tool one: the diff a reviewer approved is not the registry that runs.
+test('a key that appears twice in one object is refused, not silently last-wins', () => {
+  const root = tree()
+  const reg = fs.readFileSync(path.join(root, 'back.json'), 'utf8')
+    .replace('"until": "2.0.0",', '"until": "2.0.0",\n    "until": "9.9.9",')
+  fs.writeFileSync(path.join(root, 'back.json'), reg)
+  const r = run(root, 'check')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(JSON.parse(r.stdout).error.message, /the key "until" appears twice in one object/)
+})
+
+test('a duplicate nested inside a fixture is refused too', () => {
+  const root = tree()
+  const reg = fs.readFileSync(path.join(root, 'back.json'), 'utf8')
+    .replace('"code": [', '"fixtures": [{ "registry": "npm", "spec": "left-pad@1.0.0", "spec": "left-pad@1.0.1" }],\n    "code": [')
+  fs.writeFileSync(path.join(root, 'back.json'), reg)
+  const r = run(root, 'check')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(JSON.parse(r.stdout).error.message, /the key "spec" appears twice/)
+})
+
+test('an escaped spelling of the same key is the same key', () => {
+  const root = tree()
+  const reg = fs.readFileSync(path.join(root, 'back.json'), 'utf8')
+    .replace('"until": "2.0.0",', '"until": "2.0.0",\n    "\\u0075ntil": "9.9.9",')
+  fs.writeFileSync(path.join(root, 'back.json'), reg)
+  const r = run(root, 'check')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(JSON.parse(r.stdout).error.message, /the key "until" appears twice/)
+})
+
+test('the same key in two sibling objects is legal', () => {
+  const root = tree()
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+  reg.entries.push({ ...reg.entries[0], id: 'legacy-other', what: '--older', replace: '--newer', code: ['lib/b.mjs'], proof: 'lib/b.mjs' })
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg, null, 2))
+  fs.writeFileSync(path.join(root, 'lib', 'b.mjs'), '// BACKSTRUCT: legacy-other\n')
+  const r = run(root, 'check')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+})
+
+test('plan --json carries the findings its own gate run produced', () => {
+  const root = tree()
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+  reg.entries[0].proof = 'lib/gone.mjs'
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg, null, 2))
+  const j = JSON.parse(run(root, 'plan').stdout)
+  assert.deepEqual(Object.keys(j).sort(), ['entries', 'findings', 'ok'])
+  assert.match(JSON.stringify(j.findings), /proof lib\/gone\.mjs not found/)
+})

@@ -1,6 +1,6 @@
 {
   "name": "backstruct",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The rewind schema: a registry, a gate and a verb set for everything a project carries for compatibility's sake - with tombstones.",
   "type": "module",
   "bin": {
@@ -49,7 +49,7 @@
     "update:check": "coreforge update --check",
     "lint:packs": "packstruct lint packs/",
     "lint:relations": "node packs/public/backstruct-relations/lint.mjs",
-    "prepublishOnly": "npm test && npm run sync:check",
+    "prepublishOnly": "npm test && npm run check && npm run sync:check",
     "build:web": "npm run build --prefix web",
     "build:verify": "coreforge build --verify",
     "doctor": "coreforge doctor"

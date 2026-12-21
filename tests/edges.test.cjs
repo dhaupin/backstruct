@@ -244,7 +244,7 @@ test('a hand-written tombstone that died early with no decision fails back-order
 
 test('a tombstone date the scheme cannot read is a finding, not a silent skip', () => {
   const tomb = { kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', died: '2.0.0', decision: null, retiredBy: '@x' }
-  const root = repo({ entries: [], tombstones: [{ ...tomb, id: 'gone-one', until: 'banana' }, { ...tomb, id: 'gone-two', since: 'apple' }] }, {})
+  const root = repo({ entries: [], tombstones: [{ ...tomb, id: 'gone-one', until: 'banana' }, { ...tomb, id: 'gone-two', since: 'apple' }] }, { 'lib/a.mjs': 'export {}\n' })
   const found = findings(root)
   assert.deepEqual(found.map((f) => f.gate), ['back-tombstone', 'back-tombstone'], JSON.stringify(found))
   assert.match(found[0].msg, /^until "banana" is not a semver/)
@@ -370,11 +370,13 @@ test('drift refuses a tree that is not a git repository, and does not call it a 
   assert.match(r.stderr, /no git repository at/)
 })
 
-test('a fixture spec that is shaped like a flag is a finding, not an argument', () => {
+test('a fixture spec that is shaped like a flag never reaches the package manager', () => {
+  // The loader refuses it before `fixtures` can hand it to npm: a spec is a
+  // package, and a string that starts with a dash is an argument to something.
   const root = repo({ entries: [entry({ kind: 'data', from: '1.0.0', to: '2.0.0', fixtures: [{ registry: 'npm', spec: '--registry=http://evil.invalid' }] })] })
   const r = jrun(root, 'fixtures')
-  assert.equal(r.status, 1)
-  assert.match(r.stdout, /is not a package spec - a spec is never a flag/)
+  assert.equal(r.status, 2)
+  assert.match(r.stdout, /is not a package spec or a path in this tree/)
 })
 
 test('a scanned file that cannot be read is a finding, not a crash', () => {
@@ -619,7 +621,7 @@ test('a row says RETIRE only when the date has passed and nothing blocks it', ()
   const root = repo({ entries: [entry({ until: '9.9.9', decision: 'ADR-1', proof: 'lib/gone.test.cjs' })] })
   const r = raw('plan', '--root', root, '--version', '2.0.0')
   assert.equal(r.status, 0, r.stderr)
-  assert.match(r.stdout, /^backstruct plan: 0 retirable now, 1 carried$/m)
+  assert.match(r.stdout, /^backstruct plan: 0 retirable now, 1 carried \(the registry has \d+ finding\(s\) - run backstruct check\)$/m)
   assert.match(r.stdout, /^ {2}carried +legacy-thing/m)
   assert.doesNotMatch(r.stdout, /RETIRE/)
   assert.match(r.stdout, /not due yet/)
@@ -629,7 +631,7 @@ test('a due entry with no proof left is listed as retirable, and counted', () =>
   const root = repo({ entries: [entry({ proof: 'lib/gone.test.cjs' })] })
   const r = raw('plan', '--root', root, '--version', '2.0.0')
   assert.equal(r.status, 0, r.stderr)
-  assert.match(r.stdout, /^backstruct plan: 1 retirable now, 0 carried$/m)
+  assert.match(r.stdout, /^backstruct plan: 1 retirable now, 0 carried \(the registry has \d+ finding\(s\) - run backstruct check\)$/m)
   assert.match(r.stdout, /^ {2}RETIRE +legacy-thing/m)
 })
 
@@ -779,6 +781,7 @@ test('an omitted list is still an empty one', () => {
   const root = tmp()
   fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }] }, null, 2))
   fs.mkdirSync(path.join(root, 'lib'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'lib', 'a.mjs'), 'export {}\n')
   assert.equal(run(root, 'check').status, 0)
 })
 
@@ -810,4 +813,40 @@ test('a glob under a directory the scan never enters is refused', () => {
     assert.equal(r.status, 2, `${glob} was accepted`)
     assert.match(r.stderr, /the scan never enters/)
   }
+})
+
+test('page refuses a target outside the tree, and says which path it was', () => {
+  const root = repo({ entries: [entry()] })
+  const escaped = path.join(root, '..', `escaped-${path.basename(root)}.md`)
+  const md = run(root, 'page', '--md', '../escaped.md')
+  assert.equal(md.status, 2)
+  assert.match(md.stderr, /is outside the tree - a generated page is a file in this repo/)
+  assert.equal(fs.existsSync(escaped), false, 'nothing was written outside the tree')
+  const html = run(root, 'page', '--html', escaped)
+  assert.equal(html.status, 2)
+  assert.equal(fs.existsSync(escaped), false)
+})
+
+test('a project name that carries a newline cannot rewrite the page frontmatter', () => {
+  const root = repo({ project: 'acme\n---\ntitle: pwned' })
+  const r = run(root, 'check')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stderr, /carries a control character - a project name is one line/)
+  const page = run(root, 'page', '--md', 'docs/back.md')
+  assert.equal(page.status, 2)
+  assert.equal(fs.existsSync(path.join(root, 'docs', 'back.md')), false)
+})
+
+test('plan reports the findings the gates it ran already found', () => {
+  // plan has to run the gates to compare dates, so it knows the registry is
+  // unsound; a plan printed without saying so reads as an authoritative list.
+  const root = repo({ entries: [entry({ proof: 'lib/gone.test.cjs' })] })
+  const r = raw('plan', '--root', root, '--version', '2.0.0')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /the registry has \d+ finding\(s\) - run backstruct check/)
+  const j = JSON.parse(raw('plan', '--root', root, '--version', '2.0.0', '--json').stdout)
+  assert.ok(Array.isArray(j.findings) && j.findings.length > 0, 'the machine is told too')
+  assert.match(JSON.stringify(j.findings), /proof lib\/gone\.test\.cjs not found/)
+  const clean = repo({ entries: [entry()] })
+  assert.deepEqual(JSON.parse(raw('plan', '--root', clean, '--version', '1.10.0', '--json').stdout).findings, [])
 })

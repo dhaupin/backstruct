@@ -20,7 +20,8 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 
 | post | version | live |
 | --- | --- | --- |
-| [The contract, frozen](/backstruct/discussions/announcing-v1.0.0/) | 1.0.0 | staged - not on npm yet |
+| [The runs that came back clean without judging](/backstruct/discussions/announcing-v1.0.1/) | 1.0.1 | staged - not on npm yet |
+| [The contract, frozen](/backstruct/discussions/announcing-v1.0.0/) | 1.0.0 | 2026-12-21 on npm |
 | [The version you can install](/backstruct/discussions/announcing-v0.9.0/) | 0.9.0 | 2026-12-20 on npm |
 | [The fixture directory that had two owners](/backstruct/discussions/announcing-v0.2.8/) | 0.2.8 | staged - not on npm yet |
 | [The fields the loader did not read](/backstruct/discussions/announcing-v0.2.7/) | 0.2.7 | staged - not on npm yet |
@@ -32,6 +33,6 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 | [The site has its own address](/backstruct/discussions/announcing-v0.2.1/) | 0.2.1 | staged - not on npm yet |
 | [Evidence you can verify offline](/backstruct/discussions/announcing-v0.2.0/) | 0.2.0 | staged - not on npm yet |
 
-The live cell is the gate's vocabulary, two forms and no third: `<date> on npm` once the registry serves the version, `staged - not on npm yet` while it does not. The 0.2.x rows read the second form because those versions shipped as repository cuts before the first npm publish (0.9.0) - there is no registry release to date, and a date there would claim one that never happened.
+The live cell is the gate's vocabulary, two forms and no third: `<date> on npm` once the registry serves the version, `staged - not on npm yet` while it does not. Every published version from 0.9.0 up carries the first form; a version that is cut but not yet on the registry reads the second, and the 0.2.x rows read it because those shipped as repository cuts before the first npm publish, so there is no registry release to date and a date there would claim one that never happened.
 
 Newest first, by version. The table is read by the `discussion` gate: a post with no row, a row with no post, a version cell that disagrees with the file it links, or a live cell outside the two forms fails the battery.
