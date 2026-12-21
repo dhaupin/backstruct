@@ -95,12 +95,14 @@ verbs:
   release               check the version against its notes and announcement
 
 flags:
+  --root DIR            the tree to read (default: .)
   --registry FILE       the registry to read (default: back.json under --root)
   --dir DIR             where fixtures and receipts live (default: .backstruct/fixtures)
   --evidence DIR        with check: write the audit bundle (manifest + SHA256SUMS)
   --state FILE          with drift: the state document to compare against the tree
   --max-behind N        with drift: how far behind HEAD a stone may sit (default: 25)
   --md FILE             with page: also write the markdown surface
+  --html FILE           with page: also write the HTML surface
   --changelog FILE      with release: the notes to read (default: CHANGELOG.md)
   --discussions DIR     with release: where announcement posts live (default: docs/discussions)
   --pkg FILE            with release: the manifest carrying the version (default: package.json)
@@ -114,6 +116,7 @@ flags:
   --version X.Y.Z       the version this tree is at (check, release, drift), or the
                         one that removes the entry (retire); with no value, print
                         the tool's own version and exit
+  --help, -h            print this and exit 0
 
 A flag takes its value as --flag value or --flag=value. Exit codes: 0 clean,
 1 findings or a refusal the tree caused, 2 usage or environment.`)

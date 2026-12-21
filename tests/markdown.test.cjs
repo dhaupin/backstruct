@@ -100,3 +100,18 @@ test('a kind example in the docs carries the field its kind requires', () => {
   }
   assert.deepEqual(missing, [])
 })
+
+// The flag table is the CLI's contract with a reader, and `--help` is the copy
+// they meet first: a flag in one and not the other is a documented flag the
+// tool does not offer, or an offered one nobody can look up.
+test('the flag table and the help text name the same flags', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const { spawnSync } = require('node:child_process')
+  const root = path.join(__dirname, '..')
+  const help = spawnSync(process.execPath, [path.join(root, 'bin', 'backstruct.mjs'), '--help'], { encoding: 'utf8' })
+  assert.equal(help.status, 0, help.stderr)
+  const fromHelp = [...new Set([...help.stdout.matchAll(/^ {2}(--[a-z-]+)/gm)].map((m) => m[1]))].sort()
+  const fromDoc = [...new Set([...fs.readFileSync(path.join(root, 'docs', 'cli.md'), 'utf8').matchAll(/^\| `(--[a-z-]+)/gm)].map((m) => m[1]))].sort()
+  assert.deepEqual(fromHelp, fromDoc)
+})
