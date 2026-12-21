@@ -127,6 +127,16 @@ const ARITY = { check: 1, plan: 1, page: 1, fixtures: 1, drift: 1, release: 1, t
 if (ARITY[verb] && positional.length > ARITY[verb]) usage(`unexpected argument "${positional[ARITY[verb]]}" after ${verb}`)
 
 const ID_RE = /^[a-z][a-z0-9-]{2,40}$/
+// A proof or a code location is a path this tree carries, and a URL is not one:
+// `resolve` reads `https://host/x` as the path `https:/host/x`, which passes a
+// containment test and then matches no file, so the scheme is refused by name.
+const SCHEME_RE = /^[A-Za-z][A-Za-z0-9+.-]*:\/\//
+// A fixture names a package and a version, or an artifact the tree carries
+// (SPEC 1 section 12.2: "committed or reproducibly materialized"). `npm pack`
+// and `pip download` also accept a URL and any path on the machine, so the
+// loader takes the two shapes it can vouch for and refuses the rest: a bare
+// package spec, or a `./`-relative path inside this tree.
+const PACKAGE_SPEC_RE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?:(?:@|==|>=|<=|~=|!=|>|<)[A-Za-z0-9][A-Za-z0-9.*^~+=_-]*)?$/i
 // Every field the tool renders, compares or hands to a shell is a string. A
 // number or an object in one of them renders as [object Object] in the page and
 // reached .split() in the proof check before this list existed.
@@ -153,6 +163,10 @@ const editDistance = (a, b) => {
   return d[a.length][b.length]
 }
 
+// A `./`-relative path that stays in the tree: the only non-package shape a
+// fixture spec may take.
+const inTreePath = (v) => v.startsWith('./') && !SCHEME_RE.test(v) && !v.split('/').includes('..') && !relative(ROOT, resolve(ROOT, v)).startsWith('..')
+
 function shape(reg) {
   const at = relOf(REGISTRY)
   const bad = (msg) => die(`${at}: ${msg}`)
@@ -174,6 +188,10 @@ function shape(reg) {
   if (!Array.isArray(reg.entries)) bad('entries must be an array')
   if (!Array.isArray(reg.tombstones)) bad('tombstones must be an array')
   if (typeof reg.project !== 'string' || !reg.project.trim()) bad('no project - the registry does not say whose compatibility this is')
+  // The project name is rendered into the generated page's frontmatter, where a
+  // newline ends one key and starts another: a registry carrying one is writing
+  // markup into a name.
+  if (/[\u0000-\u001f\u007f]/.test(reg.project)) bad(`project ${JSON.stringify(reg.project)} carries a control character - a project name is one line, and the page renders it into frontmatter`)
   if (!Array.isArray(reg.scan)) bad('scan must be an array of { glob, comment }')
   if (reg.untilScheme === undefined) bad('no untilScheme - the registry has to say whether its dates are semver or calendar dates')
   else if (!['semver', 'date'].includes(reg.untilScheme)) bad(`untilScheme ${JSON.stringify(reg.untilScheme)} is not semver or date`)
@@ -227,9 +245,10 @@ function shape(reg) {
     // A proof or a code location is evidence the tree carries. A path that
     // leaves the tree is not: `existsSync` would pass any file on the machine
     // for a proof, and the annotation scan would never see it.
-    const inside = (v) => { const q = v.split('#')[0]; return q && !isAbsolute(q) && !relative(ROOT, resolve(ROOT, q)).startsWith('..') }
+    const inside = (v) => { const q = v.split('#')[0]; return q && !SCHEME_RE.test(q) && !isAbsolute(q) && !relative(ROOT, resolve(ROOT, q)).startsWith('..') }
     for (const [k, v] of [['proof', e.proof], ...(e.code ?? []).map((c, j) => [`code[${j}]`, c])]) {
       if (typeof v !== 'string' || !v) continue
+      if (SCHEME_RE.test(v)) bad(`${where}: ${k} ${JSON.stringify(v)} is a URL, not a path inside the tree - a proof is a check this tree carries, and nothing can verify a link offline`)
       if (!inside(v)) bad(`${where}: ${k} ${JSON.stringify(v)} is outside the tree - evidence the tree does not carry cannot be checked`)
     }
     if (e.fixtures !== undefined) {
@@ -239,6 +258,7 @@ function shape(reg) {
         fields(`${where}: fixtures[${j}]`, f, FIXTURE_FIELDS)
         if (typeof f.registry !== 'string' || !f.registry) bad(`${where}: fixtures[${j}] has no registry`)
         if (typeof f.spec !== 'string' || !f.spec) bad(`${where}: fixtures[${j}] has no spec`)
+        else if (!PACKAGE_SPEC_RE.test(f.spec) && !inTreePath(f.spec)) bad(`${where}: fixtures[${j}].spec ${JSON.stringify(f.spec)} is not a package spec or a path in this tree - a fixture is a package (name[@version]) or a committed artifact (./path)`)
       })
     }
   })
@@ -255,6 +275,44 @@ function shape(reg) {
   })
 }
 
+// JSON keeps the last of two identical keys, so a file can show two claims and
+// hand the tool one - the diff a reviewer approved is not the registry that
+// runs. The parser cannot report it, so the raw text is walked once: a stack of
+// open objects and the keys each has already taken, no values built.
+function duplicateKey(raw) {
+  const stack = []
+  let i = 0
+  const readString = () => {
+    const start = i
+    i += 1
+    while (i < raw.length) {
+      if (raw[i] === '\\') { i += 2; continue }
+      if (raw[i] === '"') { i += 1; break }
+      i += 1
+    }
+    try { return JSON.parse(raw.slice(start, i)) } catch { return raw.slice(start + 1, i - 1) }
+  }
+  while (i < raw.length) {
+    const c = raw[i]
+    if (c === '"') {
+      const s = readString()
+      const top = stack[stack.length - 1]
+      if (top && top.obj && top.key) {
+        if (top.keys.has(s)) return s
+        top.keys.add(s)
+        top.key = false
+      }
+      continue
+    }
+    if (c === '{') { stack.push({ obj: true, key: true, keys: new Set() }); i += 1; continue }
+    if (c === '[') { stack.push({ obj: false }); i += 1; continue }
+    if (c === '}' || c === ']') { stack.pop(); i += 1; continue }
+    if (c === ',') { const top = stack[stack.length - 1]; if (top && top.obj) top.key = true; i += 1; continue }
+    i += 1
+  }
+  return null
+}
+
 function loadRegistry() {
   if (!existsSync(REGISTRY)) die(`no registry at ${REGISTRY} - SPEC 1 section 2, and the format is at https://docs.creadev.org/backstruct/registry/`)
   if (statSync(REGISTRY).isDirectory()) die(`${REGISTRY} is a directory - a registry is one JSON file`)
@@ -265,6 +323,8 @@ function loadRegistry() {
   let reg
   if (!raw.trim()) die(`${relOf(REGISTRY)} is empty - a registry names spec, project, untilScheme, scan, and its lists`)
   try { reg = JSON.parse(raw) } catch (e) { die(`${relOf(REGISTRY)} is not valid JSON (${e.message})`) }
+  const dup = duplicateKey(raw)
+  if (dup !== null) die(`${relOf(REGISTRY)}: the key ${JSON.stringify(dup)} appears twice in one object - JSON keeps the last one, so what the file shows is not what the tool reads; keep the one you meant`)
   if (!reg || typeof reg !== 'object' || Array.isArray(reg)) die(`${REGISTRY}: the registry is not an object`)
   // The value is quoted: `spec: "1"` printed as `spec 1 is not SPEC 1`, which
   // reads like the tool arguing with itself.
@@ -374,21 +434,29 @@ function scanAnnotations(reg) {
   const found = []
   const seen = new Set()
   const unreadable = []
-  for (const rule of reg.scan) {
+  const counts = []
+  for (const [i, rule] of reg.scan.entries()) {
     const rx = globRe(rule.glob)
+    let matched = 0
     for (const f of files) {
       const rel = relOf(f)
       if (!rx.test(rel)) continue
+      matched += 1
       let text
       try { text = readFileSync(f, 'utf8') } catch (e) { unreadable.push({ where: rel, msg: `cannot be read (${e.code || e.message}), so its annotations cannot be checked` }); continue }
       // In markdown, a fenced block or an inline code span is an example of
       // the form, not a claim in the tree: a docs page that teaches the
       // annotation has to be able to show one. A real docs claim sits outside
-      // both, as an HTML comment.
-      let fence = false
-      text.split('\n').forEach((line, i) => {
-        if (rel.endsWith('.md') && /^\s*```/.test(line)) { fence = !fence; return }
-        if (fence) return
+      // both, as an HTML comment. Both fence spellings count, and a fence is
+      // closed only by its own marker: a ``` block inside a ~~~ block (or the
+      // reverse) is content, and a docs page may show either.
+      let fence = null
+      text.split('\n').forEach((line, n) => {
+        if (rel.endsWith('.md')) {
+          const mark = /^\s*(`{3,}|~{3,})/.exec(line)
+          if (mark) { const m = mark[1][0]; if (!fence) fence = m; else if (fence === m) fence = null; return }
+          if (fence) return
+        }
         const prose = rel.endsWith('.md') ? line.replace(/`[^`]*`/g, '') : line
         for (const m of prose.matchAll(/BACKSTRUCT(-TOMBSTONE)?:\s*([a-z][a-z0-9-]{2,40})/g)) {
           // The rule's marker has to appear before the token: a claim lives in a
@@ -397,15 +465,16 @@ function scanAnnotations(reg) {
           // Two rules can match one file (a broad `lib/**` beside a narrow
           // `lib/*.mjs`), and one annotation is one claim: a second copy of it
           // made the same finding print twice and the count say two.
-          const key = `${m[1] ? 'T' : 'L'}|${m[2]}|${rel}:${i + 1}`
+          const key = `${m[1] ? 'T' : 'L'}|${m[2]}|${rel}:${n + 1}`
           if (seen.has(key)) continue
           seen.add(key)
-          found.push({ id: m[2], tomb: Boolean(m[1]), where: `${rel}:${i + 1}` })
+          found.push({ id: m[2], tomb: Boolean(m[1]), where: `${rel}:${n + 1}` })
         }
       })
     }
+    counts.push({ i, glob: rule.glob, matched })
   }
-  return { found, unreadable }
+  return { found, unreadable, counts }
 }
 
 function gates(reg) {
@@ -415,8 +484,12 @@ function gates(reg) {
   const ids = new Set(reg.entries.map((e) => e.id))
   const dead = new Set(reg.tombstones.map((t) => t.id))
   const deadWhat = new Set(reg.tombstones.map((t) => String(t.what ?? '').trim()))
-  const { found: annotations, unreadable } = scanAnnotations(reg)
+  const { found: annotations, unreadable, counts } = scanAnnotations(reg)
   for (const u of unreadable) add('back-code', u.where, u.msg)
+  // A rule that matches no file is a scan that never happens: the annotations it
+  // was written to find are invisible, and the tree looks clean because nothing
+  // was read. The loader checks the glob's shape; this is the tree answering.
+  for (const c of counts) if (c.matched === 0) add('back-code', `${relOf(REGISTRY)}:scan[${c.i}]`, `glob "${c.glob}" matched no file in this tree - a rule that matches nothing is a scan that never happens`)
 
   for (const e of reg.entries) {
     const at = `${relOf(REGISTRY)}:${e.id}`
@@ -477,8 +550,10 @@ function gates(reg) {
       const p = e.proof.split('#')[0]
       const abs = join(ROOT, p)
       const isDir = existsSync(abs) && statSync(abs).isDirectory()
-      if (!/^[a-z]+:\/\//.test(p) && !existsSync(abs) && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} not found`)
-      else if (!/^[a-z]+:\/\//.test(p) && isDir && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} is a directory with no index.md - a proof is something you can run or read, not a folder`)
+      // A proof is a path the tree carries (the loader refuses a URL), so the
+      // only question here is whether it is still there.
+      if (!existsSync(abs) && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} not found`)
+      else if (isDir && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} is a directory with no index.md - a proof is something you can run or read, not a folder`)
     }
     // back-proof, receipts: a declared fixture must have a receipt, and the receipt must match the bytes
     const receipt = (e.fixtures || []).length ? fixtureReceipt() : { fixtures: {} }
@@ -570,7 +645,11 @@ function notDueReason(reg, e, version, versionKnown) {
 }
 
 function plan(reg) {
-  const { version } = gates(reg)
+  // The gates run anyway (a row's date comparison is theirs), so their findings
+  // are reported rather than thrown away: a plan printed over a registry that
+  // `check` refuses reads as authoritative, and a row whose proof path is a typo
+  // looks retirable for the same reason.
+  const { version, findings } = gates(reg)
   // A tree with no version reads as 0.0.0 for the date comparison, but that is
   // not the tree saying it is at 0.0.0: "early death" would be a claim about a
   // version nobody named, so the row says what is actually missing.
@@ -587,9 +666,9 @@ function plan(reg) {
     if (!due && !e.decision) blockers.push(notDueReason(reg, e, version, versionKnown))
     rows.push({ id: e.id, kind: e.kind, until: e.until, due, proofLive, blocked: blockers.length ? blockers.join('; ') : null })
   }
-  if (JSON_OUT) { console.log(JSON.stringify({ ok: true, entries: rows }, null, 2)); return }
+  if (JSON_OUT) { console.log(JSON.stringify({ ok: true, findings, entries: rows }, null, 2)); return }
   const ready = rows.filter((r) => r.due && !r.blocked)
-  console.log(`backstruct plan: ${ready.length} retirable now, ${rows.length - ready.length} carried`)
+  console.log(`backstruct plan: ${ready.length} retirable now, ${rows.length - ready.length} carried${findings.length ? ` (the registry has ${findings.length} finding(s) - run backstruct check)` : ''}`)
   const width = Math.max(4, ...rows.map((r) => r.id.length))
   for (const r of rows) {
     // A carried row says why, and a row is only RETIRE when both are true: a
@@ -730,6 +809,11 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
   const cache = join(ROOT, '.backstruct')
   const guard = (p) => {
     const abs = resolve(p)
+    // A page is a file in this repo (back/index.md, docs/back.md). `--md ../x`
+    // wrote outside the tree and reported success, so the docs never updated
+    // and nothing said so.
+    const rel = relative(ROOT, abs)
+    if (rel.startsWith('..') || isAbsolute(rel)) die(`${abs} is outside the tree - a generated page is a file in this repo, so --md and --html name a path inside it`)
     if (abs === resolve(REGISTRY)) die(`${relOf(abs)} is the registry - a generated page cannot overwrite the ledger`)
     if (abs === cache || abs.startsWith(`${cache}${sep}`)) die(`${relOf(abs)} is inside ${relOf(cache)} - that directory is the tool's own cache`)
   }
