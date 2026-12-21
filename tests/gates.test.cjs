@@ -156,7 +156,12 @@ test('check --evidence writes a bundle whose digests match the files', () => {
     const digest = createHash('sha256').update(fs.readFileSync(path.join(out, f.name))).digest('hex')
     assert.equal(digest, f.sha256, f.name)
   }
-  assert.match(fs.readFileSync(path.join(out, 'SHA256SUMS'), 'utf8'), /back\.json/)
+  const sums = fs.readFileSync(path.join(out, 'SHA256SUMS'), 'utf8').trim().split('\n')
+  assert.deepEqual(sums.map((line) => line.split(/\s+/)[1]).sort(), ['back.json', 'manifest.json', 'report.json'], 'every file but SHA256SUMS itself')
+  for (const line of sums) {
+    const [digest, name] = line.split(/\s+/)
+    assert.equal(createHash('sha256').update(fs.readFileSync(path.join(out, name))).digest('hex'), digest, `${name} digest in SHA256SUMS`)
+  }
 })
 test('the evidence bundle records findings instead of hiding them', () => {
   const root = repo({ entries: [entry({ until: '1.9.0' })] }, tree)

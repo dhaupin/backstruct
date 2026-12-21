@@ -14,7 +14,7 @@ const GATES = [
   ['back-proof', 'a legacy path with no runnable proof, or one that stopped running'],
   ['back-target', 'a replace that points at something itself retired'],
   ['back-silent-alias', 'an alias of an owned name that still resolves - a flag may warn'],
-  ['back-order', 'a removal before its date, or a bump that deletes an entry'],
+  ['back-order', 'a removal dated before its until, with no decision recorded'],
   ['back-tombstone', 'a retired thing with no died version or no replacement'],
 ]
 

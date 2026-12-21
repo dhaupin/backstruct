@@ -87,7 +87,7 @@ That is the property that separates a registry from a list. The registry is not 
 | `back-proof` | no proof, or a proof file that no longer exists |
 | `back-target` | a `replace` that points at something itself retired |
 | `back-silent-alias` | an `alias` of an owned name that still resolves (a flag may resolve and warn) |
-| `back-order` | a removal before its date, or a version bump that deletes an entry with no record |
+| `back-order` | a removal dated before its `until`, with no `decision` recorded |
 | `back-tombstone` | a retired thing with no `died` version, no `replace`, or no tombstone |
 
 `check` runs them and names `file:line` for every finding. [The gates](https://docs.creadev.org/backstruct/gates/) has the exact semantics and the message each one prints.

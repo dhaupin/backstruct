@@ -14,7 +14,7 @@ Every verb takes `--root <dir>` (default `.`) and `--json`. Exit codes are part 
 
 ## Refusals, and what a machine sees
 
-A flag takes its value as `--flag value` or `--flag=value`, the verb may sit anywhere among the flags, and a flag the tool does not know is a usage error rather than something to ignore: `--evidance out` exits 2 instead of quietly running `check` and reporting a clean tree nobody audited.
+A flag takes its value as `--flag value` or `--flag=value`, the verb may sit anywhere among the flags, and a flag the tool does not know is a usage error rather than something to ignore: `--evidance out` exits 2 instead of quietly running `check` and reporting a clean tree nobody audited. A name that begins with `--` is a flag to the parser, so a registry whose old name is one goes after the separator: `backstruct trace -- --preset`.
 
 With `--json`, a refusal is data on stdout and nothing on stderr:
 
@@ -59,7 +59,7 @@ Five verbs read the registry and act on it.
 
 `retire` needs `--version <the version that removes it>`, dated in the project's own scheme (`2.0.0`, or `2027-01-01` when `untilScheme` is `date`), and it refuses while the proof file still exists. Overrule it with `--force` only when you have removed the old path, and record why with `--decision <link>`, `--by <who>`, and `--why <sentence>`. Set `--approver <who>` to sign the retirement; the verb refuses when the approver and the owner are the same person. Dying before the entry's `until` is allowed, and needs `--decision`: the tombstone records the date it skipped, so `back-order` can judge it later.
 
-`check --evidence <dir>` writes the audit bundle: the registry, the fixture receipts, the run's findings, and a `manifest.json` with a sha256 digest per file and the name and version of the tool that wrote it. Verify it offline with `sha256sum -c SHA256SUMS` in that directory. The bundle owns exactly five names (`back.json`, `receipts/fixtures.json`, `report.json`, `manifest.json`, `SHA256SUMS`); a directory holding anything else is refused rather than written into, so `--evidence .` cannot scatter files through a repo. [Evidence and tombstones](/backstruct/evidence/) explains what the bundle is for.
+`check --evidence <dir>` writes the audit bundle: the registry, the fixture receipts, the run's findings, and a `manifest.json` with a sha256 digest per file and the name and version of the tool that wrote it. Verify it offline with `sha256sum -c SHA256SUMS` in that directory, which covers every file in the bundle but itself. The bundle owns exactly five names (`back.json`, `receipts/fixtures.json`, `report.json`, `manifest.json`, `SHA256SUMS`); a directory holding anything else is refused rather than written into, so `--evidence .` cannot scatter files through a repo. [Evidence and tombstones](/backstruct/evidence/) explains what the bundle is for.
 
 ## The surface verbs
 

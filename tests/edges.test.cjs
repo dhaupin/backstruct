@@ -53,6 +53,16 @@ test('an unknown flag is usage - a typo must not produce a clean run', () => {
   assert.match(r.stderr, /unknown flag --evidance/)
 })
 
+test('a name that begins with -- needs the separator, and the refusal says so', () => {
+  const root = repo({ entries: [entry({ what: '--preset' })] })
+  const typed = run(root, 'trace', '--preset')
+  assert.equal(typed.status, 2)
+  assert.match(typed.stderr, /unknown flag --preset/)
+  assert.match(typed.stderr, /backstruct trace -- --preset/)
+  const separated = raw('trace', '--root', root, '--json', '--', '--preset')
+  assert.equal(JSON.parse(separated.stdout).matches[0].id, 'legacy-thing')
+})
+
 test('a switch given a value is usage', () => {
   const r = raw('check', '--json=1')
   assert.equal(r.status, 2)
