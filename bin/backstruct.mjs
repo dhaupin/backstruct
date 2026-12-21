@@ -76,6 +76,34 @@ if (flag('--version') === true && positional.length === 0) {
 }
 if (flag('--version') === true) usage('--version needs a value here - the bare flag prints the tool version')
 
+// Which flags each verb actually reads. The parser refuses a name that is not a
+// flag at all, but a flag this verb does not take used to be a silent no-op:
+// `check --state drift.json` printed PASS over a state it never compared, which
+// an agent reads as "the state agrees". Same law as coreforge's flag table.
+// `--version` is the tree's version said out loud, so every verb that compares
+// versions reads it; `--dir` is read by check too, because the fixture gate
+// reads its receipts there.
+const GLOBAL_FLAGS = new Set(['--root', '--registry', '--json', '--help', '-h', '--version'])
+const VERB_FLAGS = {
+  check: ['--evidence', '--dir', '--today'],
+  plan: ['--today'],
+  trace: [],
+  fixtures: ['--dir', '--today'],
+  retire: ['--approver', '--decision', '--by', '--why', '--force'],
+  page: ['--md', '--html'],
+  drift: ['--state', '--max-behind', '--today'],
+  release: ['--pkg', '--changelog', '--discussions'],
+}
+const verbFlags = VERB_FLAGS[verb]
+if (verbFlags) {
+  for (const name of flags.keys()) {
+    if (GLOBAL_FLAGS.has(name) || verbFlags.includes(name)) continue
+    const owner = Object.keys(VERB_FLAGS).find((v) => VERB_FLAGS[v].includes(name))
+    const hint = owner ? `; ${owner} reads it` : ''
+    usage(`${verb} does not take ${name}${hint} - it reads: ${['--root', '--registry', '--version', '--json', ...verbFlags].join(' ')}`)
+  }
+}
+
 if (has('--help') || has('-h') || verb === 'help') {
   console.log(`backstruct - the rewind schema (SPEC 1)
 
@@ -97,7 +125,7 @@ verbs:
 flags:
   --root DIR            the tree to read (default: .)
   --registry FILE       the registry to read (default: back.json under --root)
-  --dir DIR             where fixtures and receipts live (default: .backstruct/fixtures)
+  --dir DIR             with fixtures and check: where fixtures and receipts live (default: .backstruct/fixtures)
   --evidence DIR        with check: write the audit bundle (manifest + SHA256SUMS)
   --state FILE          with drift: the state document to compare against the tree
   --max-behind N        with drift: how far behind HEAD a stone may sit (default: 25)
@@ -111,7 +139,7 @@ flags:
   --by WHO              with retire: who signs the retirement (default: the entry's owner)
   --why TEXT            with retire: the reason recorded in the tombstone
   --force               with retire: retire while the proof still exists
-  --today YYYY-MM-DD    the date the gates compare against (default: today)
+  --today YYYY-MM-DD    with check, plan, fixtures, drift: the date the gates compare against (default: today)
   --json                print the data the human output renders, refusals included
   --version X.Y.Z       the version this tree is at (check, release, drift), or the
                         one that removes the entry (retire); with no value, print
