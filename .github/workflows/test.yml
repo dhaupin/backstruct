@@ -12,6 +12,14 @@ name: test
 #   packstruct - WIRED. Manifest lint over YOUR packs/ (the `packs/` slot the
 #     shell ships). An empty tree is "0 packs checked", exit 0; the first
 #     pack.json you drop in is gated from its first commit.
+#   tresridge  - WIRED. The relation lint over this repo's own back.json, as the
+#     pack in packs/public/backstruct-relations: one proof cannot stand for two
+#     claims, one decision cannot close two tombstones, a rename cannot rename a
+#     thing to itself, and a deprecation cannot predate what it deprecates.
+#     `check` judges one record against the tree; this compares records. The
+#     registry is one file, so the tree is projected per run (derived, never
+#     committed), and the pack's armed coverage runs first - a rule that stopped
+#     matching must not pass as a clean registry.
 #   crashtest  - WIRED-WHEN-READY. `crashtest run` without a config is a hard
 #     exit 2, so the step arm-gates on crashtest.config.js existing. Add a
 #     config (your routes/adapters) and the campaign wakes on its own.
@@ -28,12 +36,13 @@ name: test
 #     FAMILY roster, not an individual stamped site.
 #
 # Pins are EXACT (a moving `latest` is a supply-chain hole). A bump moves the
-# pin here in the same commit that justifies it. The two tools this battery
-# cannot run without (packstruct, poststruct) are devDependencies in
+# pin here in the same commit that justifies it. The tools this battery cannot
+# run without (packstruct, poststruct, tresridge) are devDependencies in
 # package.json rather than --no-save installs below: the declared pin is what
 # `npm ci` installs and what a hand-run gets, and the lane still runs the verb,
 # so the version that ran is the version named. crashtest and eyestruct stay
-# install-on-demand - they are arm-gated slots.
+# install-on-demand - they are arm-gated slots. None of them are runtime
+# dependencies: the published package still installs with nothing.
 
 on:
   push:
@@ -87,6 +96,15 @@ jobs:
       # pack.json is gated from its first commit.
       - name: packstruct lint packs/
         run: npm run lint:packs
+
+      # tresridge: the relation lint, through the pack in packs/public/
+      # backstruct-relations. Armed coverage first (each code must still fire),
+      # then the lint over this repo's own registry, projected per run.
+      - name: Pack armed coverage (backstruct-relations)
+        run: node packs/public/backstruct-relations/test/fixtures/run.mjs
+
+      - name: tresridge lint (back.json as a declared graph)
+        run: npm run lint:relations
 
       # crashtest: armed, but wakes only when YOUR site has a target. `crashtest
       # run` with no crashtest.config.js is a hard exit 2 (missing config = "the
