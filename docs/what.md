@@ -29,7 +29,7 @@ backstruct is four things that agree with each other: a registry file, an annota
 }
 ```
 
-`untilScheme` is `semver` or `date`, one per project and never mixed. `scan` is a list of glob and comment-form pairs, declared in the file so the scan is inspectable instead of magic. `entries` is what the project still carries; `tombstones` is what it has retired.
+`untilScheme` is `semver` or `date`, one per project and never mixed, and required - the loader will not guess which one a registry means. `scan` is a list of glob and comment-form pairs, declared in the file so the scan is inspectable instead of magic. `entries` is what the project still carries; `tombstones` is what it has retired.
 
 An entry is a record, and every field in it is load-bearing:
 
@@ -103,7 +103,7 @@ That is the property that separates a registry from a list. The registry is not 
 | --- | --- |
 | `check` | runs the seven gates and writes nothing |
 | `plan` | lists what is retirable now, and the proof that blocks each item |
-| `trace <thing>` | who still touches this: entries, tombstones, proofs, fixtures |
+| `trace <thing>` | who still touches this: entries, tombstones, proofs, fixtures, and the person who owns it |
 | `fixtures` | materializes the old shapes and writes a receipt per artifact |
 | `retire <id>` | removes the entry and its shim, refusing while the proof exists, and writes the tombstone |
 
