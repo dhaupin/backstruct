@@ -22,7 +22,7 @@ function repoWithHistory(commits) {
     git(root, 'commit', '-q', '-m', `c${i}`)
   }
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 't', version: '1.10.0' }))
-  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', entries: [], tombstones: [] }))
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', untilScheme: 'semver', entries: [], tombstones: [] }))
   git(root, 'add', '.')
   git(root, 'commit', '-q', '-m', 'pkg')
   return root

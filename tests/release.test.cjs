@@ -14,7 +14,7 @@ test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: 
 function repo({ version = '1.10.0', changelog, post = true } = {}) {
   const root = tmp()
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 't', version }))
-  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', entries: [], tombstones: [] }))
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', untilScheme: 'semver', entries: [], tombstones: [] }))
   if (changelog !== null) fs.writeFileSync(path.join(root, 'CHANGELOG.md'), changelog ?? `# Changelog\n\n## [Unreleased]\n\n## [${version}] - 2026-12-19\n\n### Fixed\n\n- a thing (#1)\n`)
   if (post) {
     fs.mkdirSync(path.join(root, 'docs', 'discussions'), { recursive: true })

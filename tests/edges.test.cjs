@@ -662,3 +662,23 @@ test('a code location under node_modules says why nothing there is evidence', ()
   assert.equal(r.status, 1, r.stdout + r.stderr)
   assert.match(r.stdout + r.stderr, /is under node_modules\/ - the scan does not enter it/)
 })
+
+test('the loader quotes a spec it refuses, and names a missing one', () => {
+  const quoted = run(repo({ spec: '1' }), 'check')
+  assert.equal(quoted.status, 2)
+  assert.match(quoted.stderr, /spec "1" is not SPEC 1/)
+
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ project: 't', untilScheme: 'semver', scan: [], entries: [], tombstones: [] }))
+  const missing = raw('check', '--root', root)
+  assert.equal(missing.status, 2)
+  assert.match(missing.stderr, /no spec - the registry has to say which SPEC it speaks/)
+})
+
+test('a registry that names no untilScheme is refused, not read as semver', () => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', scan: [], entries: [], tombstones: [] }))
+  const r = raw('check', '--root', root)
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stderr, /no untilScheme - the registry has to say whether its dates are semver or calendar dates/)
+})

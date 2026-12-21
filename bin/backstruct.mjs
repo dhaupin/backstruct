@@ -175,7 +175,8 @@ function shape(reg) {
   if (!Array.isArray(reg.tombstones)) bad('tombstones must be an array')
   if (typeof reg.project !== 'string' || !reg.project.trim()) bad('no project - the registry does not say whose compatibility this is')
   if (!Array.isArray(reg.scan)) bad('scan must be an array of { glob, comment }')
-  if (!['semver', 'date'].includes(reg.untilScheme)) bad(`untilScheme "${reg.untilScheme}" is not semver or date`)
+  if (reg.untilScheme === undefined) bad('no untilScheme - the registry has to say whether its dates are semver or calendar dates')
+  else if (!['semver', 'date'].includes(reg.untilScheme)) bad(`untilScheme ${JSON.stringify(reg.untilScheme)} is not semver or date`)
   reg.scan.forEach((rule, i) => {
     if (!rule || typeof rule !== 'object') bad(`scan[${i}] is not an object`)
     fields(`scan[${i}]`, rule, SCAN_FIELDS)
@@ -258,10 +259,12 @@ function loadRegistry() {
   let reg
   try { reg = JSON.parse(raw) } catch (e) { die(`${REGISTRY} is not valid JSON (${e.message})`) }
   if (!reg || typeof reg !== 'object' || Array.isArray(reg)) die(`${REGISTRY}: the registry is not an object`)
-  if (reg.spec !== 1) die(`${relOf(REGISTRY)}: spec ${reg.spec} is not SPEC 1`)
+  // The value is quoted: `spec: "1"` printed as `spec 1 is not SPEC 1`, which
+  // reads like the tool arguing with itself.
+  if (reg.spec === undefined) die(`${relOf(REGISTRY)}: no spec - the registry has to say which SPEC it speaks, and this tool speaks SPEC 1`)
+  if (reg.spec !== 1) die(`${relOf(REGISTRY)}: spec ${JSON.stringify(reg.spec)} is not SPEC 1`)
   reg.entries ||= []
   reg.tombstones ||= []
-  reg.untilScheme ||= 'semver'
   shape(reg)
   return reg
 }
