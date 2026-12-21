@@ -15,7 +15,7 @@ The point is not to keep legacy alive. It is to make legacy **findable, provable
 npm i -g backstruct             # or: npm i -D backstruct, then npx backstruct
 ```
 
-Node 20 or newer. No dependencies: the tool is one file, `bin/backstruct.mjs`. Until the first publish the package is not on the registry yet, so run it from a clone: `node bin/backstruct.mjs check`.
+Node 20 or newer. No dependencies: the tool is one file, `bin/backstruct.mjs`. `backstruct@0.9.0` is on npm, and a clone runs the same verb without the install: `node bin/backstruct.mjs check`.
 
 ```bash
 backstruct check                 # the seven gates: dates, code<->registry, proofs, targets, silent aliases, order, tombstones

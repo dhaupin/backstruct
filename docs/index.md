@@ -23,10 +23,10 @@ It exists because legacy is not usually removed - it is forgotten. A flag stays 
 ## Adopt it in four steps
 
 ```bash
-# until the first publish the package is not on the registry: clone the repo
+npm i -D backstruct                  # or run node bin/backstruct.mjs from a clone
 # write back.json: spec, project, untilScheme, scan, and empty lists
-node bin/backstruct.mjs check        # seven gates; an empty registry passes
-node bin/backstruct.mjs page         # writes back/index.md
+npx backstruct check                 # seven gates; an empty registry passes
+npx backstruct page                  # writes back/index.md
 ```
 
 An empty registry passes. That is deliberate: the format asks only for what a new project can honestly say on day one, which is the only day anyone ever adopts a tool like this. [How to adopt it](/backstruct/how/) walks the four steps with the receipt each one prints.
