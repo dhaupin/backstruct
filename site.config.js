@@ -30,7 +30,7 @@
  * identity (ssr.config.js, webmanifest) come from ONE block below, so
  * the landing and the docs cannot disagree about who they are.
  */
-const npmUrl = ''
+const npmUrl = 'https://www.npmjs.com/package/backstruct'
 
 export default {
   // --- identity -----------------------------------------------------------

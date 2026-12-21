@@ -17,7 +17,7 @@ const site = {
     "refuseZero": false
   },
   "repo": "https://github.com/dhaupin/backstruct",
-  "npm": "",
+  "npm": "https://www.npmjs.com/package/backstruct",
   "author": "backstruct",
   "license": "MIT",
   "keywords": "backstruct, legacy, deprecation, compatibility, registry, tombstones, semver",
@@ -91,6 +91,11 @@ const site = {
       "label": "Style guide",
       "to": "/kit",
       "group": "site"
+    },
+    {
+      "label": "npm",
+      "href": "https://www.npmjs.com/package/backstruct",
+      "group": "out"
     },
     {
       "label": "GitHub",
