@@ -28,6 +28,8 @@
     url: /registry/
   - title: The gates
     url: /gates/
+  - title: Recipes
+    url: /recipes/
   - title: Evidence and tombstones
     url: /evidence/
 

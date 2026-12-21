@@ -1,0 +1,232 @@
+---
+permalink: recipes/
+layout: default
+title: Recipes
+description: The seven things a project actually does with a registry - retire a flag, move a path, move a key, alias a value, prove a code claim, watch the calendar, and answer who still uses a name.
+---
+
+# Recipes
+
+Every recipe below is a real registry and a real run. The tree is a two-file
+`acme-cli` with one rule pair - `src/**` scanned as `//` comments, `docs/**` as
+`<!--` - and the output is verbatim.
+
+The full walkthrough of a single flag, from its record to its tombstone, is
+[the life of an entry](/backstruct/start/). These are the shapes around it.
+
+## 1. Retire a flag
+
+The common case, and the one with the most to say. A flag that a user types:
+
+```json
+{
+  "id": "profile-flag",
+  "kind": "surface",
+  "what": "--profile <name>",
+  "replace": "--preset <name>",
+  "since": "1.10.0",
+  "until": "2.0.0",
+  "deprecatedIn": "1.10.0",
+  "why": "presets are the one way to name a configuration",
+  "proof": "tests/presets.test.cjs#the old flag still parses",
+  "code": ["bin/tool.mjs"],
+  "owner": "@you"
+}
+```
+
+`surface` is the kind that adds `deprecatedIn`: the version the warning started,
+which is what makes `since` and `deprecatedIn` two different questions. The walk
+- the warning, the deadline, the refusal, the tombstone - is
+[the life of an entry](/backstruct/start/).
+
+## 2. Move a docs path
+
+A page that moves keeps answering at its old address. The kind is `rename`, and
+the old path is still in the tree:
+
+```json
+{
+  "id": "cli-page-move",
+  "kind": "rename",
+  "what": "docs/cli.md",
+  "replace": "docs/reference/cli.md",
+  "since": "1.6.0",
+  "until": "3.0.0",
+  "why": "the reference section groups every command page under one directory",
+  "proof": "test/links.test.mjs",
+  "owner": "@acme/docs"
+}
+```
+
+The stub at the old path carries the claim, so the entry and the tree agree:
+
+```text
+<!-- BACKSTRUCT: cli-page-move -->
+# CLI
+
+The old path. Redirects to the reference page.
+```
+
+`back-target` refuses a `replace` that is itself retired. That is the chain a
+moved link follows when nobody checks: the new path moves again, the stub points
+at a stub, and the second hop is a name nobody serves.
+
+## 3. Move a config key
+
+A key that changed shape needs the code that reads the old one, and the kind is
+`key`:
+
+```json
+{
+  "id": "legacy-timeout-key",
+  "kind": "key",
+  "what": "timeout",
+  "replace": "request.timeoutMs",
+  "migration": "src/config/migrate.mjs",
+  "since": "1.4.0",
+  "until": "2.0.0",
+  "why": "one timeout per request, not one per client",
+  "proof": "test/config.test.mjs",
+  "owner": "@acme/core"
+}
+```
+
+`back-proof` refuses a `key` with no `migration`, because a renamed key with
+nothing reading the old shape is a config that silently stops working. `replace:
+null` is allowed: a key that is being deleted, not moved, has no new name.
+
+## 4. Alias a value-shaped name
+
+A preset, a config value, anything a user writes that is not a flag: it may keep
+resolving, and the record says so.
+
+```json
+{
+  "id": "preset-compact",
+  "kind": "alias",
+  "what": "--tight",
+  "replace": "--compact",
+  "resolves": true,
+  "userFacing": true,
+  "since": "1.5.0",
+  "until": "2.0.0",
+  "why": "the preset was renamed when the output format changed",
+  "proof": "test/presets.test.mjs",
+  "owner": "@acme/cli"
+}
+```
+
+`resolves` is a claim, not a default. A flag may resolve and warn; so may a name
+the entry marks `userFacing: true`. An owned name that resolves silently is
+refused, because a silent alias is a permanent second name - the old name was
+supposed to fail and say what replaced it.
+
+## 5. Prove a code claim
+
+An entry that names `code` claims the annotation is in the tree, and `back-code`
+runs in both directions: an entry with no annotation is a finding, and an
+annotation with no entry is a finding.
+
+```json
+{
+  "id": "preset-compact",
+  "code": ["src/presets.mjs"]
+}
+```
+
+```text
+// BACKSTRUCT: preset-compact
+```
+
+A `code` location may be a directory, which is how a fixture tree or a shell
+script carries a claim without a scan glob reaching it. A location that is a
+symlink is its own finding: the scan reads real files and does not follow links,
+so the annotation behind one is invisible.
+
+## 6. Watch the calendar in CI
+
+`check` answers "is anything overdue", and it is the gate to run on every push.
+A deadline that passed with no decision is a finding, not a warning:
+
+```text
+$ backstruct check --version 2.1.0
+back-dates: back.json:legacy-timeout-key: until 2.0.0 passed (at 2.1.0) with no decision
+back-dates: back.json:preset-compact: until 2.0.0 passed (at 2.1.0) with no decision
+backstruct check: 2 finding(s) across 1 gate(s)
+```
+
+`plan` answers a different question - what can be retired *now* - and names the
+blocker for each item:
+
+```text
+$ backstruct plan --version 2.1.0
+backstruct plan: 0 retirable now, 3 carried
+  carried  cli-page-move      rename    until 3.0.0     - proof still runs; early death needs --decision (due 3.0.0)
+  carried  legacy-timeout-key key       until 2.0.0     - proof still runs
+  carried  preset-compact     alias     until 2.0.0     - proof still runs
+```
+
+Both are true at once, and that is the design: the entry is overdue *and* it
+cannot be retired while its proof still runs. The fix is to delete the proof
+first, which is a decision about the tree, not a flag.
+
+For a CI job that keeps the receipt, add `--evidence`:
+
+```bash
+backstruct check --evidence .backstruct/evidence --json
+```
+
+The bundle carries `back.json`, `manifest.json`, `report.json`, and
+`SHA256SUMS`, so a run can be re-read later without the tree. Exit codes are the
+contract: `0` clean, `1` findings, `2` a refusal (a registry the loader will not
+read, or a usage error).
+
+## 7. Answer "who still uses this?"
+
+Before retiring anything, ask what still points at it:
+
+```text
+$ backstruct trace -- --tight
+live preset-compact: --tight -> --compact until 2.0.0 [what]
+
+$ backstruct trace timeout
+live legacy-timeout-key: timeout -> request.timeoutMs until 2.0.0 [id, what, replace, why]
+```
+
+A name that begins with `--` goes after the separator, or the CLI reads it as a
+flag. The bracketed list is which fields the name matched: `[what]` means only
+the old name; `[id, what, replace, why]` means the name appears in four places in
+the record.
+
+## The registry refuses what it cannot scan
+
+`scan` is declared, not inferred, and it takes exactly two fields:
+
+```json
+"scan": [
+  { "glob": "src/**", "comment": "//" },
+  { "glob": "docs/**", "comment": "<!--" }
+]
+```
+
+A rule that says `include` instead of `glob` is refused at load:
+
+```text
+backstruct: back.json: scan[0]: unknown field "include" - the fields are the ones in SPEC 1 section 2 and https://docs.creadev.org/backstruct/registry/
+```
+
+That is the point of declaring the scan rather than guessing it: a rule the tool
+cannot read is a glob nobody scans, and a tree nobody scans reports clean.
+
+## Which verb answers which question
+
+| question | verb |
+| --- | --- |
+| Is anything overdue, unproven, or unannotated? | `check` |
+| What can I retire now, and what blocks the rest? | `plan` |
+| Who still names this? | `trace` |
+| Remove an entry and leave a tombstone | `retire` |
+| Materialize an old version and record its receipt | `fixtures` |
+| Publish the registry as a page | `page` |
+| Compare a state document with this tree | `drift` |
+| Check a version against its notes and announcement | `release` |
