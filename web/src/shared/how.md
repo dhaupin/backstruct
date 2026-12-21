@@ -48,6 +48,7 @@ Pick the thing you know is legacy: a flag kept for one customer, a page that mov
   "replace": "--preset <name>",
   "since": "1.10.0",
   "until": "2.0.0",
+  "deprecatedIn": "1.10.0",
   "why": "the preset frame replaced the profile enum; the flag stays readable for one minor",
   "proof": "tests/presets.test.cjs",
   "code": ["bin/tool.mjs:612"],

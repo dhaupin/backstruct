@@ -45,6 +45,7 @@ nav_order: 3
   "replace": "--preset <name>",
   "since": "1.10.0",
   "until": "2.0.0",
+  "deprecatedIn": "1.10.0",
   "why": "the preset frame replaced the profile enum; the flag stays readable for one minor",
   "proof": "tests/presets.test.cjs",
   "code": ["bin/tool.mjs:612", "lib/presets.mjs:88"],
@@ -66,6 +67,8 @@ nav_order: 3
 | `owner` | yes | who answers for the entry |
 | `decision` | when past `until` | the issue, ADR, or PR that justifies carrying it longer. `retire` copies it into the tombstone, so an early death that was already argued for does not need the argument twice |
 | `fixtures` | when the proof needs an old artifact | a list of `{ registry, spec }` pairs to materialize |
+
+A field this table does not name is refused, with the field it probably meant: `unitl` is not a field, and an entry that spells it that way has no deadline - the same reason an unknown flag is a usage error rather than something to ignore. A field that belongs to the other record says so, because `died` on a live entry and `owner` on a tombstone are each the other record's business.
 
 A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the old flag still parses`). The gate checks that the file exists; the anchor is for the reader.
 
@@ -119,6 +122,8 @@ A retired entry moves to `tombstones`, with the version it died in and the thing
   "kind": "surface",
   "what": "--profile <name>",
   "replace": "--preset <name>",
+  "since": "1.10.0",
+  "until": "2.0.0",
   "died": "2.0.0",
   "decision": "dhaupin/backstruct#412",
   "retiredBy": "@dhaupin",
@@ -128,7 +133,7 @@ A retired entry moves to `tombstones`, with the version it died in and the thing
 }
 ```
 
-A tombstone is append-only, has no `until` because it is already dead, and `plan` never lists it. `retire` is the only writer. [Evidence and tombstones](/backstruct/evidence/) covers the three forms a tombstone takes and the rules that keep it trustworthy.
+A tombstone is append-only, and `plan` never lists it. It keeps the `since`/`until` the entry claimed when it died, so `back-order` can judge an early death; those are a record, not a deadline. `retire` is the only writer. [Evidence and tombstones](/backstruct/evidence/) covers the three forms a tombstone takes and the rules that keep it trustworthy.
 
 ## A real registry
 

@@ -14,7 +14,7 @@ const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-edge-'))
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }) })
 
 const base = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }], entries: [], tombstones: [] }
-const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs'], owner: '@x', ...over })
+const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', deprecatedIn: '1.0.0', proof: 'lib/a.mjs', code: ['lib/a.mjs'], owner: '@x', why: 'the new flag replaced it', ...over })
 const tree = { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing - old flag\nexport {}\n' }
 
 function repo(registry = {}, files = tree) {
@@ -61,6 +61,40 @@ test('a name that begins with -- needs the separator, and the refusal says so', 
   assert.match(typed.stderr, /backstruct trace -- --preset/)
   const separated = raw('trace', '--root', root, '--json', '--', '--preset')
   assert.equal(JSON.parse(separated.stdout).matches[0].id, 'legacy-thing')
+})
+
+test('a record with no reason is refused beside a record with no owner', () => {
+  const root = repo({ entries: [entry({ why: null })] })
+  const r = raw('check', '--root', root)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /entries\[0\] \(legacy-thing\): no why - a record with no reason is a rule nobody can evaluate/)
+})
+
+test('a field the tool does not read is refused, with the field it probably meant', () => {
+  const typed = (over, where = 'entries') => {
+    const root = repo(where === 'entries' ? { entries: [entry(over)] } : { [where]: [entry(over)] })
+    return raw('check', '--root', root)
+  }
+  const until = typed({ unitl: '2.0.0' })
+  assert.equal(until.status, 2)
+  assert.match(until.stderr, /entries\[0\] \(legacy-thing\): unknown field "unitl" - did you mean "until"\?/)
+  const fixtures = typed({ fixture: [] })
+  assert.match(fixtures.stderr, /unknown field "fixture" - did you mean "fixtures"\?/)
+  const plain = typed({ jira: 'ABC-1' })
+  assert.match(plain.stderr, /unknown field "jira" - the fields are the ones in SPEC 1 section 2/)
+  const root = repo({ entires: [] })
+  assert.match(raw('check', '--root', root).stderr, /back\.json: unknown field "entires" - did you mean "entries"\?/)
+})
+
+test('a field that belongs to the other record is named as such', () => {
+  const live = repo({ entries: [entry({ died: '2.0.0' })] })
+  const r1 = raw('check', '--root', live)
+  assert.equal(r1.status, 2)
+  assert.match(r1.stderr, /died belongs to a tombstone, not an entry - retire writes it/)
+  const dead = repo({ entries: [], tombstones: [{ id: 'gone-thing', kind: 'surface', what: '--old', replace: '--new', died: '2.0.0', owner: '@x' }] }, {})
+  const r2 = raw('check', '--root', dead)
+  assert.equal(r2.status, 2)
+  assert.match(r2.stderr, /owner belongs to an entry - a tombstone records retiredBy/)
 })
 
 test('a switch given a value is usage', () => {
@@ -206,6 +240,15 @@ test('a hand-written tombstone that died early with no decision fails back-order
   const root = repo({ entries: [], tombstones: [{ id: 'legacy-thing', kind: 'surface', what: '--old', replace: '--new', died: '1.9.0', until: '2.0.0' }] },
     { 'lib/a.mjs': '// BACKSTRUCT-TOMBSTONE: legacy-thing -> --new, died 1.9.0\n' })
   assert.match(JSON.stringify(findings(root)), /back-order.*retired at 1\.9\.0 before its until 2\.0\.0/)
+})
+
+test('a tombstone date the scheme cannot read is a finding, not a silent skip', () => {
+  const tomb = { kind: 'surface', what: '--old', replace: '--new', since: '1.0.0', until: '2.0.0', died: '2.0.0', decision: null, retiredBy: '@x' }
+  const root = repo({ entries: [], tombstones: [{ ...tomb, id: 'gone-one', until: 'banana' }, { ...tomb, id: 'gone-two', since: 'apple' }] }, {})
+  const found = findings(root)
+  assert.deepEqual(found.map((f) => f.gate), ['back-tombstone', 'back-tombstone'], JSON.stringify(found))
+  assert.match(found[0].msg, /^until "banana" is not a semver/)
+  assert.match(found[1].msg, /^since "apple" is not a semver/)
 })
 
 test('retire leaves no temp file behind and the registry still parses', () => {

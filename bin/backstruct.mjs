@@ -95,12 +95,14 @@ verbs:
   release               check the version against its notes and announcement
 
 flags:
+  --root DIR            the tree to read (default: .)
   --registry FILE       the registry to read (default: back.json under --root)
   --dir DIR             where fixtures and receipts live (default: .backstruct/fixtures)
   --evidence DIR        with check: write the audit bundle (manifest + SHA256SUMS)
   --state FILE          with drift: the state document to compare against the tree
   --max-behind N        with drift: how far behind HEAD a stone may sit (default: 25)
   --md FILE             with page: also write the markdown surface
+  --html FILE           with page: also write the HTML surface
   --changelog FILE      with release: the notes to read (default: CHANGELOG.md)
   --discussions DIR     with release: where announcement posts live (default: docs/discussions)
   --pkg FILE            with release: the manifest carrying the version (default: package.json)
@@ -114,6 +116,7 @@ flags:
   --version X.Y.Z       the version this tree is at (check, release, drift), or the
                         one that removes the entry (retire); with no value, print
                         the tool's own version and exit
+  --help, -h            print this and exit 0
 
 A flag takes its value as --flag value or --flag=value. Exit codes: 0 clean,
 1 findings or a refusal the tree caused, 2 usage or environment.`)
@@ -127,23 +130,56 @@ const ID_RE = /^[a-z][a-z0-9-]{2,40}$/
 // Every field the tool renders, compares or hands to a shell is a string. A
 // number or an object in one of them renders as [object Object] in the page and
 // reached .split() in the proof check before this list existed.
-const STRING_FIELDS = ['what', 'why', 'owner', 'replace', 'since', 'until', 'deprecatedIn', 'from', 'to', 'proof', 'migration', 'died', 'decision', 'retiredBy']
+const STRING_FIELDS = ['what', 'why', 'owner', 'replace', 'since', 'until', 'deprecatedIn', 'from', 'to', 'proof', 'migration', 'died', 'decision', 'retiredBy', 'approver']
+// A field the tool does not read is a place a claim hides: a misspelled
+// `fixtures` or `unitl` is silently ignored, and the entry still looks checked.
+const ROOT_FIELDS = ['spec', 'project', 'untilScheme', 'scan', 'entries', 'tombstones']
+const SCAN_FIELDS = ['glob', 'comment']
+const FIXTURE_FIELDS = ['registry', 'spec']
+const ENTRY_FIELDS = ['id', 'kind', 'code', 'fixtures', 'resolves', 'userFacing', ...STRING_FIELDS.filter((k) => k !== 'died' && k !== 'retiredBy')]
+const TOMB_FIELDS = ['id', 'kind', ...STRING_FIELDS.filter((k) => k !== 'owner')]
 
 const KINDS = ['alias', 'rename', 'key', 'surface', 'shim', 'data', 'artifact']
 
 // SPEC 1 section 2 is the registry's grammar, and every gate reads the registry:
 // a registry that breaks its own grammar has no findings to give, so the loader
 // refuses it (exit 2) instead of reporting on a tree it cannot see straight.
+const editDistance = (a, b) => {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i])
+  for (let j = 1; j <= b.length; j += 1) d[0][j] = j
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+  }
+  return d[a.length][b.length]
+}
+
 function shape(reg) {
   const at = relOf(REGISTRY)
   const bad = (msg) => die(`${at}: ${msg}`)
+  const nearest = (k, allowed) => {
+    const scored = allowed.map((a) => [a, editDistance(a.toLowerCase(), k.toLowerCase())]).filter(([a, n]) => n <= 2 && Math.abs(a.length - k.length) <= 2)
+    scored.sort((x, y) => x[1] - y[1])
+    return scored[0]?.[0]
+  }
+  const fields = (where, obj, allowed, belongs = {}) => {
+    const prefix = where ? `${where}: ` : ''
+    for (const k of Object.keys(obj)) {
+      if (allowed.includes(k)) continue
+      if (belongs[k]) bad(`${prefix}${k} ${belongs[k]}`)
+      const hint = nearest(k, allowed)
+      bad(`${prefix}unknown field "${k}"${hint ? ` - did you mean "${hint}"?` : ''} - the fields are the ones in SPEC 1 section 2 and https://docs.creadev.org/backstruct/registry/`)
+    }
+  }
+  fields('', reg, ROOT_FIELDS)
   if (!Array.isArray(reg.entries)) bad('entries must be an array')
   if (!Array.isArray(reg.tombstones)) bad('tombstones must be an array')
   if (typeof reg.project !== 'string' || !reg.project.trim()) bad('no project - the registry does not say whose compatibility this is')
   if (!Array.isArray(reg.scan)) bad('scan must be an array of { glob, comment }')
   if (!['semver', 'date'].includes(reg.untilScheme)) bad(`untilScheme "${reg.untilScheme}" is not semver or date`)
   reg.scan.forEach((rule, i) => {
-    if (!rule || typeof rule !== 'object' || typeof rule.glob !== 'string' || !rule.glob) bad(`scan[${i}] has no glob - an annotation nobody scans for is invisible`)
+    if (!rule || typeof rule !== 'object') bad(`scan[${i}] is not an object`)
+    fields(`scan[${i}]`, rule, SCAN_FIELDS)
+    if (typeof rule.glob !== 'string' || !rule.glob) bad(`scan[${i}] has no glob - an annotation nobody scans for is invisible`)
     if (typeof rule.comment !== 'string' || !rule.comment) bad(`scan[${i}] has no comment marker - an annotation inside a string literal is not a claim, and this rule cannot tell them apart`)
     const glob = rule.glob
     // The engine understands * within a segment and ** across them. Anything
@@ -157,12 +193,14 @@ function shape(reg) {
   reg.entries.forEach((e, i) => {
     if (!e || typeof e !== 'object' || Array.isArray(e)) bad(`entries[${i}] is not an object`)
     const where = `entries[${i}]${e.id ? ` (${e.id})` : ''}`
+    fields(where, e, ENTRY_FIELDS, { died: 'belongs to a tombstone, not an entry - retire writes it', retiredBy: 'belongs to a tombstone, not an entry - retire writes it' })
     if (typeof e.id !== 'string' || !ID_RE.test(e.id)) bad(`${where}: id ${JSON.stringify(e.id)} must match [a-z][a-z0-9-]{2,40} - no annotation can match it`)
     if (seen.has(e.id)) bad(`${where}: duplicate id - one id names one thing`)
     seen.add(e.id)
     if (!KINDS.includes(e.kind)) bad(`${where}: kind ${JSON.stringify(e.kind)} is not one of ${KINDS.join(', ')}`)
     if (!e.what) bad(`${where}: no what - the record does not say what the thing is`)
     if (!e.owner) bad(`${where}: no owner - a record with nobody behind it cannot be approved`)
+    if (!e.why) bad(`${where}: no why - a record with no reason is a rule nobody can evaluate`)
     // null is the schema's way of saying "nothing here" (a key move's replace), and every gate reads it that way
     for (const k of STRING_FIELDS) if (e[k] !== undefined && e[k] !== null && typeof e[k] !== 'string') bad(`${where}: ${k} must be a string, not ${JSON.stringify(e[k])}`)
     if (e.resolves !== undefined && typeof e.resolves !== 'boolean') bad(`${where}: resolves must be true or false, not ${JSON.stringify(e.resolves)}`)
@@ -172,6 +210,7 @@ function shape(reg) {
       if (!Array.isArray(e.fixtures)) bad(`${where}: fixtures must be an array of { registry, spec }`)
       e.fixtures.forEach((f, j) => {
         if (!f || typeof f !== 'object' || Array.isArray(f)) bad(`${where}: fixtures[${j}] is not an object`)
+        fields(`${where}: fixtures[${j}]`, f, FIXTURE_FIELDS)
         if (typeof f.registry !== 'string' || !f.registry) bad(`${where}: fixtures[${j}] has no registry`)
         if (typeof f.spec !== 'string' || !f.spec) bad(`${where}: fixtures[${j}] has no spec`)
       })
@@ -181,6 +220,7 @@ function shape(reg) {
   reg.tombstones.forEach((t, i) => {
     if (!t || typeof t !== 'object' || Array.isArray(t)) bad(`tombstones[${i}] is not an object`)
     const where = `tombstones[${i}]${t.id ? ` (${t.id})` : ''}`
+    fields(where, t, TOMB_FIELDS, { owner: 'belongs to an entry - a tombstone records retiredBy', code: 'belongs to an entry - a tombstone names the thing, not the code that carried it' })
     if (typeof t.id !== 'string' || !ID_RE.test(t.id)) bad(`${where}: id ${JSON.stringify(t.id)} must match [a-z][a-z0-9-]{2,40}`)
     for (const k of STRING_FIELDS) if (t[k] !== undefined && t[k] !== null && typeof t[k] !== 'string') bad(`${where}: ${k} must be a string, not ${JSON.stringify(t[k])}`)
     if (dead.has(t.id)) bad(`${where}: duplicate tombstone - a tombstone is written once, never re-added`)
@@ -420,6 +460,11 @@ function gates(reg) {
     if (!t.died) add('back-tombstone', at, 'no died version')
     else if (!inScheme(reg.untilScheme, t.died)) add('back-tombstone', at, `died "${t.died}" is not a ${reg.untilScheme} - a tombstone whose date cannot be read cannot be ordered or compared`)
     if (!t.what) add('back-tombstone', at, 'no what - a tombstone has to name the thing that died')
+    // A date the scheme cannot read is a finding, not a comparison that quietly
+    // does not happen: the tombstone would look dated and judge nothing.
+    for (const field of ['since', 'until']) {
+      if (t[field] && !inScheme(reg.untilScheme, t[field])) add('back-tombstone', at, `${field} "${t[field]}" is not a ${reg.untilScheme} - a tombstone whose date cannot be read cannot be ordered or compared`)
+    }
     if (t.since && t.died && inScheme(reg.untilScheme, t.since) && inScheme(reg.untilScheme, t.died)) {
       const c = order(reg.untilScheme, t.died, t.since)
       if (c !== null && c < 0) add('back-tombstone', at, `died ${t.died} is before since ${t.since} - a thing cannot die before it was carried, and a reader would date its life wrong`)
@@ -516,8 +561,11 @@ function retire(reg, id) {
   // A torn registry loses the whole ledger, so the new one lands in one rename.
   const target = existsSync(REGISTRY) && lstatSync(REGISTRY).isSymbolicLink() ? realpathSync(REGISTRY) : REGISTRY
   const tmp = `${target}.tmp-${process.pid}`
+  // A retire is a two-record edit to a file a person maintains, so the file
+  // keeps the indent it already uses: rewriting every line buries the change.
+  const indent = (existsSync(target) ? readFileSync(target, 'utf8').match(/^([ \t]+)"/m) : null)?.[1] ?? '  '
   try {
-    writeFileSync(tmp, `${JSON.stringify(reg, null, 2)}\n`)
+    writeFileSync(tmp, `${JSON.stringify(reg, null, indent)}\n`)
     renameSync(tmp, target)
   } catch (err) {
     if (existsSync(tmp)) unlinkSync(tmp)

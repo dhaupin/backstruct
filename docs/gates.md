@@ -44,7 +44,7 @@ A `code` location that is a symlink is its own finding: the scan reads real file
 
 `back-order` fires when a tombstone died before its entry's `until` and no decision records why the date moved in. Retiring early is allowed; retiring early by accident is not. `retire` writes `until` into the tombstone it leaves, so the gate judges what the entry said at the moment it died instead of a field that has since vanished.
 
-`back-tombstone` refuses a tombstone that cannot say what died, when, or what replaced it, and an id that is both a live entry and a tombstone. A tombstone is a record, and a record with no date is a hole with a label - so `died` is read in the project's scheme, and `what` has to name the thing.
+`back-tombstone` refuses a tombstone that cannot say what died, when, or what replaced it, and an id that is both a live entry and a tombstone. A tombstone is a record, and a record with no date is a hole with a label - so `died` is read in the project's scheme, and `what` has to name the thing. The `since` and `until` `retire` copies in are read in that scheme too: a date the scheme cannot parse is a finding rather than an order check that quietly does not happen, which is how a tombstone with a broken date would look dated and judge nothing.
 
 ## The fixture checks
 

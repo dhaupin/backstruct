@@ -42,13 +42,13 @@ Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daem
 
 **Scan rules.** Each rule is `{ glob, comment }` and both are required. The glob grammar is `*` within a segment and `**` as a segment of its own; any other character (`?`, `[]`, `{}`, `!`) or a `**` inside a segment is refused rather than taken literally, because a rule that matches nothing is indistinguishable from a clean tree. `comment` is the marker a claim must follow on its line: the scan reads a line, not a parse tree, so the marker is what separates an annotation from a name that happens to appear in the text.
 
-**Entry fields.** `id` MUST match `^[a-z][a-z0-9-]{2,40}$` and be unique. `kind` MUST be one of the seven. `what` and `replace` are the before/after pair (`replace: null` means "nothing replaces it; it just goes"). `since` and `until` use the project's `untilScheme`. `why` is one sentence a newcomer can act on. `proof` names a runnable check. `code` lists the locations that carry the annotation (or the shim's files); a `path:line` entry is checked at that line, and a directory entry owns everything under it. `owner` is required. `approver` and `decision` are required for retirement evidence (section 7), optional while the entry is live.
+**Entry fields.** `id` MUST match `^[a-z][a-z0-9-]{2,40}$` and be unique. `kind` MUST be one of the seven. `what` and `replace` are the before/after pair (`replace: null` means "nothing replaces it; it just goes"). `since` and `until` use the project's `untilScheme`. `why` is one sentence a newcomer can act on, and it is required: a record with no reason is a rule nobody can evaluate. `proof` names a runnable check. `code` lists the locations that carry the annotation (or the shim's files); a `path:line` entry is checked at that line, and a directory entry owns everything under it. `owner` is required. `approver` and `decision` are required for retirement evidence (section 7), optional while the entry is live.
 
 `until` MUST be present. **An entry without a death date is not legacy, it is the product** - the gate refuses it.
 
 `since`, `until`, `deprecatedIn`, a `data` migration's `from`/`to`, and a tombstone's `died` are all versions in the project's scheme, and the gates read them: a value the scheme cannot parse is a `back-dates` (or `back-tombstone`) finding, not a date that compares as "long ago". The order is checked too - `since` before `until`, `deprecatedIn` no later than `until` - because an entry that dies in the version it was born is not a deprecation. Under `date`, a date has to be on the calendar: `2026-02-30` is not a deadline.
 
-**The loader enforces this section** (exit 2, naming the record) before any gate runs: `spec` is `1`, `project` names something, `entries` and `tombstones` are arrays, `scan` is an array, every `scan` rule has a `glob`, `untilScheme` is `semver` or `date`, an `id` matches the pattern above and is unique within its list, `kind` is one of the seven, an entry names its `what` and its `owner`, and `fixtures` - when present - is an array of `{ registry, spec }`.
+**The loader enforces this section** (exit 2, naming the record) before any gate runs: `spec` is `1`, `project` names something, `entries` and `tombstones` are arrays, `scan` is an array, every `scan` rule has a `glob`, `untilScheme` is `semver` or `date`, an `id` matches the pattern above and is unique within its list, `kind` is one of the seven, an entry names its `what`, its `owner`, and its `why`, `fixtures` - when present - is an array of `{ registry, spec }`, and a field this section does not name is refused with the field it probably meant - a misspelled `fixtures` is a claim that vanishes while the entry still looks checked, and a field that belongs to the other record is named as such.
 
 **The glob grammar is two characters.** A rule reads `*` within a segment and `**` as a segment of its own; nothing else. `?`, `[a-z]`, `{a,b}`, `!` and `..` are refused rather than read as literals, because a rule that matches nothing looks exactly like a rule that matches something and finds no annotations - the tool would be blind and report a clean tree. A glob is a path inside the tree: no leading `/`, no empty segment. The gates report on the tree; a registry the loader cannot trust has no tree to report on. An id outside the pattern is refused rather than tolerated, because no annotation could ever match it - the entry would sit in the registry looking healthy and enforcing nothing.
 
@@ -131,6 +131,8 @@ Three forms, all required where they apply:
   "kind": "surface",
   "what": "--profile <name>",
   "replace": "--preset <name>",
+  "since": "1.0.0",              // the dates the entry claimed when it died,
+  "until": "2.0.0",              // kept so back-order can judge `died`
   "died": "2.0.0",               // the version that removed it, never a range
   "decision": "dhaupin/coreforge#412",
   "retiredBy": "@dhaupin",
@@ -143,7 +145,7 @@ Three forms, all required where they apply:
 
 3. **Surface tombstone** (where a URL or a name was). A `rename` or an `alias` whose old name is still served is already a tombstone with a redirect. When the old name is no longer served, the docs page it pointed at keeps a stub: the old permalink, one sentence, and a link to the replacement. A 404 is a tombstone with the inscription sanded off.
 
-Rules: a tombstone is **append-only** (a tombstone is never edited, only superseded by a later one), it MUST name the `died` version and the `replace`, and `trace <old name>` MUST find it - the whole point is that the old name still answers "what happened to me". A tombstone is not an entry: it has no `until`, because it is already dead, and `plan` never lists it.
+Rules: a tombstone is **append-only** (a tombstone is never edited, only superseded by a later one), it MUST name the `died` version and the `replace`, and `trace <old name>` MUST find it - the whole point is that the old name still answers "what happened to me". A tombstone is not an entry: `plan` never lists it, and its `since`/`until` are the dates the entry claimed at the moment it died - kept so `back-order` can judge whether `died` came early, and read in the project's scheme like every other date, not a deadline, because the thing is already gone.
 
 The two comment forms are not interchangeable, and `back-code` enforces the difference: a live `BACKSTRUCT:` annotation on a retired id fails (a shim that outlives its entry is the permanent second name this spec exists to prevent), and a `BACKSTRUCT-TOMBSTONE:` annotation on a live id fails as well.
 

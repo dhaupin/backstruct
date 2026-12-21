@@ -70,3 +70,48 @@ test('the gate ids in the SPEC and the gates page are the ids the code emits', (
   assert.deepEqual(ids(gates, 'drift'), emitted('drift'), 'docs/gates.md drift table')
   assert.deepEqual(ids(gates, 'release'), emitted('release'), 'docs/gates.md release table')
 })
+
+// The adoption path is a copy-paste path: an example that does not pass the
+// gate it is shown next to teaches the reader a finding instead of a registry.
+test('a kind example in the docs carries the field its kind requires', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const root = path.join(__dirname, '..')
+  const files = [
+    ...fs.readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md')).map((f) => path.join(root, 'docs', f)),
+    ...fs.readdirSync(path.join(root, 'web', 'src', 'shared')).filter((f) => f.endsWith('.md')).map((f) => path.join(root, 'web', 'src', 'shared', f)),
+  ]
+  const needs = { surface: ['deprecatedIn'], key: ['migration'], alias: ['resolves'], shim: ['code'], data: ['from', 'to'], rename: ['replace'], artifact: ['proof'] }
+  const missing = []
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8')
+    for (const block of text.matchAll(/```json\n([\s\S]*?)```/g)) {
+      let obj
+      try { obj = JSON.parse(block[1]) } catch { continue }
+      const records = Array.isArray(obj?.entries) ? obj.entries : [obj]
+      for (const r of records) {
+        if (!r || typeof r !== 'object' || Array.isArray(r) || !r.kind) continue
+        if (r.died) continue
+        for (const field of needs[r.kind] ?? []) {
+          if (r[field] === undefined) missing.push(`${path.basename(file)}: ${r.kind} ${r.id ?? '(no id)'} has no ${field}`)
+        }
+      }
+    }
+  }
+  assert.deepEqual(missing, [])
+})
+
+// The flag table is the CLI's contract with a reader, and `--help` is the copy
+// they meet first: a flag in one and not the other is a documented flag the
+// tool does not offer, or an offered one nobody can look up.
+test('the flag table and the help text name the same flags', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const { spawnSync } = require('node:child_process')
+  const root = path.join(__dirname, '..')
+  const help = spawnSync(process.execPath, [path.join(root, 'bin', 'backstruct.mjs'), '--help'], { encoding: 'utf8' })
+  assert.equal(help.status, 0, help.stderr)
+  const fromHelp = [...new Set([...help.stdout.matchAll(/^ {2}(--[a-z-]+)/gm)].map((m) => m[1]))].sort()
+  const fromDoc = [...new Set([...fs.readFileSync(path.join(root, 'docs', 'cli.md'), 'utf8').matchAll(/^\| `(--[a-z-]+)/gm)].map((m) => m[1]))].sort()
+  assert.deepEqual(fromHelp, fromDoc)
+})
