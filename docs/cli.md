@@ -53,7 +53,7 @@ Five verbs read the registry and act on it.
 | --- | --- | --- |
 | `check` | `back.json` + the tree | runs the seven gates and names `file:line` for every finding |
 | `plan` | `back.json` + the version | lists what is retirable now and every reason `retire` would refuse, not just the first: no `replace`, a proof that still runs, an early death with no `decision`. A row that is only waiting on its date says `not due yet`, which is not a refusal - an early death is allowed once the `decision` is recorded. A tree that names no version cannot be placed before or after an `until`, so the row says that instead of claiming an early death |
-| `trace <name>` | `back.json` + the tree | answers "what happened to this?" for a live entry or a tombstone, and says why it matched: the id, the old or new name, a code path, a proof, a fixture spec, or the `file:line` an annotation sits on |
+| `trace <name>` | `back.json` + the tree | answers "what happened to this?" for a live entry or a tombstone, and says why it matched: the id, the old or new name, the `why`, a code path, a migration's file, a proof, a fixture spec, the `file:line` an annotation sits on, or the person who owns, approved or retired it. The search is exact and case-sensitive; a query that only misses on case names the records it would have found instead of claiming nobody wrote them down |
 | `fixtures` | entry `fixtures` | materializes the old version itself and records its digest |
 | `retire <id>` | `back.json` + the proof | refuses while the proof still exists, then writes an append-only tombstone |
 

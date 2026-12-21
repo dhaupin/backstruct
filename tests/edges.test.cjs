@@ -700,3 +700,24 @@ test('a markdown cell does not let a value become a link', () => {
   assert.match(md, /\\\[docs\\\]\(https:\/\/evil\.example\)/)
   assert.doesNotMatch(md, /(?<!\\)\]\(https:\/\/evil/)
 })
+
+test('trace finds a record by the person who owns it, and a tombstone by its approver', () => {
+  const root = repo({
+    entries: [entry({ owner: '@alice' })],
+    tombstones: [{ id: 'dead-thing', kind: 'surface', what: '--dead', replace: '--live', since: '0.1.0', until: '1.0.0', died: '1.0.0', retiredBy: '@carol', approver: '@dave', why: 'gone' }],
+  })
+  const byOwner = JSON.parse(jrun(root, 'trace', '@alice').stdout).matches
+  assert.deepEqual(byOwner.map((m) => m.id), ['legacy-thing'])
+  assert.ok(byOwner[0].matched.includes('owner'))
+  const byApprover = JSON.parse(jrun(root, 'trace', '@dave').stdout).matches
+  assert.deepEqual(byApprover.map((m) => m.id), ['dead-thing'])
+  assert.ok(byApprover[0].matched.includes('approver'))
+})
+
+test('a trace that only misses on case says so, and names what it would have found', () => {
+  const root = repo({ entries: [entry()] })
+  const r = run(root, 'trace', 'LEGACY-THING')
+  assert.equal(r.status, 0)
+  assert.match(r.stdout, /nothing matches "LEGACY-THING" - the search is case-sensitive/)
+  assert.match(r.stdout, /ignoring case it matches 1 record\(s\): legacy-thing/)
+})
