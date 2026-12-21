@@ -82,7 +82,7 @@ Every verb reads the same switch set. A flag a verb does not use is ignored, nev
 | `--root <dir>` | all | the tree to read (default `.`) |
 | `--help`, `-h` | all | print the verbs and flags and exit 0; `backstruct help` is the same |
 | `--registry <file>` | registry verbs | the registry to read (default `back.json` under `--root`) |
-| `--dir <dir>` | `fixtures`, `check` | where fixture receipts live (default `.backstruct/fixtures`) |
+| `--dir <dir>` | `fixtures`, `check` | where fixture receipts live (default `.backstruct/fixtures`); the prune only deletes what `fixtures` writes - the receipt and one `<id>--<registry>--<spec>` directory per fixture - so a directory holding anything else is refused rather than emptied |
 | `--evidence <dir>` | `check` | write the audit bundle: the registry, the fixture receipts, the report, `manifest.json` and `SHA256SUMS` (an empty directory, or a previous bundle) |
 | `--version <x.y.z>` | `check`, `release`, `drift`, `retire` | the version this tree is at - the one a gate compares a date against, and the one `drift` compares a stone with; `retire` reads it as the version that removes the entry |
 | `--approver <who>` | `retire` | record who signed; refuses when the approver is the owner |

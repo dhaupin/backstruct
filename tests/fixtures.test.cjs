@@ -175,3 +175,31 @@ test('a fixture finding names the record the way every other finding does', () =
   assert.equal(r.status, 1, r.stdout + r.stderr)
   assert.equal(JSON.parse(r.stdout).findings[0].where, 'back.json:legacy-thing')
 })
+
+test('a --dir that is not a fixture cache is refused before the prune can delete it', () => {
+  const root = repo()
+  const keep = path.join(root, 'keepme')
+  fs.mkdirSync(keep)
+  fs.writeFileSync(path.join(keep, 'notes.txt'), 'mine\n')
+  const r = spawnSync(process.execPath, [BIN, 'fixtures', '--root', root, '--dir', root, '--json'], { encoding: 'utf8', env })
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(JSON.parse(r.stdout).error.message, /that is not a fixture cache, and the prune would delete it/)
+  assert.ok(fs.existsSync(path.join(keep, 'notes.txt')), 'the tree survives a wrong --dir')
+  assert.ok(fs.existsSync(path.join(root, 'back.json')))
+})
+
+test('a receipt that names a file outside its cache is a refusal, and nothing is pruned', () => {
+  const root = repo()
+  assert.equal(run(root, 'fixtures').status, 0)
+  const cache = path.join(root, '.backstruct', 'fixtures')
+  const receipt = JSON.parse(fs.readFileSync(path.join(cache, 'receipt.json'), 'utf8'))
+  const key = Object.keys(receipt.fixtures)[0]
+  const file = receipt.fixtures[key].file
+  receipt.fixtures[key].file = file.replace('.backstruct/fixtures/', '../../../')
+  fs.writeFileSync(path.join(cache, 'receipt.json'), JSON.stringify(receipt))
+  const r = spawnSync(process.execPath, [BIN, 'fixtures', '--root', root, '--json'], { encoding: 'utf8', env })
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(JSON.parse(r.stdout).error.message, /which is not in \.backstruct\/fixtures/)
+  const left = fs.readdirSync(cache).filter((n) => n !== 'receipt.json')
+  assert.equal(left.length, 1, 'the artifact the receipt no longer accounts for is still on disk')
+})

@@ -632,3 +632,15 @@ test('a due entry with no proof left is listed as retirable, and counted', () =>
   assert.match(r.stdout, /^backstruct plan: 1 retirable now, 0 carried$/m)
   assert.match(r.stdout, /^ {2}RETIRE +legacy-thing/m)
 })
+
+test('a proof or a code path outside the tree is refused, not passed by existsSync', () => {
+  const root = repo({ entries: [entry({ proof: '../outside.txt' })] })
+  fs.writeFileSync(path.join(root, '..', 'outside.txt'), 'not this tree\n')
+  const r = run(root, 'check')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stderr, /proof "\.\.\/outside\.txt" is outside the tree/)
+  const abs = repo({ entries: [entry({ code: ['/etc/hostname'] })] })
+  const r2 = run(abs, 'check')
+  assert.equal(r2.status, 2, r2.stdout + r2.stderr)
+  assert.match(r2.stderr, /code\[0\] "\/etc\/hostname" is outside the tree/)
+})

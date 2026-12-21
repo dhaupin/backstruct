@@ -3,7 +3,7 @@
 // seven gates, five registry verbs, and three surface verbs (page, drift, release). No
 // dependencies: the whole tool is this file plus node:fs. See SPEC.md.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync } from 'node:fs'
-import { join, resolve, dirname, relative, sep, basename } from 'node:path'
+import { join, resolve, dirname, relative, sep, basename, isAbsolute } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 
@@ -206,6 +206,14 @@ function shape(reg) {
     if (e.resolves !== undefined && typeof e.resolves !== 'boolean') bad(`${where}: resolves must be true or false, not ${JSON.stringify(e.resolves)}`)
     if (e.userFacing !== undefined && typeof e.userFacing !== 'boolean') bad(`${where}: userFacing must be true or false, not ${JSON.stringify(e.userFacing)}`)
     if (e.code !== undefined && (!Array.isArray(e.code) || e.code.some((c) => typeof c !== 'string' || !c))) bad(`${where}: code must be an array of locations`)
+    // A proof or a code location is evidence the tree carries. A path that
+    // leaves the tree is not: `existsSync` would pass any file on the machine
+    // for a proof, and the annotation scan would never see it.
+    const inside = (v) => { const q = v.split('#')[0]; return q && !isAbsolute(q) && !relative(ROOT, resolve(ROOT, q)).startsWith('..') }
+    for (const [k, v] of [['proof', e.proof], ...(e.code ?? []).map((c, j) => [`code[${j}]`, c])]) {
+      if (typeof v !== 'string' || !v) continue
+      if (!inside(v)) bad(`${where}: ${k} ${JSON.stringify(v)} is outside the tree - evidence the tree does not carry cannot be checked`)
+    }
     if (e.fixtures !== undefined) {
       if (!Array.isArray(e.fixtures)) bad(`${where}: fixtures must be an array of { registry, spec }`)
       e.fixtures.forEach((f, j) => {
@@ -321,7 +329,7 @@ function walk(dir, out = []) {
   }
   return out
 }
-const relOf = (f) => { const r = relative(ROOT, f).split(sep).join('/'); return r.startsWith('..') ? f : r }
+const relOf = (f) => { const r = relative(ROOT, f).split(sep).join('/'); return r === '' ? '.' : r.startsWith('..') ? f : r }
 
 // Every BACKSTRUCT annotation in the tree, with the line it sits on.
 function scanAnnotations(reg) {
@@ -422,9 +430,10 @@ function gates(reg) {
       else if (!/^[a-z]+:\/\//.test(p) && isDir && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} is a directory with no index.md - a proof is something you can run or read, not a folder`)
     }
     // back-proof, receipts: a declared fixture must have a receipt, and the receipt must match the bytes
+    const receipt = (e.fixtures || []).length ? fixtureReceipt() : { fixtures: {} }
     for (const f of e.fixtures || []) {
       const key = `${e.id}:${f.registry}:${f.spec}`
-      const rec = fixtureReceipt().fixtures[key]
+      const rec = receipt.fixtures[key]
       if (!rec && !['npm', 'pypi'].includes(f.registry)) { add('back-proof', at, `${f.registry} is not a registry this tool knows (npm, pypi) - no fixture can be materialized for it`); continue }
       if (!rec) { add('back-proof', at, `no receipt for ${f.registry}:${f.spec} - run \`backstruct fixtures\``); continue }
       const abs = join(ROOT, rec.file)
@@ -703,12 +712,22 @@ function fixtureReceipt() {
     if (e.code === 'ENOENT') return { fixtures: {} }
     die(`cannot read ${relOf(p)} (${e.code ?? e.message}) - the receipt is the evidence for the artifacts beside it`)
   }
-  try { return JSON.parse(raw) } catch (e) {
+  let parsed
+  try { parsed = JSON.parse(raw) } catch (e) {
     // An unreadable receipt is not an empty one: the prune below deletes every
     // artifact the receipt does not account for, so reading a corrupt file as
     // "nothing was ever materialized" would destroy the evidence silently.
     die(`${relOf(p)} is not valid JSON (${e.message}) - the receipt is the evidence for the artifacts beside it; repair or remove it by hand`)
   }
+  // A receipt names files in the cache beside it. One that points elsewhere is
+  // not this cache's receipt, and the prune would act on a directory it cannot
+  // account for.
+  const dir = FIXTURE_DIR()
+  for (const [key, rec] of Object.entries(parsed?.fixtures ?? {})) {
+    const file = typeof rec?.file === 'string' ? resolve(ROOT, rec.file) : null
+    if (!file || relative(dir, file).startsWith('..')) die(`${relOf(p)} names ${JSON.stringify(rec?.file)} for ${key}, which is not in ${relOf(dir)} - the receipt and the artifacts beside it are one record; repair or remove it by hand`)
+  }
+  return parsed
 }
 
 // A package manager's reason is never the first line it prints (a bare code)
@@ -737,6 +756,15 @@ function whyFailed(r, bin) {
 function fixtures(reg) {
   const dir = FIXTURE_DIR()
   mkdirOr(dir, 'the fixture cache')
+  // A prune is a delete, so the cache may only hold what this tool writes: the
+  // receipt and one `<id>--<registry>--<spec>` directory per fixture. Anything
+  // else means --dir pointed somewhere else, and `--dir .` would take the tree
+  // with it.
+  const ours = (name) => name === 'receipt.json' || /^[a-z][a-z0-9-]{2,40}--[A-Za-z0-9._-]+--/.test(name)
+  const foreign = readdirSync(dir).filter((n) => !ours(n))
+  if (foreign.length) {
+    usage(`${relOf(dir)} holds ${foreign.slice(0, 3).join(', ')}${foreign.length > 3 ? ', ...' : ''} - that is not a fixture cache, and the prune would delete it; point --dir at an empty directory or the one \`fixtures\` already wrote`)
+  }
   const receipt = fixtureReceipt()
   // A receipt for a fixture nobody declares any more is not evidence, it is junk
   // that keeps its directory alive. A declared fixture whose re-run failed keeps
@@ -755,26 +783,26 @@ function fixtures(reg) {
       // worked: a failed re-run must leave the artifact and receipt it already had,
       // and whatever the pack writes is the only thing that ends up in `target`.
       const staging = `${target}.staging`
+      // Every way out of this fixture removes its staging directory: a failed
+      // run leaves the artifact and receipt it already had, and nothing else.
+      const failed = (msg) => { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg }); rmSync(staging, { recursive: true, force: true }) }
       rmSync(staging, { recursive: true, force: true })
-      mkdirSync(staging, { recursive: true })
+      mkdirOr(staging, 'the fixture cache')
       const spec = String(f.spec ?? '')
-      if (!spec || spec.startsWith('-') || /\s/.test(spec)) {
-        findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag` })
-        continue
-      }
+      if (!spec || spec.startsWith('-') || /\s/.test(spec)) { failed(`fixture spec ${JSON.stringify(f.spec)} is not a package spec - a spec is never a flag`); continue }
       const args = f.registry === 'npm' ? ['pack', '--pack-destination', staging, '--loglevel=error', '--', spec]
         : f.registry === 'pypi' ? ['download', '-d', staging, '--no-deps', '-q', spec]
         : null
-      if (!args) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `registry ${f.registry} is not supported yet (npm, pypi)` }); continue }
+      if (!args) { failed(`registry ${f.registry} is not supported yet (npm, pypi)`); continue }
       const bin = f.registry === 'npm' ? 'npm' : 'pip'
       // A fixture is a write verb: inheriting an ambient `npm publish --dry-run`
       // would turn materialization into a silent no-op.
       const env = { ...process.env }
       delete env.npm_config_dry_run
       const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', env })
-      if (r.status !== 0) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `cannot materialize ${f.registry}:${f.spec} - ${whyFailed(r, bin)}` }); continue }
+      if (r.status !== 0) { failed(`cannot materialize ${f.registry}:${f.spec} - ${whyFailed(r, bin)}`); continue }
       const file = readdirSync(staging).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x)).pop()
-      if (!file) { findings.push({ gate: 'back-proof', where: `back.json:${e.id}`, msg: `${bin} produced nothing for ${f.spec}` }); rmSync(staging, { recursive: true, force: true }); continue }
+      if (!file) { failed(`${bin} produced nothing for ${f.spec}`); continue }
       const digest = createHash('sha256').update(readFileSync(join(staging, file))).digest('hex')
       rmSync(target, { recursive: true, force: true })
       renameSync(staging, target)
@@ -783,7 +811,7 @@ function fixtures(reg) {
       if (!JSON_OUT) console.log(`fixtures: ${e.id} <- ${f.registry}:${f.spec} (${file}, ${digest.slice(0, 12)})`)
     }
   }
-  const keep = new Set(Object.values(receipt.fixtures).map((r) => basename(dirname(resolve(ROOT, r.file)))))
+  const keep = new Set(Object.values(receipt.fixtures).map((r) => relative(dir, resolve(ROOT, r.file)).split(sep)[0]))
   for (const entry of readdirSync(dir)) if (entry !== 'receipt.json' && !keep.has(entry)) rmSync(join(dir, entry), { recursive: true, force: true })
   writeFileSync(join(dir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`)
   if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings, materialized: made }, null, 2)); return findings }

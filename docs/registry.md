@@ -62,15 +62,15 @@ nav_order: 3
 | `since` | yes | the version the thing started being carried |
 | `until` | yes | the version or date it dies; an entry without one fails the gate |
 | `why` | yes | one sentence a newcomer can act on |
-| `proof` | yes | a runnable check that still exercises the old shape |
-| `code` | yes | the locations carrying the annotation, or the shim's files |
+| `proof` | yes | a runnable check that still exercises the old shape, inside the tree |
+| `code` | yes | the locations carrying the annotation, or the shim's files, inside the tree |
 | `owner` | yes | who answers for the entry |
 | `decision` | when past `until` | the issue, ADR, or PR that justifies carrying it longer. `retire` copies it into the tombstone, so an early death that was already argued for does not need the argument twice |
 | `fixtures` | when the proof needs an old artifact | a list of `{ registry, spec }` pairs to materialize |
 
 A field this table does not name is refused, with the field it probably meant: `unitl` is not a field, and an entry that spells it that way has no deadline - the same reason an unknown flag is a usage error rather than something to ignore. A field that belongs to the other record says so, because `died` on a live entry and `owner` on a tombstone are each the other record's business.
 
-A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the old flag still parses`). The gate checks that the file exists; the anchor is for the reader.
+A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the old flag still parses`). The gate checks that the file exists; the anchor is for the reader. A `proof` or a `code` path that leaves the tree is refused when the registry loads: `existsSync` would pass any file on the machine for a proof, and the annotation scan would never see it, so neither is evidence the tree carries.
 
 `code` locations are `path` or `path:line`. A `path:line` claim is checked at that line: if the annotation sits elsewhere in the file, the finding names where it is, because a record that writes a line is claiming that line. A directory is a valid location: the entry then owns every file under it, which is how a shell script or a fixture tree carries an annotation without being matched by a `scan` glob.
 
