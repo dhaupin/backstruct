@@ -141,7 +141,7 @@ export default function Home() {
             {'\n  '}<span className="s">"what"</span>{': '}<span className="s">"--profile &lt;name&gt;"</span>{','}
             {'\n  '}<span className="s">"replace"</span>{': '}<span className="s">"--preset &lt;name&gt;"</span>{','}
             {'\n  '}<span className="s">"died"</span>{': '}<span className="s">"2.0.0"</span>{','}
-            {'\n  '}<span className="s">"decision"</span>{': '}<span className="s">"dhaupin/backstruct#412"</span>
+            {'\n  '}<span className="s">"decision"</span>{': '}<span className="s">"your-org/your-repo#412"</span>
             {'\n'}{'}'}
             {'\n\n'}<span className="cm"># src/args.mjs - what a grep for the old flag finds</span>
             {'\n'}<span className="cm">// BACKSTRUCT-TOMBSTONE: profile-flag -&gt; --preset, died 2.0.0</span>
