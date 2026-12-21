@@ -75,7 +75,7 @@ Three verbs render or judge a surface. `page` is the only one that reads the reg
 
 ## The flags
 
-Every verb reads the same switch set. A flag a verb does not use is ignored, never guessed at.
+Every verb reads the shared flags: `--root`, `--registry`, `--version`, `--json`, and `--help`. A flag only one verb reads is refused by every other verb, by name, with the verb that does read it: `check --state drift.json` used to print PASS over a state it never compared, and now exits 2 saying `drift reads it`.
 
 | flag | verb | what it changes |
 | --- | --- | --- |
