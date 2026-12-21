@@ -63,6 +63,33 @@ test('a name that begins with -- needs the separator, and the refusal says so', 
   assert.equal(JSON.parse(separated.stdout).matches[0].id, 'legacy-thing')
 })
 
+test('a field the tool does not read is refused, with the field it probably meant', () => {
+  const typed = (over, where = 'entries') => {
+    const root = repo(where === 'entries' ? { entries: [entry(over)] } : { [where]: [entry(over)] })
+    return raw('check', '--root', root)
+  }
+  const until = typed({ unitl: '2.0.0' })
+  assert.equal(until.status, 2)
+  assert.match(until.stderr, /entries\[0\] \(legacy-thing\): unknown field "unitl" - did you mean "until"\?/)
+  const fixtures = typed({ fixture: [] })
+  assert.match(fixtures.stderr, /unknown field "fixture" - did you mean "fixtures"\?/)
+  const plain = typed({ jira: 'ABC-1' })
+  assert.match(plain.stderr, /unknown field "jira" - the fields are the ones in SPEC 1 section 2/)
+  const root = repo({ entires: [] })
+  assert.match(raw('check', '--root', root).stderr, /back\.json: unknown field "entires" - did you mean "entries"\?/)
+})
+
+test('a field that belongs to the other record is named as such', () => {
+  const live = repo({ entries: [entry({ died: '2.0.0' })] })
+  const r1 = raw('check', '--root', live)
+  assert.equal(r1.status, 2)
+  assert.match(r1.stderr, /died belongs to a tombstone, not an entry - retire writes it/)
+  const dead = repo({ entries: [], tombstones: [{ id: 'gone-thing', kind: 'surface', what: '--old', replace: '--new', died: '2.0.0', owner: '@x' }] }, {})
+  const r2 = raw('check', '--root', dead)
+  assert.equal(r2.status, 2)
+  assert.match(r2.stderr, /owner belongs to an entry - a tombstone records retiredBy/)
+})
+
 test('a switch given a value is usage', () => {
   const r = raw('check', '--json=1')
   assert.equal(r.status, 2)
