@@ -44,5 +44,7 @@
     url: /release-lanes/
   - title: Connectors
     url: /connectors/
+  - title: A monorepo's docs
+    url: /packages/
   - title: The theme
     url: /theme/

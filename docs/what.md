@@ -121,5 +121,5 @@ A tombstone is append-only, and `plan` never lists it. It keeps the `since`/`unt
 
 ## What it needs from you
 
-An owner, a reason, a proof, and a date. A repository with none of the four is not ready for the registry, and that is fine: an empty registry passes, because the format asks only for what a project can honestly say on day one. [How to adopt it](/backstruct/how/) is the path from there.
+An owner, a reason, a proof, and a date. A repository with none of the four is not ready for the registry, and that is fine: an empty registry passes, because the format asks only for what a project can honestly say on day one. [How to adopt it]({{ '/how/' | relative_url }}) is the path from there.
 
