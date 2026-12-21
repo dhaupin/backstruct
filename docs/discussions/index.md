@@ -20,6 +20,7 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 
 | version | date | title |
 | --- | --- | --- |
+| [1.0.0](/backstruct/discussions/announcing-v1.0.0/) | 2026-12-21 | The contract, frozen |
 | [0.9.0](/backstruct/discussions/announcing-v0.9.0/) | 2026-12-20 | The version you can install |
 | [0.2.8](/backstruct/discussions/announcing-v0.2.8/) | 2026-12-20 | The fixture directory that had two owners |
 | [0.2.7](/backstruct/discussions/announcing-v0.2.7/) | 2026-12-20 | The fields the loader did not read |
