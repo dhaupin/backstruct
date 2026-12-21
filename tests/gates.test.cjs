@@ -93,6 +93,23 @@ test('a wrong call exits 2, a refusal the tree caused exits 1', () => {
   assert.equal(run(root, 'retire', 'legacy-thing').status, 1)
 })
 
+// The parser refused a name that is not a flag, but a flag this verb does not
+// take was a silent no-op: `check --state drift.json` printed PASS over a state
+// it never compared.
+test('a flag the verb does not take is refused, and names the verb that reads it', () => {
+  const root = repo({ entries: [entry()] }, tree)
+  const state = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--state', 'drift.json'], { encoding: 'utf8' })
+  assert.equal(state.status, 2)
+  assert.match(state.stderr, /check does not take --state; drift reads it/)
+  const md = spawnSync(process.execPath, [BIN, 'trace', 'legacy-thing', '--root', root, '--md', 'out.md'], { encoding: 'utf8' })
+  assert.equal(md.status, 2)
+  assert.match(md.stderr, /trace does not take --md; page reads it/)
+  // The global flags stay global: --version is the tree's version said out loud.
+  assert.equal(run(root, 'check').status, 0)
+  // drift reads the flag: the refusal is about the missing file, not the flag.
+  assert.doesNotMatch(run(root, 'drift', '--state', 'drift.json').stderr, /does not take --state/)
+})
+
 test('a directory code entry finds the annotation anywhere under it', () => {
   const root = repo({ entries: [entry({ code: ['labs/fixtures/'], proof: 'labs/fixtures/m.sh' })] },
     { 'lib/a.mjs': 'export {}\n', 'labs/fixtures/m.sh': '#!/bin/sh\n# BACKSTRUCT: legacy-thing - the harness\n' })
