@@ -687,18 +687,30 @@ ${dead || '| none | - | - | - | - | - |'}
 
 ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only superseded. If you are reading this because something you used has gone, the row above names what took its place and the version it left in.' : 'Nothing has been retired yet.'}
 `
+  const mdOut = flag('--md')
+  const htmlOut = flag('--html')
+  // The page is generated output, and the registry is the only copy of the
+  // ledger: `page --md back.json` used to overwrite it with a markdown table.
+  // The tool's own cache is off limits for the same reason - it is the tool's.
+  const cache = join(ROOT, '.backstruct')
+  const guard = (p) => {
+    const abs = resolve(p)
+    if (abs === resolve(REGISTRY)) die(`${relOf(abs)} is the registry - a generated page cannot overwrite the ledger`)
+    if (abs === cache || abs.startsWith(`${cache}${sep}`)) die(`${relOf(abs)} is inside ${relOf(cache)} - that directory is the tool's own cache`)
+  }
+  const mdPath = mdOut ? resolve(ROOT, mdOut) : null
+  const htmlPath = htmlOut ? resolve(ROOT, htmlOut) : null
+  if (mdPath) guard(mdPath)
+  if (htmlPath) guard(htmlPath)
+  if (mdPath && htmlPath && mdPath === htmlPath) die('--md and --html name the same file - one file cannot be both')
   const wrote = [relOf(join(dir, 'index.md'))]
   writeFileSync(join(dir, 'index.md'), body)
-  const mdOut = flag('--md')
-  if (mdOut) {
+  if (mdPath) {
     const front = `---\npermalink: back/\nlayout: default\ntitle: /back - carried and retired\ndescription: What ${reg.project} still carries for compatibility, and what it has retired. Generated from back.json by backstruct page - do not edit.\nnav_order: 3\n---\n\n`
-    const mdPath = resolve(ROOT, mdOut)
     mkdirOr(dirname(mdPath), 'the markdown page')
     writeFileSync(mdPath, front + body)
     wrote.push(relOf(mdPath))
   }
-  const htmlOut = flag('--html')
-  const htmlPath = htmlOut ? resolve(ROOT, htmlOut) : null
   if (htmlPath) wrote.push(relOf(htmlPath))
   const done = () => {
     if (JSON_OUT) { console.log(JSON.stringify({ ok: true, wrote, entries: reg.entries.length, tombstones: reg.tombstones.length }, null, 2)); return }

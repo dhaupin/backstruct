@@ -67,7 +67,7 @@ Three verbs render or judge a surface. `page` is the only one that reads the reg
 
 | verb | reads | does, or refuses |
 | --- | --- | --- |
-| `page` | `back.json` | writes `back/index.md` and, with `--html` or `--md`, one more surface |
+| `page` | `back.json` | writes `back/index.md` and, with `--html` or `--md`, one more surface. It refuses an output path that is the registry itself or inside `.backstruct/` - the ledger is the only copy, and `page --md back.json` used to overwrite it with a table - and refuses `--md` and `--html` naming the same file |
 | `drift --state <doc>` | `commit:` and `version:` lines | refuses a state doc that names no commit, is more than `--max-behind` commits behind, names a commit that is not an ancestor of HEAD, or disagrees with the packaged version |
 | `release` | `CHANGELOG.md`, `package.json` (or `--version`), `docs/discussions/` | refuses a top heading that names another version, entries left in `Unreleased`, or a version with no announcement; `--version` names the version being released and is refused when it disagrees with the manifest |
 
