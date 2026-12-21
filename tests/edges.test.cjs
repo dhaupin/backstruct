@@ -644,3 +644,14 @@ test('a proof or a code path outside the tree is refused, not passed by existsSy
   assert.equal(r2.status, 2, r2.stdout + r2.stderr)
   assert.match(r2.stderr, /code\[0\] "\/etc\/hostname" is outside the tree/)
 })
+
+test('a rename names two places in the tree, not a path on the machine', () => {
+  const root = repo({ entries: [entry({ kind: 'rename', what: '/etc/passwd' })] })
+  const r = run(root, 'check')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stderr, /what "\/etc\/passwd" is not a tree-relative path/)
+  const up = repo({ entries: [entry({ kind: 'rename', what: 'docs/old.md', replace: '../outside.md' })] })
+  const r2 = run(up, 'check')
+  assert.equal(r2.status, 2, r2.stdout + r2.stderr)
+  assert.match(r2.stderr, /replace "\.\.\/outside\.md" is not a tree-relative path/)
+})

@@ -79,12 +79,12 @@ A `proof` may name a file or a file with an anchor (`tests/presets.test.cjs#the 
 | kind | `what` | `replace` | the requirement it adds |
 | --- | --- | --- | --- |
 | `alias` | the old name | the new name | `resolves` is a boolean; a renamed owned name must be `false`, and a value-shaped name that may resolve (a preset, a config value) says so with `userFacing: true` |
-| `rename` | the old path | the new path | the old path is still served: a stub, a redirect, or a moved-link rewrite |
+| `rename` | the old path | the new path | both are tree-relative paths, and the old path is still served: a stub, a redirect, or a moved-link rewrite |
 | `key` | the old config path | the new config path, or `null` | `migration` names the code that reads the old shape |
 | `surface` | the verb, flag, or export | its replacement, or `null` | `deprecatedIn` names the version the warning started |
 | `shim` | the translation it performs | `null` | `code` lists exactly the shim's files, and the proof exercises both sides |
 | `data` | the schema version | the migration id | `from` and `to` versions; the migration is idempotent or refuses |
-| `artifact` | the frozen fixture path | `null` | the proof is the run that uses it, and the fixture is committed or reproducible |
+| `artifact` | the frozen artifact, named so a reader knows which one | `null` | the proof is the run that uses it, and the fixture is committed or reproducible |
 
 The two alias-shaped kinds behave differently on purpose. A user-facing flag that resolves, warns, and dies on schedule is an `alias`. A renamed owned name that resolves silently is a bug, because it becomes a permanent second name, so a `rename` of an owned name fails and names the replacement instead.
 

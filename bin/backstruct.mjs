@@ -206,6 +206,17 @@ function shape(reg) {
     if (e.resolves !== undefined && typeof e.resolves !== 'boolean') bad(`${where}: resolves must be true or false, not ${JSON.stringify(e.resolves)}`)
     if (e.userFacing !== undefined && typeof e.userFacing !== 'boolean') bad(`${where}: userFacing must be true or false, not ${JSON.stringify(e.userFacing)}`)
     if (e.code !== undefined && (!Array.isArray(e.code) || e.code.some((c) => typeof c !== 'string' || !c))) bad(`${where}: code must be an array of locations`)
+    // A rename names two paths in the tree (SPEC 1 section 3): a path that
+    // leaves it is not a place in this repo, and the /back page would render it
+    // as one.
+    if (e.kind === 'rename') {
+      for (const k of ['what', 'replace']) {
+        const v = e[k]
+        if (typeof v !== 'string' || !v) continue
+        const q = v.split('#')[0]
+        if (isAbsolute(q) || relative(ROOT, resolve(ROOT, q)).startsWith('..')) bad(`${where}: ${k} ${JSON.stringify(v)} is not a tree-relative path - a rename names a place in this tree`)
+      }
+    }
     // A proof or a code location is evidence the tree carries. A path that
     // leaves the tree is not: `existsSync` would pass any file on the machine
     // for a proof, and the annotation scan would never see it.

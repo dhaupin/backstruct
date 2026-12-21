@@ -62,7 +62,7 @@ Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daem
 | `surface` | the verb / flag / export | its replacement or `null` | `deprecatedIn` names the version the warning started |
 | `shim` | the translation it performs | `null` | `code` MUST list exactly the shim's files; `proof` MUST exercise both sides |
 | `data` | the schema version | the migration id | `from`/`to` versions; the migration MUST be idempotent or refuse |
-| `artifact` | the frozen fixture path | `null` | `proof` MUST be the run that uses it; the fixture MUST be committed or reproducibly materialized |
+| `artifact` | the frozen artifact, named so a reader knows which one | `null` | `proof` MUST be the run that uses it; the fixture MUST be committed or reproducibly materialized |
 
 ## 4. Annotations
 
