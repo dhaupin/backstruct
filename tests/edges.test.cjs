@@ -763,3 +763,43 @@ test('plan in a date project names the early death it would meet', () => {
   const due = JSON.parse(raw('plan', '--json', '--root', root, '--today', '2026-12-20').stdout)
   assert.equal(due.entries[0].due, true)
 })
+
+test('a list that is present and not a list is refused, not read as empty', () => {
+  for (const value of [null, 0, false, 'x', {}]) {
+    const r = run(repo({ entries: value }), 'check')
+    assert.equal(r.status, 2, `entries: ${JSON.stringify(value)} was read as a list`)
+    assert.match(r.stderr, /entries must be an array/)
+  }
+  const t = run(repo({ tombstones: null }), 'check')
+  assert.equal(t.status, 2)
+  assert.match(t.stderr, /tombstones must be an array/)
+})
+
+test('an omitted list is still an empty one', () => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }] }, null, 2))
+  fs.mkdirSync(path.join(root, 'lib'), { recursive: true })
+  assert.equal(run(root, 'check').status, 0)
+})
+
+test('two scan rules that match one file do not double the finding', () => {
+  const root = repo({ scan: [{ glob: 'lib/*.mjs', comment: '//' }, { glob: 'lib/**', comment: '//' }] })
+  const f = JSON.parse(jrun(root, 'check').stdout).findings
+  assert.equal(f.length, 1)
+  assert.match(f[0].msg, /BACKSTRUCT: legacy-thing has no entry/)
+})
+
+test('the scan does not read the tool cache', () => {
+  const root = repo({ scan: [{ glob: '**', comment: '//' }], entries: [] },
+    { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n', '.backstruct/fixtures/one-thing--npm--pkg/index.mjs': '// BACKSTRUCT: ancient-thing\n' })
+  const f = JSON.parse(jrun(root, 'check').stdout).findings
+  assert.deepEqual(f.map((x) => x.where), ['lib/a.mjs:1'])
+})
+
+test('an entry with no code location makes no tree claim, and the receipt says so', () => {
+  const root = repo({ entries: [entry({ code: undefined })] }, { 'lib/a.mjs': 'export {}\n' })
+  const r = run(root, 'check')
+  assert.equal(r.status, 0)
+  assert.match(r.stdout, /every code claim matches the tree/)
+  assert.doesNotMatch(r.stdout, /every entry has a date, a code claim/)
+})

@@ -114,7 +114,7 @@ node bin/backstruct.mjs trace cli-page-rename
 node bin/backstruct.mjs check --evidence evidence/
 ```
 
-`check` on a clean tree prints one line: `backstruct check: PASS (every entry has a date, a code claim, and a proof)`. On a finding it prints one line per finding, sorted by place and then by gate, so two runs over the same tree produce the same bytes.
+`check` on a clean tree prints one line: `backstruct check: PASS (every entry has a date and a proof, and every code claim matches the tree)`. On a finding it prints one line per finding, sorted by place and then by gate, so two runs over the same tree produce the same bytes.
 
 ## The gates
 

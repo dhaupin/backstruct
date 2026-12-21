@@ -34,7 +34,7 @@ The first run needs a `back.json`, so it will tell you that none exists. That is
 npx backstruct check
 ```
 
-The receipt is `backstruct check: PASS (every entry has a date, a code claim, and a proof)`. An empty registry passes on purpose: the format asks only for what a project can honestly say on day one, and an empty file is honest.
+The receipt is `backstruct check: PASS (every entry has a date and a proof, and every code claim matches the tree)`. An empty registry passes on purpose: the format asks only for what a project can honestly say on day one, and an empty file is honest.
 
 ## 3. Record one thing you already carry
 

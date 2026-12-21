@@ -265,8 +265,12 @@ function loadRegistry() {
   // reads like the tool arguing with itself.
   if (reg.spec === undefined) die(`${relOf(REGISTRY)}: no spec - the registry has to say which SPEC it speaks, and this tool speaks SPEC 1`)
   if (reg.spec !== 1) die(`${relOf(REGISTRY)}: spec ${JSON.stringify(reg.spec)} is not SPEC 1`)
-  reg.entries ||= []
-  reg.tombstones ||= []
+  // An omitted list reads as an empty one. A list that is present and not a
+  // list is refused: `||=` turned `"entries": null` - what a generator writes
+  // for "no entries" - into an empty registry that enforced nothing while every
+  // annotation in the tree was reported as undeclared.
+  if (reg.entries === undefined) reg.entries = []
+  if (reg.tombstones === undefined) reg.tombstones = []
   shape(reg)
   return reg
 }
@@ -345,7 +349,11 @@ function walk(dir, out = []) {
   let entries
   try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return out }
   for (const e of entries) {
-    if (e.name === 'node_modules' || e.name === '.git') continue
+    // The tool's own cache is not the project's tree: a materialized fixture is
+    // a frozen copy of old code, so an annotation inside one is history, not a
+    // claim in this tree. `**` reaches it now that a trailing globstar matches
+    // files, which is why it is named here beside the two directories that were.
+    if (e.name === 'node_modules' || e.name === '.git' || e.name === '.backstruct') continue
     if (e.isSymbolicLink()) continue
     const full = join(dir, e.name)
     if (e.isDirectory()) walk(full, out)
@@ -359,6 +367,7 @@ const relOf = (f) => { const r = relative(ROOT, f).split(sep).join('/'); return 
 function scanAnnotations(reg) {
   const files = walk(ROOT)
   const found = []
+  const seen = new Set()
   const unreadable = []
   for (const rule of reg.scan) {
     const rx = globRe(rule.glob)
@@ -380,6 +389,12 @@ function scanAnnotations(reg) {
           // The rule's marker has to appear before the token: a claim lives in a
           // comment, and a string that happens to contain one is not a claim.
           if (!prose.slice(0, m.index).includes(rule.comment)) continue
+          // Two rules can match one file (a broad `lib/**` beside a narrow
+          // `lib/*.mjs`), and one annotation is one claim: a second copy of it
+          // made the same finding print twice and the count say two.
+          const key = `${m[1] ? 'T' : 'L'}|${m[2]}|${rel}:${i + 1}`
+          if (seen.has(key)) continue
+          seen.add(key)
           found.push({ id: m[2], tomb: Boolean(m[1]), where: `${rel}:${i + 1}` })
         }
       })
@@ -528,7 +543,7 @@ function gates(reg) {
 
 function render(findings, evidencePath) {
   if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings, ...(evidencePath ? { evidence: evidencePath } : {}) }, null, 2)); return }
-  if (!findings.length) { console.log('backstruct check: PASS (every entry has a date, a code claim, and a proof)'); return }
+  if (!findings.length) { console.log('backstruct check: PASS (every entry has a date and a proof, and every code claim matches the tree)'); return }
   for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
   console.log(`backstruct check: ${findings.length} finding(s) across ${new Set(findings.map((f) => f.gate)).size} gate(s)`)
 }
