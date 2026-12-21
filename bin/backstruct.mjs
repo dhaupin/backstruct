@@ -41,7 +41,10 @@ function parseArgv(tokens) {
       continue
     }
     if (name === '--version' && (tokens[i + 1] === undefined || tokens[i + 1].startsWith('--'))) { flags.set(name, true); continue }
-    if (!VALUE_FLAGS.has(name)) usage(`unknown flag ${name} - \`backstruct --help\` lists the flags`)
+    if (!VALUE_FLAGS.has(name)) {
+      const hint = positional[0] === 'trace' ? `; a name from the registry that begins with -- goes after the separator: backstruct trace -- ${name}` : ''
+      usage(`unknown flag ${name} - \`backstruct --help\` lists the flags${hint}`)
+    }
     if (eq > 0) { flags.set(name, token.slice(eq + 1)); continue }
     const value = tokens[i + 1]
     if (value === undefined || value.startsWith('--')) usage(`${name} needs a value`)

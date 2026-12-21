@@ -15,6 +15,7 @@ The first version meant to be installed. 0.1.0 through 0.2.8 were built and test
 - `plan` lists every reason `retire` would refuse, not just the first it noticed: no `replace`, a proof that still runs, a date that is not due, and an early death with no `decision`. It used to report `blocked: null` - retirable now - for an entry `retire` refused on the next command.
 - A `code` location that is a symlink is reported as one. The scan does not follow links, so the annotation behind one is invisible; saying "no annotation here" sent you looking for something that was there.
 - `--today` must be a day the calendar has. The flag was shape-checked (`YYYY-MM-DD`) and a registry date was calendar-checked, so `--today 2026-02-30` was accepted and moved the anti-graveyard boundary by a day or two - a date the tool would refuse inside `back.json`.
+- `trace` can be asked about the names most likely to be in a registry. A legacy name that begins with `--` is a flag to the parser, so `trace --preset` was an unknown-flag refusal - the tool's own example registry carries a flag alias, and that was the one name `trace` could not be asked about. The separator (`trace -- --preset`) was already honoured; the refusal names it now, and the CLI page says so.
 - `page`, `fixtures` and the evidence bundle refuse a path that is a file where a directory belongs, by name and exit 2. They used to surface it as `internal error: ENOTDIR ... this is a bug in backstruct`, which it is not.
 
 ### Fixed
