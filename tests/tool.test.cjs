@@ -301,6 +301,25 @@ test('verify: the second run is judged at the version the bundle records', () =>
   assert.match(v.out, /report reproduced \(1 finding\(s\)/)
 })
 
+test('verify: the JSON carries what the human line says', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  const human = run(dir, ['verify', 'out/audit'])
+  assert.equal(human.code, 0, human.both)
+  const machine = run(dir, ['verify', 'out/audit', '--json'])
+  assert.equal(machine.code, 0, machine.both)
+  const body = JSON.parse(machine.out)
+  // SPEC 1: `--json` is the same data the human output renders, no less. The line
+  // names the count and the day; the object has to name them too, or a CI gate
+  // cannot tell a reproduction from a reproduction by another grammar.
+  assert.match(human.out, new RegExp(`\\(${body.reproduced} finding\\(s\\), dated ${body.date}`), human.out)
+  assert.equal(typeof body.date, 'string')
+  assert.equal(body.reproduced, 0)
+  assert.equal(body.registry, 'back.json')
+  assert.equal(body.cutBy, body.judgedBy, 'a bundle this tool just cut was cut by this tool')
+  assert.deepEqual(body.findings, [])
+})
+
 test('verify: a tree that moved under a fixed registry is not reproduced', () => {
   const dir = tree([alias()])
   assert.equal(bundle(dir).code, 0)
