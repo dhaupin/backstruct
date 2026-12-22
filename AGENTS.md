@@ -19,6 +19,9 @@ This is a site built on the struct-family shell. `site.config.js` is the one ide
 
 ## Commands
     npm test             the tool's own battery (node --test tests/*.test.cjs)
+                         tests/tool.test.cjs walks every verb on a tree built to
+                         make it refuse; tests/content.test.cjs judges the docs.
+                         A verb added without a case there is unwalked.
     npm run check        the registry gates on this repo (backstruct check)
     npm run gates        the shell's gates (coreforge check)
     npm run sync         regenerate the derived surfaces
