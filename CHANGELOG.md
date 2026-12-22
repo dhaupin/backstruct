@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.0.1] - 2026-12-21
 
-The first patch, and every fix in it came from walking the tool's own surfaces instead of reading them. Nine runs came back clean without judging the tree, or wrote something the caller never named: a proof that was a link, a scan rule that reached no file, a plan printed over a registry the gates had just refused, a fixture spec that named a path on the machine, a JSON key stated twice, a page written outside the repo, a project name that rewrote the frontmatter, and a tilde fence read as a claim. Nothing in SPEC 1's grammar changes; what changes is that the loader and the gates refuse the shapes that let a claim go unread.
+The first patch, and every fix in it came from walking the tool's own surfaces instead of reading them. Ten runs came back clean without judging the tree, or wrote something the caller never named: a proof that was a link, a scan rule that reached no file, a plan printed over a registry the gates had just refused, a fixture spec that named a path on the machine, a JSON key stated twice, a page written outside the repo, a project name that rewrote the frontmatter, a tilde fence read as a claim, a flag the verb never took, and an empty value read as the default. Nothing in SPEC 1's grammar changes; what changes is that the loader and the gates refuse the shapes that let a claim go unread.
 
 ### Fixed
 
