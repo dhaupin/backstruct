@@ -288,3 +288,8 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - The parser refuses an empty value now, for both spellings (`--root ""` and `--root=`), with the reason: an empty value is an unset variable, not a request.
 - `trace <name>` on a name nothing knows still exits 0 - that is the documented contract (`ok` means "the verb ran" for the verbs that answer), and the prose says nobody wrote it down. Left alone on purpose.
 - Battery: 194 pass, 0 fail (1 new); `check`, `release`, `sync:check`, `coreforge check --all`, `doctor` green.
+
+## Docs round - the 1.0.1 post carries the two later rounds
+
+- The announcement said "eight runs" and listed eight; rounds 5 and 6 made it ten. The post now names the flag a verb never took and the empty value read as the default, and the changelog intro counts ten.
+- Checked the post against `backstruct release` (it reads the section and the post together): PASS. `check`: PASS. Battery: 194.
