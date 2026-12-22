@@ -40,7 +40,7 @@ Every verb prints one object, and `ok` is always on it, so a caller branches on 
 | `plan` | `{ ok, findings[], entries[] }`, each entry `{ id, kind, until, due, proofLive, blocked }`. `plan` runs the gates to compare dates, so the findings it found are reported rather than thrown away: a plan printed over a registry `check` refuses reads as an authoritative list |
 | `trace` | `{ ok, matches[] }`, each the entry plus `state` and the `matched[]` reasons |
 | `fixtures` | `{ ok, findings[], materialized[] }`, each `{ id, registry, spec, file, sha256 }` |
-| `retire` | `{ ok, retired }` - the tombstone it wrote |
+| `retire` | `{ ok, retired }` - the tombstone it wrote; it refuses a `--version` before the entry's `since`, because a tombstone cannot die before its entry was born and `check` reds one that does |
 | `page` | `{ ok, wrote[], entries, tombstones }` |
 | `drift` | `{ ok, findings[] }` |
 | `release` | `{ ok, findings[] }` |
