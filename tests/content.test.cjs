@@ -74,6 +74,33 @@ test('the CLI page description enumerates every verb, not the ones it shipped wi
   assert.deepEqual(missing, [], `the CLI page description omits: ${missing.join(', ')}`)
 })
 
+test('every docs URL a refusal prints is the one the site declares', () => {
+  // The docs host moved once - `docs.backstruct.pages.dev` answered 404 for every
+  // path - and the tool kept printing it from three hardcoded strings. A hint that
+  // lands on a 404 is worse than no hint, and nothing compared the two.
+  const declared = /docs:\s*\{[\s\S]*?url:\s*'([^']+)'/.exec(read('site.config.js'))?.[1]
+  assert.ok(declared, 'site.config.js declares no docs.url')
+  const source = read('bin/backstruct.mjs')
+  const urls = [...source.matchAll(/https:\/\/docs\.[^\s'"`)]+/g)].map((m) => m[0])
+  assert.ok(urls.length >= 2, `found ${urls.length} docs URLs in the tool`)
+  const stray = urls.filter((u) => !u.startsWith(`${declared}/`))
+  assert.deepEqual(stray, [], `docs URLs the site does not serve: ${stray.join(', ')}`)
+})
+
+test('no shipped link points at a host the deploy does not serve', () => {
+  // `docs.backstruct.pages.dev` is a Pages subdomain that answers 404 for every
+  // path. A markdown link to it is a reader who cannot get where they were sent;
+  // prose that names it as history is fine, so this reads link targets only.
+  const files = ['README.md', 'CHANGELOG.md', ...docs.map((d) => d.file)]
+  const bad = []
+  for (const f of files) {
+    for (const m of read(f).matchAll(/\]\((https:\/\/[^)\s]+)\)/g)) {
+      if (/\.pages\.dev/.test(m[1])) bad.push(`${f}: ${m[1]}`)
+    }
+  }
+  assert.deepEqual(bad, [], `links to a 404 host: ${bad.join(', ')}`)
+})
+
 test('every command the docs show is one the CLI parses', () => {
   // The docs carry commands as the reader will type them, and nothing ran them:
   // a typo'd flag and a bundle written into the tool's own cache both shipped.
