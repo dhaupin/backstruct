@@ -6,13 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
-### Added
-- A shape the docs quote is the shape the code enforces. `docs/registry.md` and `docs/what.md` publish the id rule as `^[a-z][a-z0-9-]{2,40}$`; the prose could say `{2,30}` while the loader accepted forty characters, and all 283 tests passed. `tests/content.test.cjs` now requires every `^...$` shape quoted in the docs to exist as a regex in `bin/backstruct.mjs`, so a change on either side has to move the other.
-
 ## [1.0.3] - 2026-12-20
 
 ### Added
 
+- A shape the docs quote is the shape the code enforces. `docs/registry.md` and `docs/what.md` publish the id rule as `^[a-z][a-z0-9-]{2,40}$`; the prose could say `{2,30}` while the loader accepted forty characters, and all 283 tests passed. `tests/content.test.cjs` now requires every `^...$` shape quoted in the docs to exist as a regex in `bin/backstruct.mjs`, so a change on either side has to move the other.
 - **`verify <bundle>`.** `sha256sum -c SHA256SUMS` proves a bundle's bytes are the ones its manifest names. It cannot prove the report is what the tool says about the tree: a `report.json` edited to `ok: true` with its digests recomputed passes every hash check ever written, and so does a bundle whose finding was deleted before the sums were cut. `verify` judges the three things a digest cannot - the bundle's own arithmetic (digests, manifest against `SHA256SUMS`, manifest against report, `ok` against `findings[]`, every finding's `{gate, where, msg}` shape), its subject (the registry and receipt it copied must still be the tree's, or the honest answer is `bundle-drift`), and a second run (`check --today <the bundle's own day>` in a fresh process, compared finding for finding). It says *reproduced*, never *authentic*.
 - `docs/recipes.md` recipe 8: judge an evidence bundle somebody sent you, with the laundered bundle's verbatim `sha256sum -c` pass and the `verify` refusal beside it.
 

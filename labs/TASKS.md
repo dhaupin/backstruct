@@ -685,3 +685,5 @@ The registry grammar page and `docs/what.md` both quote the id rule as `^[a-z][a
 
 Checked and already gated in this repo, for the record: an invented gate id in `docs/gates.md` fails two checks (the code emits exactly the documented ids, and the SPEC and the gates page name the ids the code emits).
 
+The changelog entry for this landed under `[Unreleased]` and CI refused it: `release-unreleased: CHANGELOG.md: Unreleased still carries entries while a dated version exists`. The local run that missed it was `npm test` plus `npm run check`; the battery in this repo is `npm run gates`, which also runs `coreforge sync --check` and `backstruct release`. The entry is in `[1.0.3]` now, where the pending version's notes live, and `backstruct release` answers `1.0.3 has a dated changelog entry and an announcement`.
+
