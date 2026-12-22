@@ -1558,14 +1558,30 @@ function drift() {
   try { doc = readText(docPath, 'a state doc is read, not streamed') } catch (e) { die(`cannot read ${statePath} (${e.message})`) }
   const findings = []
   const add = (gate, msg) => findings.push({ gate, where: statePath, msg })
-  const commit = (doc.match(/^\s*(?:stone\s+)?commit:?\s*["'`]?([0-9a-f]{7,40})["'`]?/mi) || [])[1]
+  // The value is the first token on its own line, taken with the rest of that
+  // line: `\s` crossed the newline, so a bare `commit:` read the next line's
+  // word as its commit and a bare `version:` read the next line as its version -
+  // a doc that agreed with the tree by borrowing a value it did not state.
+  const lineValue = (key) => {
+    const m = doc.match(new RegExp(`^[ \\t]*(?:stone[ \\t]+)?${key}\\b[ \\t]*:?[ \\t]*(.*)$`, 'mi'))
+    if (!m) return null
+    const token = (m[1].trim().split(/[ \t]+/)[0] || '').replace(/^["'`]|["'`]$/g, '')
+    return token || null
+  }
+  // A `commit:` line that names a ref, not a SHA, is a different defect from a
+  // doc with no commit line: `commit: HEAD` always agrees with the tree, and
+  // "names no commit" told the reader to look for a line that was there.
+  const commitRaw = lineValue('commit')
+  const commit = commitRaw && /^[0-9a-f]{7,40}$/i.test(commitRaw) ? commitRaw : null
   // The version is the whole token, not its longest version-shaped prefix:
   // `version: 1.2.0.1` was read as `1.2.0`, so a stone that named a version the
   // tree never had agreed with the tree. A trailing parenthetical is still fine.
-  const versionRaw = (doc.match(/^\s*version:?\s*["'`]?([^\s"'`]+)/mi) || [])[1] ?? null
+  const versionRaw = lineValue('version')
   const versionToken = versionRaw === null ? null : versionRaw.replace(/^v/, '')
   const version = versionToken && semver(versionToken) ? versionToken : null
-  if (!commit) add('drift-provenance', 'the state doc names no commit - a stone that cannot be compared cannot be trusted')
+  if (!commit) add('drift-provenance', commitRaw
+    ? `the state doc names ${JSON.stringify(commitRaw)} as its commit - a stone names the commit it describes as 7 to 40 hex characters, and a ref like HEAD names whatever it points at later`
+    : 'the state doc names no commit - a stone that cannot be compared cannot be trusted')
   if (!version) add('drift-provenance', versionRaw
     ? `the state doc's version ${JSON.stringify(versionRaw)} is not a version - a stone names one x.y.z, and a longer string would be compared as a shorter one`
     : 'the state doc names no version')

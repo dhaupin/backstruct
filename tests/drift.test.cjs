@@ -85,6 +85,26 @@ test('a version longer than a version is not compared as its prefix', () => {
   }
 })
 
+test('a commit line that names a ref says so, and a bare line names nothing', () => {
+  // `commit: HEAD` always agrees with the tree, so it is refused - but the old
+  // message ("names no commit") pointed at a line that was there.
+  const root = repoWithHistory(2)
+  fs.writeFileSync(path.join(root, 'STATE.md'), 'commit: HEAD\nversion: 1.10.0\n')
+  const ref = run(root, '--state', 'STATE.md')
+  assert.equal(ref.status, 1)
+  assert.match(ref.stdout, /names "HEAD" as its commit - a stone names the commit it describes as 7 to 40 hex characters/)
+  assert.doesNotMatch(ref.stdout, /names no commit/)
+  // A bare line is the other defect, and it must not borrow the next line's
+  // word as its value.
+  fs.writeFileSync(path.join(root, 'STATE.md'), 'commit:\nversion: 1.10.0\n')
+  assert.match(run(root, '--state', 'STATE.md').stdout, /names no commit/)
+  fs.writeFileSync(path.join(root, 'STATE.md'), `commit: ${sha(root, 'HEAD')}\nversion:\n1.10.0\n`)
+  const bare = run(root, '--state', 'STATE.md')
+  assert.equal(bare.status, 1)
+  assert.match(bare.stdout, /names no version/)
+  assert.doesNotMatch(bare.stdout, /is not a version/)
+})
+
 test('drift does not need a registry - a repo with no back.json can still drift', () => {
   const root = repoWithHistory(2)
   fs.rmSync(path.join(root, 'back.json'))

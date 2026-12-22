@@ -523,3 +523,10 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 
 - `docs/cli.md` is the reference page, and nothing checked it against the help. All 20 flags and 9 verbs had rows today, but a new flag would have shipped documented only by `--help`. New gate: every `--flag` and every verb in `--help` must have a `` | `name` `` row in `cli.md`. Proved by deleting the `--today` row: `--today has no row in docs/cli.md`.
 - `docs/what.md` called `page`, `drift`, `release` and `verify` "four receipt verbs"; the README defines the receipt verbs as `drift` and `release`. Now "four more verbs", matching the landing's "five registry verbs, plus four surface verbs".
+
+## Round 25: the value the next line lent
+
+- `drift` read its two lines with `/^\s*version:?\s*.../` - `\s` crosses a newline. A doc with a bare `version:` line followed by `1.10.0` was read as `version: 1.10.0` and agreed with the tree without stating a version; a bare `commit:` read the next line's word as its commit. Both are `lineValue(key)` now: the first token on that line, and nothing else.
+- `commit: HEAD` (or `main`, or `HEAD~1`) was refused as "the state doc names no commit" - a message that sends the reader looking for a line that is there. It now says the doc names `"HEAD"` as its commit, that a stone names 7 to 40 hex characters, and that a ref names whatever it points at later.
+- A bare `version:` used to report `the state doc's version ":" is not a version` (the regex backtracked `:?` to nothing and captured the colon). It is "names no version" now.
+- Test covers all three: ref, bare commit, bare version (and asserts the old messages are gone).
