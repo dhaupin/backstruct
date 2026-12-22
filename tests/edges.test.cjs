@@ -848,6 +848,18 @@ test('page refuses to write through a link onto the registry', () => {
   assert.equal(fs.existsSync(path.join(root, 'shared.html')), false)
 })
 
+test('a directory where a page belongs is refused, not an internal error', () => {
+  const root = repo({ entries: [entry()] })
+  for (const [args, where] of [[[], 'back/index.md'], [['--md', 'docs/back.md'], 'docs/back.md'], [['--html', 'out/back.html'], 'out/back.html']]) {
+    fs.mkdirSync(path.join(root, where), { recursive: true })
+    const r = run(root, 'page', ...args)
+    assert.equal(r.status, 2, `${where}: ${r.stdout}`)
+    assert.match(r.stderr, new RegExp(`cannot write ${where.replace(/[/.]/g, '\\$&')} \\(EISDIR\\) - a page is a file`))
+    assert.doesNotMatch(r.stderr, /internal error/)
+    fs.rmdirSync(path.join(root, where))
+  }
+})
+
 test('plan in a date project names the early death it would meet', () => {
   const root = repo({ untilScheme: 'date', entries: [entry({ since: '2026-01-01', until: '2026-06-01', deprecatedIn: '2026-01-01' })] })
   const early = JSON.parse(raw('plan', '--json', '--root', root, '--today', '2026-03-01').stdout)

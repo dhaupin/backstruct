@@ -425,3 +425,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `drift` matched the state doc's `version:` line with `v?${SEMVER_SRC}` and took group 1, so `version: 1.2.0.1` was read as `1.2.0`. A stone naming a version the tree never had agreed with the tree - the gate compared a prefix of the claim.
 - The whole token is the version now; one that is not `x.y.z` is refused by name with the reason. `version: 1.2.0 (2026-01-01)` and `version: v1.2.0` still read as `1.2.0` (asserted).
 - One test, three lines, mutation by reverting the token match.
+
+## Round 9: the directory where a page belongs
+
+- All three `page` writes (`back/index.md`, `--md`, `--html`) were bare `writeFileSync`. A directory at any of them threw EISDIR into the top-level handler: exit 2, "this is a bug in backstruct", for a stray directory in the tree - on the verb whose whole job is writing three files.
+- One `writePage` helper refuses by name with the errno: "cannot write back/index.md (EISDIR) - a page is a file, and a directory or an unwritable path cannot hold one".
+- One test over all three targets; normal page run still writes all three.

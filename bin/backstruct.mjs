@@ -999,13 +999,20 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
   if (mdPath) guard(mdPath)
   if (htmlPath) guard(htmlPath)
   if (mdPath && htmlPath && canon(mdPath) === canon(htmlPath)) die('--md and --html name the same file - one file cannot be both')
+  // A directory where a page belongs threw EISDIR through the top-level handler:
+  // "this is a bug in backstruct" for a tree with a stray directory in it.
+  const writePage = (p2, text) => {
+    try { writeFileSync(p2, text) } catch (e) {
+      die(`cannot write ${relOf(p2)} (${e.code ?? e.message}) - a page is a file, and a directory or an unwritable path cannot hold one`)
+    }
+  }
   mkdirOr(dir, 'the /back page')
   const wrote = [relOf(mdDefault)]
-  writeFileSync(mdDefault, body)
+  writePage(mdDefault, body)
   if (mdPath) {
     const front = `---\npermalink: back/\nlayout: default\ntitle: /back - carried and retired\ndescription: What ${reg.project} still carries for compatibility, and what it has retired. Generated from back.json by backstruct page - do not edit.\nnav_order: 3\n---\n\n`
     mkdirOr(dirname(mdPath), 'the markdown page')
-    writeFileSync(mdPath, front + body)
+    writePage(mdPath, front + body)
     wrote.push(relOf(mdPath))
   }
   if (htmlPath) wrote.push(relOf(htmlPath))
@@ -1058,7 +1065,7 @@ ${deadRows || '<tr><td colspan="6">nothing retired yet</td></tr>'}
 </main></body></html>
 `
   mkdirOr(dirname(htmlPath), 'the html page')
-  writeFileSync(htmlPath, html)
+  writePage(htmlPath, html)
   done()
 }
 
