@@ -61,6 +61,23 @@ test('a missing changelog fails', () => {
   assert.match(JSON.stringify(gates(repo({ changelog: null }))), /no changelog/)
 })
 
+test('--pkg takes an absolute path, like every other file flag', () => {
+  // Every other path flag resolves against --root and honors an absolute path
+  // (`resolve`); `--pkg` joined the value onto the root, so `/tmp/pkg.json`
+  // became `<root>/tmp/pkg.json` and the run refused a file that was there.
+  const root = repo({ version: '1.10.0' })
+  const elsewhere = path.join(tmp(), 'pkg.json')
+  fs.writeFileSync(elsewhere, JSON.stringify({ name: 't', version: '1.10.0' }))
+  const r = run(root, '--pkg', elsewhere)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.deepEqual(JSON.parse(r.stdout).findings, [])
+  // A version that disagrees is still a finding, so the flag is read and compared.
+  fs.writeFileSync(elsewhere, JSON.stringify({ name: 't', version: '1.9.0' }))
+  const bad = run(root, '--pkg', elsewhere)
+  assert.equal(bad.status, 1, bad.stdout + bad.stderr)
+  assert.match(bad.stdout, /--version says|1\.9\.0/)
+})
+
 test('entries left in Unreleased fail once a dated version exists', () => {
   const root = repo({ changelog: '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- something new\n\n## [1.10.0] - 2026-12-19\n\n- a thing\n' })
   assert.match(JSON.stringify(gates(root)), /Unreleased still carries entries/)

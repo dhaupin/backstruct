@@ -367,6 +367,28 @@ test('verify: a tree that moved under a fixed registry is not reproduced', () =>
   assert.match(v.both, /the second run found 1 finding\(s\), the bundle records 0/)
 })
 
+test('verify: run from another tree, the finding names both projects', () => {
+  // The bundle records the registry's name, not the tree's path, so `verify`
+  // judges the tree it is run in (`--root`, default: cwd). Standing in the
+  // wrong tree produced "the tree moved since the bundle was cut" about a
+  // registry that had not moved - the reader was sent to cut a fresh bundle
+  // instead of to pass --root.
+  const cut = tree([alias()])
+  assert.equal(bundle(cut).code, 0)
+  const other = tree([alias()])
+  writeFileSync(join(other, 'back.json'), JSON.stringify({ spec: 1, project: 'somebody-else', untilScheme: 'semver', scan: [{ glob: 'lib/**', comment: '//' }], entries: [alias()] }, null, 2))
+  const v = run(other, ['verify', join(cut, 'out', 'audit')])
+  assert.equal(v.code, 1, v.both)
+  assert.match(v.both, /bundle-drift/)
+  assert.match(v.both, /is project "somebody-else"/)
+  assert.match(v.both, /this bundle audits "fixture"/)
+  assert.match(v.both, /pass --root/)
+  assert.doesNotMatch(v.both, /the tree moved/, 'a wrong working directory is not a moved tree')
+  // The same bundle against the tree it audits reproduces.
+  const right = run(cut, ['verify', 'out/audit'])
+  assert.equal(right.code, 0, right.both)
+})
+
 test('verify: a laundered verdict with every digest recomputed is still caught', () => {
   const dir = tree([alias()])
   rmSync(join(dir, 'proofs', 'old.md'))

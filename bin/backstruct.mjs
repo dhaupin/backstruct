@@ -1463,7 +1463,16 @@ function verify() {
       const nowDigest = sha(readFileSync(regNow))
       const bundleDigest = sha(readFileSync(bundled))
       if (nowDigest !== bundleDigest) {
-        add('bundle-drift', relOf(regNow), `is not the registry the bundle copied (${nowDigest.slice(0, 12)}... vs ${bundleDigest.slice(0, 12)}...) - the tree moved since the bundle was cut, so the report is about a different registry; cut a fresh bundle to judge this tree`)
+        // Two causes, one digest: the tree moved, or `verify` is reading a
+        // different tree because it was run from somewhere else. The report
+        // names its project, so the tree's registry can say which it is -
+        // blaming the tree for a wrong working directory sent the reader to
+        // cut a fresh bundle over a registry that had not moved.
+        const here = (() => { try { return JSON.parse(readFileSync(regNow, 'utf8')).project ?? null } catch { return null } })()
+        const elsewhere = typeof report.project === 'string' && here !== report.project
+          ? ` - the tree at ${ROOT} is project ${JSON.stringify(here)}, this bundle audits ${JSON.stringify(report.project)}: verify is reading another tree, so pass --root <the tree the bundle audited>`
+          : ' - the tree moved since the bundle was cut, so the report is about a different registry; cut a fresh bundle to judge this tree'
+        add('bundle-drift', relOf(regNow), `is not the registry the bundle copied (${nowDigest.slice(0, 12)}... vs ${bundleDigest.slice(0, 12)}...)${elsewhere}`)
       } else {
         const receiptBundled = join(dir, 'receipts', 'fixtures.json')
         const receiptNow = join(FIXTURE_DIR(), 'receipt.json')
@@ -1543,7 +1552,7 @@ function release() {
   let manifest = null
   let pkgErr = null
   try {
-    const said = JSON.parse(readText(join(ROOT, pkgRel), 'the version is read from a file')).version
+    const said = JSON.parse(readText(resolve(ROOT, pkgRel), 'the version is read from a file')).version
     manifest = typeof said === 'string' && said.trim() ? said.trim() : null
   } catch (e) { pkgErr = e.message }
   // A manifest with no version leaves nothing to compare the notes against, and
