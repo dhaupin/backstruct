@@ -41,6 +41,20 @@ test('every finding code is documented, and the gates page names the whole set',
   assert.deepEqual(absent, [], `codes the gates page does not name: ${absent.join(', ')}`)
 })
 
+test('every file under tests/ is one the runner picks up', () => {
+  // `npm test` is `node --test tests/*.test.cjs`, and the glob is the only reach a
+  // suite has: `tests/gates.mjs` would sit in the tree, pass when run by hand, and
+  // never execute in any lane. The naming is the gate, so a file that is not a suite
+  // says so in its own header.
+  const scripts = JSON.parse(read('package.json')).scripts
+  const glob = /\.test\.cjs$/;
+  assert.match(scripts.test, /tests\/\*\.test\.cjs/, 'the test script no longer runs the glob this test reads')
+  const strays = readdirSync(join(ROOT, 'tests'))
+    .filter((f) => !glob.test(f))
+    .filter((f) => !/test-reach:\s*allow/.test(read(`tests/${f}`)))
+  assert.deepEqual(strays, [], `tests/ files the runner never picks up: ${strays.join(', ')} - rename to *.test.cjs or declare \`test-reach: allow\``)
+})
+
 test('a shape the docs quote is the shape the code enforces', () => {
   // docs/registry.md and docs/what.md quote the id rule as `^[a-z][a-z0-9-]{2,40}$`.
   // The prose could say {2,30} while the loader accepted forty characters, and every
