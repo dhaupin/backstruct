@@ -274,3 +274,32 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 - The update left a lane the new renderer would not produce (`LANE: the publish lane is not the lane this coreforge renders`), because 1.10.3 changed the publish lane: installs at the tree root, an already-published version read as an answer rather than a failure, and `prepublishOnly` before the verify pack. `coreforge publish declare` + `sync` re-rendered it; the notice is gone.
 - `coreforge build` passes on this tree (HEAD: 8 baked pages; SHIPPED: prose pack armed, zero warnings), which is why this repo never had the silent pass tresridge did - its battery runs `coreforge check` *after* the build, so the dist-reading gates have bytes.
 - Battery: 192 pass, 0 fail; `check`, `release`, `sync:check`, `coreforge check --all` (47 gates, 2 skipped - this tree is not the shell), `doctor` 0 fails, `update --check` up to date.
+
+## Walk round 5 - the flag a verb does not take
+
+- `backstruct check --state drift.json` printed PASS. The parser refuses a flag the tool does not know (`--evidance`), but a flag the *verb* does not take went through as a no-op, and the exit code said the tree was judged when the state was never opened. `plan --evidence out`, `trace --md out.md`, `drift --approver me`, `check --force`: all the same shape.
+- One table now says what each verb reads; a mismatch exits 2 and names the verb that does read it (`check does not take --state; drift reads it`). `--version` stays shared (it is the tree's version said out loud, read by every version-comparing verb) and `--dir` stays shared with `check`, because the fixture gate reads its receipts there - the battery caught both of those when the first table was too narrow, which is the argument for the battery.
+- `docs/cli.md` said "A flag a verb does not use is ignored, never guessed at". That was the bug, written down.
+- Battery: 193 pass, 0 fail (1 new); `check`, `release`, `sync:check`, `coreforge check --all` (47 gates, 2 skipped), `doctor` green.
+
+## Walk round 6 - the empty value
+
+- `--root ""` (an unset shell variable) resolved to the working directory and ran a full check, at exit 0, over a tree nobody named. `--approver ""` wrote no approver while the caller believed they had signed; `page --md ""` printed the page summary and wrote no file; `--evidence ""` was the only one that already refused.
+- The parser refuses an empty value now, for both spellings (`--root ""` and `--root=`), with the reason: an empty value is an unset variable, not a request.
+- `trace <name>` on a name nothing knows still exits 0 - that is the documented contract (`ok` means "the verb ran" for the verbs that answer), and the prose says nobody wrote it down. Left alone on purpose.
+- Battery: 194 pass, 0 fail (1 new); `check`, `release`, `sync:check`, `coreforge check --all`, `doctor` green.
+
+## Docs round - the 1.0.1 post carries the two later rounds
+
+- The announcement said "eight runs" and listed eight; rounds 5 and 6 made it ten. The post now names the flag a verb never took and the empty value read as the default, and the changelog intro counts ten.
+- Checked the post against `backstruct release` (it reads the section and the post together): PASS. `check`: PASS. Battery: 194.
+
+## Session close - seven rounds, seven PRs, nothing tagged
+
+Standing directive honoured: walk every feature of both tools, hunting the green check that never judges the tree. Nothing was tagged (on hold by instruction).
+
+backstruct: #33 a flag the verb does not take is refused (`check --state`, `plan --evidence`, `trace --md` were no-ops); #34 an empty value is an unset variable, not a request (`--root ""` judged the cwd); #35 the 1.0.1 post counts ten runs, not eight.
+
+tresridge: #101 an extension module that arms nothing no longer reads as a green run; #102 an empty flag value is refused, and `--decl=x` is no longer "unknown flag"; #103 the refusals a call earns - sixteen codes documented, each earned by a live probe, with a check that compares the table against `bin/cli.mjs` in both directions; #104 a packs root is descended through, so `--packs ./packs` and `lint-packs ./packs` work on the layout both hosts ship.
+
+Still open, deliberately: tresridge's `web/src/shared/{why,what,how}.md` and `How.jsx` are unseeded shell seams - tresridge's landing carries Start/Status/Packs/About instead, which is a shape choice, not a gap. `coreforge update --check` is clean on 1.10.3 in both repos.
