@@ -1272,8 +1272,25 @@ function verify() {
     if (listed.has(m[2])) add('bundle-sums', 'SHA256SUMS', `${m[2]} is listed twice - a file with two digests is not evidence`)
     listed.set(m[2], m[1])
   }
-  const present = walk(dir).map((f) => relative(dir, f).split(sep).join('/'))
-  for (const name of present) {
+  // The listing cannot be `walk`: it skips symlinks, so a bundle carrying one
+  // reported REPRODUCED while `extra.txt -> /etc/hostname` sat in it, and a
+  // bundle whose `back.json` was a link to the live tree verified as a copy of
+  // that tree. A bundle is bytes, not pointers.
+  const present = []
+  const collect = (d) => {
+    let ents
+    try { ents = readdirSync(d, { withFileTypes: true }) } catch { return }
+    for (const e of ents) {
+      const full = join(d, e.name)
+      const name = relative(dir, full).split(sep).join('/')
+      if (e.isSymbolicLink()) present.push({ name, link: true })
+      else if (e.isDirectory()) collect(full)
+      else present.push({ name, link: false })
+    }
+  }
+  collect(dir)
+  for (const { name, link } of present) {
+    if (link) { add('bundle-stray', name, 'is a symlink - a bundle carries the bytes, not a pointer to them'); continue }
     // SHA256SUMS cannot carry its own digest, which is why the manifest cannot
     // either: the list is the bundle's root of trust, not one of its rows.
     if (name === 'SHA256SUMS' || listed.has(name)) continue

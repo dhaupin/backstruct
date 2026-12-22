@@ -394,3 +394,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - Also: `--md a.html --html b.html` with both links pointing at one file reported two writes and left one file. The old comparison was lexical and `realpath` was only consulted when the target already existed.
 - Every target now resolves to the file the write lands on (realpath, then one-hop `readlink` while it dangles), the registry and `.backstruct/` are refused by that resolved path, and `back/index.md` is guarded like the flags. The refusal names the link and its target.
 - One test, three shapes, both mutations (drop the default guard; lexical `canon`) bite.
+
+## Round 4: the bundle that was a pointer
+
+- `verify` listed the bundle with `walk`, which skips symlinks. So `extra.txt -> /etc/hostname` in the bundle went unreported and the run said REPRODUCED; and replacing the bundle's `back.json` with a link to the live tree also verified - the bundle claimed to carry the registry and carried a pointer to it.
+- The listing is its own walk now (it must see links to judge them), and any symlink is `bundle-stray: is a symlink - a bundle carries the bytes, not a pointer to them`.
+- One test, both shapes, mutation bites (`if (link) continue`).

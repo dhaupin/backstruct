@@ -5,7 +5,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert')
-const { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync } = require('node:fs')
+const { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync, symlinkSync, unlinkSync } = require('node:fs')
 const { join, dirname } = require('node:path')
 const { tmpdir } = require('node:os')
 const { spawnSync, execFileSync } = require('node:child_process')
@@ -360,6 +360,26 @@ test('verify: a file the bundle does not own is named', () => {
   const v = run(dir, ['verify', 'out/audit'])
   assert.equal(v.code, 1)
   assert.match(v.both, /bundle-stray: notes\.txt/)
+})
+
+test('verify: a symlink in the bundle is a pointer, not a copy', () => {
+  // The listing came from `walk`, which skips links: a bundle carrying
+  // `extra.txt -> /etc/hostname` verified as REPRODUCED, and one whose
+  // `back.json` was a link to the live tree verified as a copy of that tree.
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  const base = join(dir, 'out', 'audit')
+  symlinkSync('/etc/hostname', join(base, 'extra.txt'))
+  const stray = run(dir, ['verify', 'out/audit'])
+  assert.equal(stray.code, 1)
+  assert.match(stray.both, /bundle-stray: extra\.txt: is a symlink - a bundle carries the bytes, not a pointer to them/)
+  unlinkSync(join(base, 'extra.txt'))
+  // The registry the bundle carries, replaced by a link to the tree's own.
+  unlinkSync(join(base, 'back.json'))
+  symlinkSync(join(dir, 'back.json'), join(base, 'back.json'))
+  const linked = run(dir, ['verify', 'out/audit'])
+  assert.equal(linked.code, 1)
+  assert.match(linked.both, /bundle-stray: back\.json: is a symlink/)
 })
 
 test('verify: a report whose verdict and list disagree is caught without a rerun', () => {
