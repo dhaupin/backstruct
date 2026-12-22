@@ -1256,7 +1256,10 @@ function evidence(reg, findings) {
   const receipt = join(FIXTURE_DIR(), 'receipt.json')
   if (existsSync(receipt) && isRegularFile(receipt)) put('receipts/fixtures.json', readFileSync(receipt))
   const { version: treeVersion, known: versionKnown } = projectVersionKnown()
-  const report = { project: reg.project, spec: reg.spec, version: versionKnown ? treeVersion : null, at: TODAY, ok: findings.length === 0, findings }
+  // The bundle copies the registry as `back.json`, so the name it had in the tree
+  // is lost - and with it the prefix of every finding's `where`. A tree that
+  // names its registry `alt.json` cut a bundle that could never re-run clean.
+  const report = { project: reg.project, spec: reg.spec, registry: relOf(REGISTRY), version: versionKnown ? treeVersion : null, at: TODAY, ok: findings.length === 0, findings }
   put('report.json', `${JSON.stringify(report, null, 2)}\n`)
   const manifest = { spec: reg.spec, project: reg.project, version: versionKnown ? treeVersion : null, generatedAt: TODAY, tool: { name: 'backstruct', version: TOOL_VERSION }, files }
   const manifestBody = `${JSON.stringify(manifest, null, 2)}\n`
@@ -1393,7 +1396,7 @@ function verify() {
 
   // 3. Does the bundle describe THIS tree, and does a second run agree?
   if (report && manifest && dated) {
-    const regNow = join(ROOT, flag('--registry', 'back.json'))
+    const regNow = join(ROOT, flag('--registry', typeof report.registry === 'string' && report.registry ? report.registry : 'back.json'))
     const bundled = join(dir, 'back.json')
     if (!existsSync(regNow) || !isRegularFile(regNow)) {
       add('bundle-drift', relOf(regNow), `the tree at ${ROOT} has no registry - this bundle audits a tree that is not here, so the report cannot be re-judged`)
@@ -1415,6 +1418,7 @@ function verify() {
         // difference lands on the bundle as if it had lied.
         if (typeof report.version === 'string' && report.version) args.push('--version', report.version)
         if (has('--dir')) args.push('--dir', flag('--dir'))
+        if (typeof report.registry === 'string' && report.registry) args.push('--registry', report.registry)
         const second = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' })
         let rerun = null
         try { rerun = JSON.parse(second.stdout) } catch { add('bundle-rerun', 'check', `the second run printed no JSON (exit ${second.status})${second.stderr ? `: ${String(second.stderr).trim().split('\n')[0].slice(0, 160)}` : ''} - nothing to compare`) }

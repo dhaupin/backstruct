@@ -462,3 +462,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `check --evidence .backstruct/fixtures/audit` wrote a five-file bundle inside the fixture cache. Nothing complained - until the next `fixtures`, which refused the whole directory ("holds audit - that is not a fixture cache, and the prune would delete it") and left the cache unusable until someone moved the bundle by hand. The cache is also the one directory git does not carry, so a bundle there is not evidence a reader can check out.
 - `--evidence` refuses a path inside `.backstruct/` now, the same guard `page` has had since it learned that `.backstruct` is the tool's.
 - One test: both shapes refused, nothing created, the clean bundle still writes.
+
+## Round 15: the bundle that could not verify
+
+- A tree that names its registry `--registry alt.json` cut a bundle that could never verify: the bundle copies the registry as `back.json`, so the name was lost, and every finding's `where` begins with it. The second run said `bundle-rerun: the second run found 1 finding(s), the bundle records 1; first divergence: back-dates alt.json:old-flag ...` - the same finding, twice, under two names.
+- The report records `registry` now. The second run passes it, and the drift guard compares the file the report was made from instead of `back.json` - so a bundle from `alt.json` verifies clean, and a changed `alt.json` is named as drift. A bundle without the field falls back to `back.json`.
+- One test: cut, verify, then change the registry bytes and see `bundle-drift: alt.json`.

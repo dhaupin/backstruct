@@ -5,7 +5,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert')
-const { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync, symlinkSync, unlinkSync } = require('node:fs')
+const { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync, symlinkSync, unlinkSync, copyFileSync } = require('node:fs')
 const { join, dirname } = require('node:path')
 const { tmpdir } = require('node:os')
 const { spawnSync, execFileSync } = require('node:child_process')
@@ -374,6 +374,26 @@ test('verify: a file the bundle does not own is named', () => {
   const v = run(dir, ['verify', 'out/audit'])
   assert.equal(v.code, 1)
   assert.match(v.both, /bundle-stray: notes\.txt/)
+})
+
+test('a bundle from a tree that names its registry something else still verifies', () => {
+  // The bundle copies the registry as `back.json`, so the name it had is lost -
+  // and every finding's `where` starts with that name. A tree at `alt.json` cut
+  // a bundle whose second run could never agree with it.
+  const dir = tree([alias()])
+  copyFileSync(join(dir, 'back.json'), join(dir, 'alt.json'))
+  const cut = run(dir, ['check', '--registry', 'alt.json', '--evidence', 'out/audit'])
+  assert.equal(cut.code, 0, cut.both)
+  const report = JSON.parse(readFileSync(join(dir, 'out', 'audit', 'report.json'), 'utf8'))
+  assert.equal(report.registry, 'alt.json')
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 0, v.both)
+  assert.match(v.both, /report reproduced/)
+  // And the drift guard names the registry the report was made from.
+  writeFileSync(join(dir, 'alt.json'), `${readFileSync(join(dir, 'alt.json'), 'utf8')}\n`)
+  const drifted = run(dir, ['verify', 'out/audit'])
+  assert.equal(drifted.code, 1)
+  assert.match(drifted.both, /bundle-drift: alt\.json: is not the registry the bundle copied/)
 })
 
 test('a bundle is not written into the tool\'s own cache', () => {
