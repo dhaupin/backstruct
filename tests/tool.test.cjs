@@ -545,3 +545,24 @@ test('verify: a report with no readable date cannot be reproduced, and says so',
   assert.equal(v.code, 1, v.both)
   assert.match(v.both, /carries no readable date/)
 })
+
+test('verify: an incomplete bundle is judged, not reported as a bug in the tool', () => {
+  // Removing `back.json` or `manifest.json` used to reach `readFileSync` or a
+  // `.toString('utf8')` on nothing, and the top-level handler printed
+  // "internal error" - an incomplete bundle read as a defect in the tool.
+  for (const name of ['back.json', 'manifest.json', 'report.json']) {
+    const dir = tree([alias()])
+    assert.equal(bundle(dir).code, 0)
+    rmSync(join(dir, 'out', 'audit', name))
+    const v = run(dir, ['verify', 'out/audit'])
+    assert.equal(v.code, 1, `${name}: ${v.both}`)
+    assert.doesNotMatch(v.both, /internal error|Cannot read properties/, name)
+    assert.match(v.both, new RegExp(`bundle-missing: ${name.replace('.', '\\.')}: the bundle does not carry this file`), name)
+  }
+  const noSums = tree([alias()])
+  assert.equal(bundle(noSums).code, 0)
+  rmSync(join(noSums, 'out', 'audit', 'SHA256SUMS'))
+  const v = run(noSums, ['verify', 'out/audit'])
+  assert.equal(v.code, 1)
+  assert.match(v.both, /bundle-missing: SHA256SUMS: the bundle does not carry this file/)
+})

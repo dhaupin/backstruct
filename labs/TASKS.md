@@ -566,3 +566,10 @@ Probes that came back clean, recorded so they are not walked twice: 2000 entries
 2. **Nothing re-rendered `docs/back.md` or `back/index.md`.** Both are published and generated, and `coreforge sync` does not know them: a tombstone added to `back.json` left the public /back page describing an older registry, and every check passed. `tests/content.test.cjs` renders the page to a temp file and compares both surfaces; proved to fail by adding a tombstone and not re-rendering.
 
 Process note, paid for: the `release` gate reads `CHANGELOG.md`, so the battery has to run **after** the changelog edit. Round 28's commit edited the changelog after its battery run, and CI's `test` lane went red on `e8bf2b2` with `release-unreleased`. The bullets moved into `1.0.3`, which is the version this tree is at.
+
+## Round 30: the bundle that was called a bug, and the kind table again
+
+1. **`verify` on a bundle missing `back.json` printed `backstruct: internal error: ENOENT ...`.** The `bundle-missing` finding was already there; the digest leg then read the file anyway. Now a `bundle-drift` finding says there is nothing to compare.
+2. **`verify` on a bundle missing `manifest.json` printed `is not JSON (Cannot read properties of undefined (reading 'toString'))`.** The parse is guarded on the body existing, and a test removes each of the four files in turn and asserts no `internal error` and no `Cannot read properties` reaches the output.
+
+Probes that came back clean this round: a bundle dir with a stray file (refused), re-running `check --evidence` over its own bundle (overwrites, does not refuse), `package.json`/`back.json`/`docs/discussions`/the state doc as directories or files, every documented `trace` key (id, what, code, `file:line`, proof, migration, `registry:spec`, since/until, owner, decision, retiredBy, approver, why, plus the case-insensitive hint), `--` for a flag-shaped name (`trace -- --old`), `--max-behind` values (`0`, `-1`, `abc`, `1.5`, empty, huge), and odd manifest versions (`1.0`, `v2.5.0`, `2.5`, empty, missing, not JSON) - each refused by name.

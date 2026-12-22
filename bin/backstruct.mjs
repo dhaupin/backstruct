@@ -1406,8 +1406,15 @@ function verify() {
 
   let report = null
   let manifest = null
-  try { report = JSON.parse(bodies['report.json'].toString('utf8')) } catch (e) { add('bundle-json', 'report.json', `is not JSON (${e.message}) - the report is the bundle's verdict and it must parse`) }
-  try { manifest = JSON.parse(bodies['manifest.json'].toString('utf8')) } catch (e) { add('bundle-json', 'manifest.json', `is not JSON (${e.message})`) }
+  // A missing file is already a `bundle-missing` finding: reading it anyway threw
+  // "Cannot read properties of undefined (reading 'toString')" and reported the
+  // tool's own internals as the reason the bundle could not be judged.
+  const parseJson = (name, why = '') => {
+    if (!bodies[name]) return null
+    try { return JSON.parse(bodies[name].toString('utf8')) } catch (e) { add('bundle-json', name, `is not JSON (${e.message})${why}`); return null }
+  }
+  report = parseJson('report.json', " - the report is the bundle's verdict and it must parse")
+  manifest = parseJson('manifest.json', '')
 
   if (manifest) {
     for (const f of Array.isArray(manifest.files) ? manifest.files : []) {
@@ -1448,6 +1455,10 @@ function verify() {
     const bundled = join(dir, 'back.json')
     if (!existsSync(regNow) || !isRegularFile(regNow)) {
       add('bundle-drift', relOf(regNow), `the tree at ${ROOT} has no registry - this bundle audits a tree that is not here, so the report cannot be re-judged`)
+    } else if (!bodies['back.json']) {
+      // The copy is missing, and `readFileSync` threw ENOENT through the top-level
+      // handler: an incomplete bundle was reported as a bug in the tool.
+      add('bundle-drift', 'back.json', 'the bundle carries no registry to compare - the report names one, so there is nothing to judge this tree against')
     } else {
       const nowDigest = sha(readFileSync(regNow))
       const bundleDigest = sha(readFileSync(bundled))

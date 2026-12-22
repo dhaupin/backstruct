@@ -59,6 +59,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 - **`--dir` was validated only when a fixture needed a receipt.** `check --dir /tmp/out` on a tree with no declared fixtures accepted a value `fixtures` refused, and the next fixture would have refused it. The value is checked when it is parsed.
 - **`release` called a heading dated `2026-13-01` dated, and a post with no text an announcement.** The heading's date is checked against the calendar, and a post that is frontmatter and nothing else is a finding: the file existed, so the version was called announced with nothing in it.
 - **`plan` hid the date behind a decision.** A row that was not due yet and carried a `decision` printed only its other blockers, so `proof still runs` read as the one thing in the way - and deleting the proof would not have made it retirable. It says `not due until 2.0.0 - the decision on the record allows an early death` now.
+- **An incomplete evidence bundle was reported as a bug in the tool.** Removing `back.json` from a bundle reached `readFileSync` and printed `backstruct: internal error: ENOENT ...`; removing `manifest.json` reached `.toString('utf8')` on nothing and printed `Cannot read properties of undefined` as the reason the bundle could not be judged. Both are `bundle-missing`/`bundle-drift` findings now, and every file the bundle carries is covered by a test that removes it.
+- **A `shim` or an `artifact` carrying a `replace` passed.** The kind table says both carry `null`; `back-target` reads the table now.
+- **`docs/back.md` and `back/index.md` were never re-rendered by a gate.** Both are published and generated, so a registry edit left the public page describing an older one; `tests/content.test.cjs` renders and compares both.
 
 ## [1.0.2] - 2026-12-20
 
