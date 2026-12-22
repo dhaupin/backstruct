@@ -363,3 +363,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `verify`'s second run passed `--today <the bundle's date>` and nothing else, so a bundle cut at `--version 2.0.0` was re-judged at the manifest's `1.0.0`: fewer findings, and the difference landed on the bundle as `bundle-rerun`. The rerun now passes the version the report records.
 - A bundle cut by another tool version still verifies; the success line and any divergence now name the cutting version, so a grammar that moved is not mistaken for a bundle that lied.
 - Mutation-checked: with the `--version` line removed, the new test fails; restored, 239 pass.
+
+## Session: the deploy that a promotion cancelled
+
+- `docs-deploy.yml` carried `concurrency: group: "pages"` for every ref. GitHub holds ONE pending run per group, so a staging push landing while main's run waits cancels main's run - and the deploy job is main-gated, so nothing published. Watched it happen: main `Deploy Docs` `cancelled`, staging `Deploy Docs` `success` (build-only), same commit. The site served the older docs and every check was green.
+- Group is `pages-${{ github.ref }}` now. Main's own runs still serialize (last push wins, which is what a fast-forward means); a staging build can no longer cancel a main deploy.
+- This file is shell-owned. The fix belongs in coreforge's template too (`templates/site/.github/workflows/docs-deploy.yml`, same `group: "pages"` line in 1.10.3) or the next `coreforge update` lands it in `.coreforge/updates/` as a conflict. Recorded here because the fleet has the same line.
