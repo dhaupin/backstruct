@@ -606,3 +606,11 @@ The docs build for real in this environment (`bundle install`, then `npm run doc
 Content pass on the docs surface, and the one gap it found was a description: `verify` landed in 1.0.3 and the CLI page's front-matter still enumerated eight verbs, and its `ok` sentence left `verify` out of the reporting group. Both fixed, and `tests/content.test.cjs` now reads that description against `--help` - proven to fail on the old text before the fix went in. The docs suite is 276 tests.
 
 The prose elsewhere holds up: every finding code and verb has a page, the nav reaches every page, the /back render matches the registry, the landing builds 8 baked pages with a 7-entry sitemap and no audit failure. The six shell-owned pages that carry no `nav_order` are ordered by nav.yml instead, which is the shell's design, not a gap.
+
+## Round 34 - the host the hints print
+
+Checked the tool's own hints against the deploy. Three refusals print a docs URL, all three name `docs.creadev.org/backstruct/`, and the five paths a reader is sent to answer 200. The dead host from the 0.2.x era, `docs.backstruct.pages.dev`, still answers 404 for every path including its root, and nothing in the tree compared the hint to `site.config.js` - a rebrand is one field, and the hints would have gone stale silently.
+
+Two gates now: the tool's docs URLs must start with the declared `docs.url`, and no markdown link in the README, the changelog, or a docs page may point at a `*.pages.dev` host. Both proven to fail on the defect (a perturbed hint string, an appended dead link) before going green.
+
+Also re-ran recipe 8's transcripts against a real tree: the laundered bundle passes `sha256sum -c` with three OKs and `verify` prints the two `bundle-rerun` lines the page shows, verbatim. The docs page is honest.
