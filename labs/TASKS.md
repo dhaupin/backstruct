@@ -375,3 +375,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `"scan": []` was accepted and `check` answered PASS over a tree carrying `// TODO(back): ...`. The loader refuses a *missing* `scan` with the reason already written down - "without rules the tool is blind, and a blind run reports a clean tree" - and an empty list is that blind run spelled out. Same class as `until` against an unreadable version: green because nothing was asked.
 - It is a loader refusal now (exit 2): `scan is empty - a registry with no rule reads no file, so every annotation in the tree is invisible and the run is clean for the same reason a missing scan is; name at least one glob`. Placed after the per-rule loop so the rule-shape refusals still speak first (two edge tests reach `scan: []` on their way to a different refusal, and still get theirs).
 - The test carries its own control: the same registry with one rule over the same tree is a clean run, so the refusal is about the empty list and not the spelling. Mutation-checked: `if (false)` turns it red.
+
+## Round 1: the subtree nobody could enter
+
+- `walk` caught `readdir` errors with `return out`, so a `chmod 000` subtree read as an empty one. `check` printed PASS over a tree whose undeclared annotation sat behind the door - the "rule that matches no file" guard does not catch it, because the rest of the tree matched and every rule did match something.
+- The directory is a finding now, named with its code: `back-code: lib/locked: cannot be read (EACCES), so nothing under it was scanned`. A `code` location that is a directory and finds nothing says so differently when part of it could not be read (`could not look everywhere`), because "no annotation here" is a claim about a directory it never read.
+- Two tests, both red under mutation (`catch { return out }`).

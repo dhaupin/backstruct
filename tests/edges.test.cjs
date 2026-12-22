@@ -394,6 +394,42 @@ test('a scanned file that cannot be read is a finding, not a crash', () => {
   assert.doesNotMatch(r.stderr, /EACCES|at Object/)
 })
 
+test('a scanned directory that cannot be read is a finding, not an empty subtree', () => {
+  // The undeclared annotation lives behind a directory nobody can read. `walk`
+  // used to answer an EACCES with an empty list, so the scan read everything
+  // else, found nothing, and the run was PASS - the one shape a scan must never
+  // produce.
+  const root = repo({ entries: [entry()], scan: [{ glob: '**/*.mjs', comment: '//' }] }, {
+    ...tree,
+    'lib/locked/b.mjs': '// BACKSTRUCT: hidden-thing\n',
+  })
+  const locked = path.join(root, 'lib', 'locked')
+  fs.chmodSync(locked, 0o000)
+  const r = run(root, 'check')
+  fs.chmodSync(locked, 0o755)
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout, /lib\/locked: cannot be read \(EACCES\), so nothing under it was scanned/)
+  assert.doesNotMatch(r.stdout, /PASS/)
+  assert.doesNotMatch(r.stderr, /at Object/)
+})
+
+test('a directory entry that cannot be read says it could not look everywhere', () => {
+  // The directory form of a code location looks for the annotation directly.
+  // The same EACCES made it answer "no annotation here", which is a claim about
+  // a directory it never read.
+  const root = repo({ entries: [entry({ code: ['lib'] })] }, {
+    ...tree,
+    'lib/locked/b.mjs': '// BACKSTRUCT: hidden-thing\n',
+  })
+  const locked = path.join(root, 'lib', 'locked')
+  fs.chmodSync(locked, 0o000)
+  const r = run(root, 'check')
+  fs.chmodSync(locked, 0o755)
+  // The declared annotation is in lib/a.mjs, so the entry passes; the locked
+  // subtree is still named by the scan rather than passed over in silence.
+  assert.match(r.stdout, /lib\/locked: cannot be read \(EACCES\)/)
+})
+
 test('retire writes through a symlinked registry instead of replacing the link', () => {
   const root = repo({ entries: [entry({ proof: 'lib/missing.test.cjs' })] })
   const real = path.join(root, 'registry.json')

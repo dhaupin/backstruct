@@ -526,9 +526,16 @@ const globMatcher = (glob) => {
   return (rel) => { path = rel.split('/'); memo.clear(); return at(0, 0) }
 }
 
-function walk(dir, out = []) {
+function walk(dir, out = [], problems = []) {
   let entries
-  try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return out }
+  // A directory that cannot be read is not an empty one: `return out` made a
+  // permission-denied subtree invisible, and the scan's own rule - a rule that
+  // matches no file is a scan that never happens - cannot see it either, because
+  // the rest of the tree matched. The caller reports these by name.
+  try { entries = readdirSync(dir, { withFileTypes: true }) } catch (err) {
+    problems.push({ where: relOf(dir), msg: `cannot be read (${err.code || err.message}), so nothing under it was scanned` })
+    return out
+  }
   for (const e of entries) {
     // The tool's own cache is not the project's tree: a materialized fixture is
     // a frozen copy of old code, so an annotation inside one is history, not a
@@ -537,7 +544,7 @@ function walk(dir, out = []) {
     if (e.name === 'node_modules' || e.name === '.git' || e.name === '.backstruct') continue
     if (e.isSymbolicLink()) continue
     const full = join(dir, e.name)
-    if (e.isDirectory()) walk(full, out)
+    if (e.isDirectory()) walk(full, out, problems)
     else out.push(full)
   }
   return out
@@ -546,7 +553,8 @@ const relOf = (f) => { const r = relative(ROOT, f).split(sep).join('/'); return 
 
 // Every BACKSTRUCT annotation in the tree, with the line it sits on.
 function scanAnnotations(reg) {
-  const files = walk(ROOT)
+  const problems = []
+  const files = walk(ROOT, [], problems)
   const found = []
   const seen = new Set()
   const unreadable = []
@@ -591,7 +599,7 @@ function scanAnnotations(reg) {
     }
     counts.push({ i, glob: rule.glob, matched })
   }
-  return { found, unreadable, counts }
+  return { found, unreadable: [...unreadable, ...problems], counts }
 }
 
 function gates(reg) {
@@ -666,8 +674,10 @@ function gates(reg) {
         // `legacy-thing`, and the file-path branch (which compares ids exactly)
         // disagreed with this one about the same line.
         const rx = new RegExp(`BACKSTRUCT:\\s*${e.id}(?![a-z0-9-])`)
-        const hit = walk(path).some((f) => isRegularFile(f) && rx.test(readFileSync(f, 'utf8')))
-        if (!hit) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation under ${rel}/`)
+        const blocked = []
+        const hit = walk(path, [], blocked).some((f) => isRegularFile(f) && rx.test(readFileSync(f, 'utf8')))
+        if (!hit && blocked.length) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation under ${rel}/ - and ${blocked.map((b) => b.where).join(', ')} cannot be read, so the check could not look everywhere`)
+        else if (!hit) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation under ${rel}/`)
         continue
       }
       const here = annotations.filter((a) => a.id === e.id && !a.tomb && a.where.startsWith(`${rel}:`))
