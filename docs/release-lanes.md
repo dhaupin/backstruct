@@ -3,7 +3,6 @@ permalink: release-lanes/
 layout: default
 title: Publish and release, two lanes
 description: publish.yml publishes to the registries and mirrors what it shipped; the mirror can be re-run without touching the publish chain.
-version: 1.0.2
 ---
 
 # Publish and release, two lanes

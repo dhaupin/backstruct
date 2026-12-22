@@ -20,6 +20,7 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 
 | post | version | live |
 | --- | --- | --- |
+| [A bundle judged by a second run](/backstruct/discussions/announcing-v1.0.3/) | 1.0.3 | staged - not on npm yet |
 | [The verbs get walked by CI](/backstruct/discussions/announcing-v1.0.2/) | 1.0.2 | staged - not on npm yet |
 | [The runs that came back clean without judging](/backstruct/discussions/announcing-v1.0.1/) | 1.0.1 | staged - not on npm yet |
 | [The contract, frozen](/backstruct/discussions/announcing-v1.0.0/) | 1.0.0 | 2026-12-21 on npm |
