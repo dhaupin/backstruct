@@ -2,7 +2,7 @@
 // backstruct - the rewind schema (SPEC 1). One registry, one annotation form,
 // seven gates, five registry verbs, and three surface verbs (page, drift, release). No
 // dependencies: the whole tool is this file plus node:fs. See SPEC.md.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync, readlinkSync } from 'node:fs'
 import { join, resolve, dirname, relative, sep, isAbsolute } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -205,6 +205,41 @@ const editDistance = (a, b) => {
 // fixture spec may take.
 const inTreePath = (v) => v.startsWith('./') && !SCHEME_RE.test(v) && !v.split('/').includes('..') && !relative(ROOT, resolve(ROOT, v)).startsWith('..')
 
+// Containment a symlink cannot walk through. The lexical test says the path is
+// inside the tree; this says the file it lands on is too. Every segment is
+// lstat'd from the root down, so a dangling link is caught as well - writing
+// through one creates its target, and reading through one reads a file the
+// tree does not carry.
+// A file this tool reads has to be a file. A FIFO where the registry, a receipt
+// or a state doc belongs makes `readFileSync` block forever - the run printed
+// nothing and never returned - and a character device does the same with memory.
+// `stat` is one syscall and it says which of the two a path is.
+const isRegularFile = (p) => { try { return statSync(p).isFile() } catch { return false } }
+const readText = (p, what) => {
+  if (!isRegularFile(p)) die(`${relOf(p)} is not a regular file - ${what}`)
+  return readFileSync(p, 'utf8')
+}
+
+const escapesTree = (abs) => {
+  const root = realpathSync(ROOT)
+  let cur = abs
+  for (let hop = 0; hop < 32; hop++) {
+    const rel = relative(root, cur)
+    if (rel.startsWith('..') || isAbsolute(rel)) return true
+    let acc = root
+    let link = null
+    for (const seg of rel ? rel.split(sep) : []) {
+      acc = join(acc, seg)
+      let st
+      try { st = lstatSync(acc) } catch { break }
+      if (st.isSymbolicLink()) { link = { at: acc, target: readlinkSync(acc) }; break }
+    }
+    if (!link) return false
+    cur = isAbsolute(link.target) ? link.target : resolve(dirname(link.at), link.target)
+  }
+  return true
+}
+
 function shape(reg) {
   const at = relOf(REGISTRY)
   const bad = (msg) => die(`${at}: ${msg}`)
@@ -283,11 +318,18 @@ function shape(reg) {
     // A proof or a code location is evidence the tree carries. A path that
     // leaves the tree is not: `existsSync` would pass any file on the machine
     // for a proof, and the annotation scan would never see it.
-    const inside = (v) => { const q = v.split('#')[0]; return q && !SCHEME_RE.test(q) && !isAbsolute(q) && !relative(ROOT, resolve(ROOT, q)).startsWith('..') }
+    const inside = (v) => {
+      const q = v.split('#')[0]
+      return q && !SCHEME_RE.test(q) && !isAbsolute(q) && !relative(ROOT, resolve(ROOT, q)).startsWith('..') && !escapesTree(resolve(ROOT, q))
+    }
     for (const [k, v] of [['proof', e.proof], ...(e.code ?? []).map((c, j) => [`code[${j}]`, c])]) {
       if (typeof v !== 'string' || !v) continue
       if (SCHEME_RE.test(v)) bad(`${where}: ${k} ${JSON.stringify(v)} is a URL, not a path inside the tree - a proof is a check this tree carries, and nothing can verify a link offline`)
-      if (!inside(v)) bad(`${where}: ${k} ${JSON.stringify(v)} is outside the tree - evidence the tree does not carry cannot be checked`)
+      if (!inside(v)) {
+        const q = v.split('#')[0]
+        const viaLink = !SCHEME_RE.test(q) && !isAbsolute(q) && !relative(ROOT, resolve(ROOT, q)).startsWith('..')
+        bad(`${where}: ${k} ${JSON.stringify(v)} is ${viaLink ? 'a link out of the tree' : 'outside the tree'} - evidence the tree does not carry cannot be checked`)
+      }
     }
     if (e.fixtures !== undefined) {
       if (!Array.isArray(e.fixtures)) bad(`${where}: fixtures must be an array of { registry, spec }`)
@@ -355,7 +397,7 @@ function loadRegistry() {
   if (!existsSync(REGISTRY)) die(`no registry at ${REGISTRY} - SPEC 1 section 2, and the format is at https://docs.creadev.org/backstruct/registry/`)
   if (statSync(REGISTRY).isDirectory()) die(`${REGISTRY} is a directory - a registry is one JSON file`)
   let raw
-  try { raw = readFileSync(REGISTRY, 'utf8') } catch (e) { die(`cannot read ${REGISTRY} (${e.message})`) }
+  try { raw = readText(REGISTRY, 'the registry is the ledger this tool reads') } catch (e) { die(`cannot read ${REGISTRY} (${e.message})`) }
   // A byte-order mark is an editor's signature, not part of the JSON.
   if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1)
   let reg
@@ -481,6 +523,7 @@ function scanAnnotations(reg) {
       if (!rx.test(rel)) continue
       matched += 1
       let text
+      if (!isRegularFile(f)) { unreadable.push({ where: rel, msg: 'is not a regular file, so its annotations cannot be checked' }); continue }
       try { text = readFileSync(f, 'utf8') } catch (e) { unreadable.push({ where: rel, msg: `cannot be read (${e.code || e.message}), so its annotations cannot be checked` }); continue }
       // In markdown, a fenced block or an inline code span is an example of
       // the form, not a claim in the tree: a docs page that teaches the
@@ -573,7 +616,7 @@ function gates(reg) {
         // `legacy-thing`, and the file-path branch (which compares ids exactly)
         // disagreed with this one about the same line.
         const rx = new RegExp(`BACKSTRUCT:\\s*${e.id}(?![a-z0-9-])`)
-        const hit = walk(path).some((f) => rx.test(readFileSync(f, 'utf8')))
+        const hit = walk(path).some((f) => isRegularFile(f) && rx.test(readFileSync(f, 'utf8')))
         if (!hit) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation under ${rel}/`)
         continue
       }
@@ -602,6 +645,7 @@ function gates(reg) {
       if (!rec) { add('back-proof', at, `no receipt for ${f.registry}:${f.spec} - run \`backstruct fixtures\``); continue }
       const abs = join(ROOT, rec.file)
       if (!existsSync(abs)) { add('back-proof', at, `fixture ${rec.file} is gone - re-run \`backstruct fixtures\``); continue }
+      if (!isRegularFile(abs)) { add('back-proof', at, `fixture ${rec.file} is not a regular file - a receipt is a digest of a file, and a pipe has none`); continue }
       const digest = createHash('sha256').update(readFileSync(abs)).digest('hex')
       if (digest !== rec.sha256) add('back-proof', at, `fixture ${rec.file} does not match its receipt (${digest.slice(0, 12)} != ${rec.sha256.slice(0, 12)})`)
     }
@@ -852,6 +896,10 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
     // and nothing said so.
     const rel = relative(ROOT, abs)
     if (rel.startsWith('..') || isAbsolute(rel)) die(`${abs} is outside the tree - a generated page is a file in this repo, so --md and --html name a path inside it`)
+    // A page is written, so a symlink in the path is a write outside the tree
+    // that the lexical test above cannot see: `docs/back.md -> ~/.bashrc` would
+    // have been followed and overwritten.
+    if (escapesTree(abs)) die(`${relOf(abs)} is a link out of the tree - a generated page is written inside it, and a symlink would carry the write elsewhere`)
     if (abs === resolve(REGISTRY)) die(`${relOf(abs)} is the registry - a generated page cannot overwrite the ledger`)
     if (abs === cache || abs.startsWith(`${cache}${sep}`)) die(`${relOf(abs)} is inside ${relOf(cache)} - that directory is the tool's own cache`)
   }
@@ -922,12 +970,18 @@ ${deadRows || '<tr><td colspan="6">nothing retired yet</td></tr>'}
   done()
 }
 
-const FIXTURE_DIR = () => resolve(ROOT, flag('--dir', '.backstruct/fixtures'))
+const FIXTURE_DIR = () => {
+  const dir = resolve(ROOT, flag('--dir', '.backstruct/fixtures'))
+  if (relative(ROOT, dir).startsWith('..') || isAbsolute(relative(ROOT, dir))) usage(`--dir ${relOf(dir)} is outside the tree - fixtures are materialized into the repo that declares them`)
+  if (escapesTree(dir)) usage(`--dir ${relOf(dir)} is a link out of the tree - fixtures are materialized into the repo that declares them`)
+  return dir
+}
 function fixtureReceipt() {
   const p = join(FIXTURE_DIR(), 'receipt.json')
   let raw
   try { raw = readFileSync(p, 'utf8') } catch (e) {
     if (e.code === 'ENOENT') return { fixtures: {} }
+    if (e.code === 'EISDIR' || !isRegularFile(p)) die(`${relOf(p)} is not a regular file - the receipt is the evidence for the artifacts beside it`)
     die(`cannot read ${relOf(p)} (${e.code ?? e.message}) - the receipt is the evidence for the artifacts beside it`)
   }
   let parsed
@@ -1047,6 +1101,8 @@ function evidence(reg, findings) {
   const out = flag('--evidence')
   if (!out) usage('--evidence needs a directory')
   const dir = resolve(ROOT, out)
+  if (relative(ROOT, dir).startsWith('..') || isAbsolute(relative(ROOT, dir))) usage(`--evidence ${relOf(dir)} is outside the tree - a bundle is written into the repo it audits`)
+  if (escapesTree(dir)) usage(`--evidence ${relOf(dir)} is a link out of the tree - a bundle is written into the repo it audits`)
   if (existsSync(dir) && !statSync(dir).isDirectory()) usage(`--evidence ${relOf(dir)} is a file - the bundle needs a directory`)
   if (existsSync(dir)) {
     const stray = walk(dir).map((f) => relative(dir, f).split(sep).join('/')).filter((f) => !BUNDLE_FILES.includes(f))
@@ -1063,7 +1119,7 @@ function evidence(reg, findings) {
   }
   put('back.json', readFileSync(REGISTRY))
   const receipt = join(FIXTURE_DIR(), 'receipt.json')
-  if (existsSync(receipt)) put('receipts/fixtures.json', readFileSync(receipt))
+  if (existsSync(receipt) && isRegularFile(receipt)) put('receipts/fixtures.json', readFileSync(receipt))
   const { version: treeVersion, known: versionKnown } = projectVersionKnown()
   const report = { project: reg.project, spec: reg.spec, version: versionKnown ? treeVersion : null, at: TODAY, ok: findings.length === 0, findings }
   put('report.json', `${JSON.stringify(report, null, 2)}\n`)
@@ -1094,7 +1150,7 @@ function release() {
   let manifest = null
   let pkgErr = null
   try {
-    const said = JSON.parse(readFileSync(join(ROOT, pkgRel), 'utf8')).version
+    const said = JSON.parse(readText(join(ROOT, pkgRel), 'the version is read from a file')).version
     manifest = typeof said === 'string' && said.trim() ? said.trim() : null
   } catch (e) { pkgErr = e.message }
   // A manifest with no version leaves nothing to compare the notes against, and
@@ -1149,7 +1205,7 @@ function drift() {
   const docPath = resolve(ROOT, statePath)
   if (!existsSync(docPath)) die(`no state document at ${statePath} - a stone that is not there cannot be compared`)
   let doc
-  try { doc = readFileSync(docPath, 'utf8') } catch (e) { die(`cannot read ${statePath} (${e.message})`) }
+  try { doc = readText(docPath, 'a state doc is read, not streamed') } catch (e) { die(`cannot read ${statePath} (${e.message})`) }
   const findings = []
   const add = (gate, msg) => findings.push({ gate, where: statePath, msg })
   const commit = (doc.match(/^\s*(?:stone\s+)?commit:?\s*["'`]?([0-9a-f]{7,40})["'`]?/mi) || [])[1]
