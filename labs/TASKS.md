@@ -614,3 +614,47 @@ Checked the tool's own hints against the deploy. Three refusals print a docs URL
 Two gates now: the tool's docs URLs must start with the declared `docs.url`, and no markdown link in the README, the changelog, or a docs page may point at a `*.pages.dev` host. Both proven to fail on the defect (a perturbed hint string, an appended dead link) before going green.
 
 Also re-ran recipe 8's transcripts against a real tree: the laundered bundle passes `sha256sum -c` with three OKs and `verify` prints the two `bundle-rerun` lines the page shows, verbatim. The docs page is honest.
+
+## Round 35 - coreforge 1.10.4, and the face nobody wrote
+
+Took the shell from 1.10.3 to 1.10.4 (it was the newest published; `update --check` was reporting 1.10.3 -> 1.10.3 with three conflicts, which is the modified-shell-file path, not a newer shell). The update wrote 4 shell files, added the docs font pair and `web/src/words.js`, merged `devDependencies.coreforge`, and staged five conflicts for the site-modified files.
+
+Two real defects fell out of it. First, the shell declares `@font-face` at `/fonts/inter-var-latin.woff2` while `web/public/` is classified site-owned, so the update puts the face in `docs/assets/fonts/` and never in the landing's public tree: the landing requested a 404 and every browser fell back to DejaVu, silently. That is the exact bug 1.10.4 meant to fix, one directory over. The file is in `web/public/fonts/` now and `tests/pages.test.cjs` compares every absolute `url()` in the four stylesheets to `web/public/` - proven to fail when the woff2 is moved away. Second, the layout reads four font tokens the theme pack did not declare, and `THEME PACK` refused the tree until they were added; the theme is site-owned, so no update could have added them.
+
+Merged the managed keys by hand: `web.mode` and `build.postbuild` into `site.config.js`, the preload into `web/index.html`, and the faces row plus a paragraph on where the file is declared into `docs/theme.md`. Deleted the staged copies. `update --check` now says `1.10.4 -> 1.10.4, up to date` and exits 0. Docs build carries `/backstruct/assets/fonts/inter-var-latin.woff2` in the head and the `@font-face`; the web build copies `dist/fonts/` and the CSS points at it. 279 tests, gates green.
+
+## Round 36 - the refusal that depended on the typo, and the object that said less
+
+Walked the refusal contract on both tools instead of the happy paths. backstruct came out clean on every probe: an unknown verb is refused before anything reads a path, an unknown flag is usage 2, a refusal under `--json` is one object on stdout with `error.code` equal to the exit code and nothing on stderr, `--root=value` and the verb-anywhere spellings both work, `--json=false` is refused, and every unparseable `--today` is named.
+
+tresridge had the defect. `unknown-command` is documented as "the first argument is not one of the verbs", but the tree guard ran first: `frobnicate` alone said `frobnicate needs a tree path` (`usage`), `frobnicate nowhere` said `tree-not-found`, and `frobnicate <a directory above the root>` said `not-a-tree-root`. The documented code was reachable only when the typo happened to carry a valid tree root - the one spelling a host would never test. The guard now runs before the path, against the `COMMAND_FLAGS` table that already listed the verbs, and the unreachable fall-through branch is gone. Six spellings pinned in `test/cli.mjs`; five of them fail against the old binary.
+
+Then the JSON contract itself: `verify --json` in backstruct answered `{ok, bundle, files, findings}` while the human line also printed the finding count, the bundle's date, and both versions when a bundle was re-judged by a different grammar. That is the data that separates "reproduced" from "reproduced by something else", and a CI gate reading the object could not see it. The object carries `date`, `reproduced`, `registry`, `cutBy` and `judgedBy` now, `docs/evidence.md` lists the shape, and the test reads the human line and the object together.
+
+backstruct: 280 tests, gates green. tresridge: 326 CLI checks, battery clean, 39 gates.
+
+## Round 37 - the announcement for the wrong version
+
+`release` is the verb that decides whether a version is shippable, so it is the worst place for a pass that is not one. Its post matcher was `v1\.0\.0(?![0-9])`: the lookahead closes a digit and stops there, so `docs/discussions/v1.0.0.1.md` announced `1.0.0`. The docs promised a "whole version token" and the token was not whole for a dotted suffix. The boundary closes `\.\d` now, and the leading `v` became optional - `1.0.0.md` is the same token as `v1.0.0.md`, and the old matcher answered "no post for v1.0.0" about a file sitting in the directory. Four names that must not announce `1.0.0` and four spellings that must are pinned in the tool battery.
+
+Also closed: `verify --json` now carries the facts its human line prints (`date`, `reproduced`, `registry`, `cutBy`, `judgedBy`) - SPEC 1 promises the object is the same data, no less, and a consumer could not tell a reproduction from a reproduction by another grammar. PR #44, merged.
+
+And the "seven gates" question from T3 is settled: `check` emits exactly seven `back-*` gates (`back-code`, `back-dates`, `back-order`, `back-proof`, `back-silent-alias`, `back-target`, `back-tombstone`). The landing page and `what.md` are right; the `bundle-*`, `drift-*` and `release-*` gates belong to the other verbs. No defect, and no copy change.
+
+tresridge: `unknown-command` was reachable only when the typo carried a valid tree root (`frobnicate` alone said "needs a tree path", `frobnicate nowhere` said tree-not-found). The verb is judged before the path now; six spellings pinned; PR #116 merged. The SPEC's `doctor --json` enumeration was one key short (`probableDeclaring`); both key lists are compared against the SPEC in the battery now; PR #117.
+### The same defect, one verb over: `drift --json`
+
+`verify` was not the only object that said less than its line. `drift` prints `STATE.md agrees with /tree (commit d531448..., version 1.0.0)` and emitted `{ ok, findings }`. A host that embeds the verdict gets `ok: true` and no way to know which commit it was true about - the pass over the wrong stone and the pass over the right one are the same payload. `commit` and `version` are in the object now, and the test in `tests/tool.test.cjs` asserts both against the `HEAD` it just committed.
+
+The table in `docs/cli.md` had also gone stale behind #44: it still listed `verify` as `{ ok, bundle, files[], findings[] }` after the object grew `date`, `reproduced`, `registry`, `cutBy` and `judgedBy`. A JSON table that a host is meant to build against is a contract, and a contract that lists five of ten fields is wrong in the direction that costs a caller the most. Both rows are current now.
+
+### CI ran 39 of 50 gates, and the one it skipped refuses a moving tag
+
+The workflow's tree lane called `npx --no-install coreforge check`. The battery (`npm run gates`) calls `coreforge check --all`. Diffing the two runs by gate name: 11 gates only the battery ran - ACTION PINS, CHANGELOG, DISCUSSION, PACK, OWNERSHIP, TEST REACH, BIRTH-GATE, PRESTRUCT PINS among them.
+
+ACTION PINS is the one that matters. It walks every `uses:` in `.github/workflows/` and refuses a ref that is not a full SHA. That gate never ran on a pull request. A contributor could add `uses: actions/checkout@v4` - a mutable tag any upstream compromise can retarget - and the battery would merge it green, in a repo whose workflow header says "Pins are EXACT (a moving `latest` is a supply-chain hole)".
+
+The existing parity test could not see it: it asserts CI's lanes are a subset of the battery's, and `"coreforge check --all".includes("coreforge check")` is true. The subset is satisfied by running less. The new assertion reads the tier itself, and it was proved by cutting `--all` back out and watching it fail.
+
+CI runs `--all` now: 50 gates, 2 skipped (the two that only mean something in the shell's own repo).
+

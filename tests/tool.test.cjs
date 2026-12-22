@@ -210,6 +210,43 @@ test('drift: refuses a missing stone, a stone with no commit, and an unknown rev
   writeFileSync(join(dir, 'STATE.md'), `commit: ${head}\nversion: 1.0.0\n`)
   const clean = run(dir, ['drift', '--state', 'STATE.md'])
   assert.equal(clean.code, 0, clean.both)
+  // The human line names the commit and the version it agreed with; the object is
+  // the same data. `{ ok, findings }` alone cannot tell a stone compared against
+  // the right commit from one compared against another.
+  const asJson = JSON.parse(run(dir, ['drift', '--state', 'STATE.md', '--json']).out)
+  assert.equal(asJson.commit, head, 'drift --json names the commit it compared')
+  assert.equal(asJson.version, '1.0.0', 'drift --json names the version it compared')
+})
+
+test('release: the post is matched as a whole version token, v or no v', () => {
+  const dir = tree([alias()])
+  mkdirSync(join(dir, 'docs', 'discussions'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.0.0' }))
+  writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [1.0.0] - 2026-01-01\n\n- shipped\n')
+  const post = (name, says = '1.0.0') => {
+    for (const f of require('node:fs').readdirSync(join(dir, 'docs', 'discussions'))) unlinkSync(join(dir, 'docs', 'discussions', f))
+    writeFileSync(join(dir, 'docs', 'discussions', name), `---\nversion: ${says}\n---\n\nshipped\n`)
+    return run(dir, ['release'])
+  }
+  // The v is a spelling, not part of the version: a post named `1.0.0.md` is the
+  // same whole token as `v1.0.0.md`, and refusing it said "no post" about a post
+  // sitting right there.
+  assert.equal(post('1.0.0.md').code, 0, 'a post named 1.0.0.md is the announcement for 1.0.0')
+  assert.equal(post('v1.0.0.md').code, 0)
+  assert.equal(post('announcing-v1.0.0.md').code, 0)
+  assert.equal(post('v1-0-0.md').code, 0, 'the dashed spelling is the same version')
+  // A post for a DIFFERENT version must not announce this one. `(?![0-9])` only
+  // closed a directly adjacent digit, so `v1.0.0.1.md` satisfied 1.0.0.
+  for (const [name, why] of [
+    ['v1.0.0.1.md', 'a dotted suffix is a different version'],
+    ['v1.0.10.md', 'a longer last field is a different version'],
+    ['v1.0.0-rc.1.md', 'a prerelease is a different version'],
+    ['v11.0.0.md', 'a longer first field is a different version'],
+  ]) {
+    const r = post(name)
+    assert.equal(r.code, 1, `${name} must not announce 1.0.0 (${why})`)
+    assert.match(r.both, /release-post/, name)
+  }
 })
 
 test('release: the manifest, the notes and the post are one version', () => {
@@ -299,6 +336,25 @@ test('verify: the second run is judged at the version the bundle records', () =>
   const v = run(dir, ['verify', 'out/audit'])
   assert.equal(v.code, 0, v.both)
   assert.match(v.out, /report reproduced \(1 finding\(s\)/)
+})
+
+test('verify: the JSON carries what the human line says', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  const human = run(dir, ['verify', 'out/audit'])
+  assert.equal(human.code, 0, human.both)
+  const machine = run(dir, ['verify', 'out/audit', '--json'])
+  assert.equal(machine.code, 0, machine.both)
+  const body = JSON.parse(machine.out)
+  // SPEC 1: `--json` is the same data the human output renders, no less. The line
+  // names the count and the day; the object has to name them too, or a CI gate
+  // cannot tell a reproduction from a reproduction by another grammar.
+  assert.match(human.out, new RegExp(`\\(${body.reproduced} finding\\(s\\), dated ${body.date}`), human.out)
+  assert.equal(typeof body.date, 'string')
+  assert.equal(body.reproduced, 0)
+  assert.equal(body.registry, 'back.json')
+  assert.equal(body.cutBy, body.judgedBy, 'a bundle this tool just cut was cut by this tool')
+  assert.deepEqual(body.findings, [])
 })
 
 test('verify: a tree that moved under a fixed registry is not reproduced', () => {

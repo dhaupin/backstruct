@@ -1498,7 +1498,22 @@ function verify() {
   }
 
   if (JSON_OUT) {
-    console.log(JSON.stringify({ ok: findings.length === 0, bundle: relOf(dir), files: [...listed.keys()], findings }, null, 2))
+    // The human line says how many findings the bundle records, which day it was
+    // cut on, and which version judged it. A consumer reading only the object
+    // could not tell a bundle reproduced by its own grammar from one re-judged by
+    // another, so the object carries the same facts - SPEC 1 says `--json` is the
+    // same data the human output renders, no less.
+    console.log(JSON.stringify({
+      ok: findings.length === 0,
+      bundle: relOf(dir),
+      files: [...listed.keys()],
+      date: report?.at ?? null,
+      reproduced: report?.findings?.length ?? 0,
+      registry: report?.registry ?? null,
+      cutBy: manifest?.tool?.version ?? null,
+      judgedBy: TOOL_VERSION,
+      findings,
+    }, null, 2))
     process.exit(findings.length ? 1 : 0)
   }
   if (!findings.length) {
@@ -1569,7 +1584,12 @@ function release() {
     // version is `1.0.0+build.7`, and `+` as a quantifier made the post for it
     // unfindable - "no post" for a post that was there.
     const escRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const token = new RegExp(`v(?:${escRx(version)}|${escRx(version.replace(/\./g, '-'))})(?![0-9])(?!-(?=[0-9A-Za-z]))`)
+    // The boundary has to close a dotted suffix too: `(?![0-9])` let a post named
+    // `v1.0.0.1.md` satisfy the release of 1.0.0, because the character after the
+    // version was a dot, not a digit - the post for a different version announced
+    // this one. The `v` is optional: `1.0.0.md` is the same whole token as
+    // `v1.0.0.md`, and refusing it said "no post" about a post sitting right there.
+    const token = new RegExp(`(?<![0-9.])v?(?:${escRx(version)}|${escRx(version.replace(/\./g, '-'))})(?![0-9])(?!\\.\\d)(?!-(?=[0-9A-Za-z]))`)
     let hit = null
     try { hit = readdirSync(resolve(ROOT, discRel)).find((f) => token.test(f)) } catch { /* no dir */ }
     if (!hit) add('release-post', discRel, `no post for v${version} - every version gets an announcement`)
@@ -1651,7 +1671,11 @@ function drift() {
     if (!known) add('drift-version', `state doc says ${version}, and this tree has no version to compare - add package.json, or pass --version`)
     else if (at !== version) add('drift-version', `state doc says ${version}, the tree is at ${at}`)
   }
-  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return findings }
+  // The human line names the commit and the version it agreed with, and the object
+  // is the same data: a consumer that only sees `ok` cannot tell which stone was
+  // compared, and a passing drift over the wrong commit reads exactly like a pass.
+  const facts = { commit: commit ?? null, version: version ?? null }
+  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings, ...facts }, null, 2)); return findings }
   if (!findings.length) { console.log(`backstruct drift: ${statePath} agrees with ${ROOT} (commit ${commit}, version ${version})`); return findings }
   for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
   console.log(`backstruct drift: ${findings.length} finding(s)`)

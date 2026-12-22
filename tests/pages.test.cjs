@@ -67,3 +67,22 @@ test('the page carries the sentence behind the row, not only the row', () => {
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('every font and asset a stylesheet loads by absolute path exists in web/public', () => {
+  // coreforge 1.10.4 shipped a `@font-face` for a face it puts in
+  // web/public/fonts - a directory the shell classifies as the site's, so
+  // `update` never writes it. The landing asked for /fonts/inter-var-latin.woff2
+  // and the browser fell back to DejaVu without a word; nothing compared the url
+  // in the sheet to the files the build copies.
+  const root = path.join(__dirname, '..')
+  const sheets = ['web/src/styles.css', 'web/src/content.css', 'web/src/themes/default.css', 'web/src/pages.css']
+  const missing = []
+  for (const rel of sheets) {
+    const css = fs.readFileSync(path.join(root, rel), 'utf8')
+    for (const m of css.matchAll(/url\(\s*["']?(\/[^"')]+)["']?\s*\)/g)) {
+      const file = path.join(root, 'web', 'public', m[1])
+      if (!fs.existsSync(file)) missing.push(`${rel}: ${m[1]}`)
+    }
+  }
+  assert.deepEqual(missing, [], `stylesheets load files the build does not copy: ${missing.join(', ')}`)
+})
