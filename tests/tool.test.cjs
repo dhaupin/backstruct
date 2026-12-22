@@ -313,6 +313,30 @@ test('verify: a digest that does not match the bytes is named', () => {
   assert.match(v.both, /bundle-digest: report\.json/)
 })
 
+test('verify: a second argument after the bundle is a usage error', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  const v = run(dir, ['verify', 'out/audit', 'extra'])
+  assert.equal(v.code, 2)
+  assert.match(v.both, /unexpected argument "extra" after verify/)
+})
+
+// `verify` was missing from the arity table, so `verify <bundle> extra` judged
+// the bundle and dropped the second word - the one shape every other verb
+// refuses. A verb added to VERB_FLAGS without an ARITY entry gets the same hole.
+test('every verb declares its positional arity', () => {
+  const src = readFileSync(BIN, 'utf8')
+  const table = (name) => {
+    const at = src.indexOf(`const ${name} = {`)
+    assert.ok(at > 0, `${name} not found in the source`)
+    return src.slice(at, src.indexOf('\n}', at))
+  }
+  const arity = new Set([...table('ARITY').matchAll(/(\w+):\s*\d+/g)].map((m) => m[1]))
+  const verbs = [...table('VERB_FLAGS').matchAll(/^ {2}(\w+):/gm)].map((m) => m[1])
+  assert.ok(verbs.length >= 9, `expected the nine verbs, found ${verbs.length}`)
+  for (const verb of verbs) assert.ok(arity.has(verb), `${verb} has no ARITY entry, so a trailing argument is dropped silently`)
+})
+
 test('verify: a file the bundle does not own is named', () => {
   const dir = tree([alias()])
   assert.equal(bundle(dir).code, 0)

@@ -343,3 +343,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - The tool battery spawns the binary and asserts an exit code. An uncaught throw exits 1 as well, so a code-only assertion cannot tell "the verb refused" from "the verb fell over" - the run would be reported as whatever the assertion happened to expect. `run()` in `tests/tool.test.cjs` now checks every spawn for a stack trace and throws with the captured output, so a crash names itself.
 - Mutation-checked: `throw new Error('boom')` at the top of `verify` turns all eleven verify cases red with `crashed instead of answering`, where before the guard the refusal cases would have been read as ordinary refusals.
 - Walked `--evidence` into a directory holding a previous bundle: the writer removes the files it owns (`BUNDLE_FILES`) and refuses anything else, and a receipt the tree still holds is copied whether or not an entry declares `fixtures` - so a second cut into the same directory is a consistent bundle, not a mix. `verify --json` answers with `{ok, bundle, files, findings}`.
+
+## Session: the word after the bundle
+
+- The same dropped-positional shape lived here: `verify out/audit extra` judged `out/audit` and discarded `extra`, while `check`, `trace` and the rest refuse it. `verify` was simply absent from the CLI's `ARITY` table. It is `2` now (verb + one path).
+- The durable half is a test that reads both tables out of the source and fails when a verb in `VERB_FLAGS` has no `ARITY` entry, so a verb added later cannot inherit the hole. Mutation-checked: removing the entry turns both new tests red.
+- 236 tests pass; `sync:check` and `npm run check` green.

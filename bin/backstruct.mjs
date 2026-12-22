@@ -165,7 +165,10 @@ A flag takes its value as --flag value or --flag=value. Exit codes: 0 clean,
   process.exit(0)
 }
 
-const ARITY = { check: 1, plan: 1, page: 1, fixtures: 1, drift: 1, release: 1, trace: 2, retire: 2, help: 1 }
+// Every verb's positional count. `verify` was missing from this table, so
+// `verify out/audit extra` judged the bundle and dropped the second argument
+// without a word - the one shape the other verbs refuse.
+const ARITY = { check: 1, plan: 1, page: 1, fixtures: 1, drift: 1, release: 1, trace: 2, retire: 2, verify: 2, help: 1 }
 if (ARITY[verb] && positional.length > ARITY[verb]) usage(`unexpected argument "${positional[ARITY[verb]]}" after ${verb}`)
 
 const ID_RE = /^[a-z][a-z0-9-]{2,40}$/

@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed
+
+- **A word after the bundle was dropped.** `verify` was missing from the CLI's positional table, so `verify out/audit extra` judged `out/audit` and discarded `extra` without a word - the one shape every other verb refuses with `unexpected argument`. `verify` now takes exactly one path, and a test compares the verb list against the arity table so a verb added later cannot inherit the hole.
+
 ## [1.0.3] - 2026-12-20
 
 ### Added
