@@ -6,12 +6,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
-### Fixed: the CLI page described eight verbs
-
-`verify` landed in 1.0.3. The body of [the CLI page](https://docs.backstruct.pages.dev/backstruct/cli/) grew its row, its exit contract, and its flag table; the front-matter description - the line a search result shows and the sidebar renders - still read "check, plan, trace, fixtures, retire, page, drift and release". The same sentence that says what `ok` means also listed four reporting verbs and left `verify` out.
-
-Both name the whole set now, and a content test reads the description against `--help`, so the next verb cannot land with a page that undercounts it. The landing page and the README already said nine.
-
 ## [1.0.3] - 2026-12-20
 
 ### Added
@@ -22,6 +16,7 @@ Both name the whole set now, and a content test reads the description against `-
 ### Fixed
 
 - **The CLI page described eight verbs.** `verify` landed in 1.0.3 and the body of `docs/cli.md` grew its row, its exit contract and its flag table; the front-matter `description` - the line a search result shows and the sidebar renders - still enumerated "check, plan, trace, fixtures, retire, page, drift and release", and the sentence that says what `ok` means listed four reporting verbs and left `verify` out. Both name the whole set now, and `content.test.cjs` reads that description against `--help`, so the next verb cannot land with a page that undercounts it. The landing page and the README already said nine.
+
 - **A bundle whose verdict was laundered.** The attack is simple and it defeats the documented check: delete the finding from `report.json`, set `ok: true`, recompute the digests in `manifest.json` and `SHA256SUMS`, and `sha256sum -c` passes clean. Nothing in the tool looked at the bundle again after writing it. `verify` re-runs the audit, which is the only judge that can tell a consistent bundle from a true one. Eleven cases in `tests/tool.test.cjs` walk it: a fresh bundle reproduces, a failing tree reproduces its findings, a tree that moved under a fixed registry is `bundle-rerun`, a laundered verdict with every digest recomputed is `bundle-rerun`, a digest mismatch is `bundle-digest`, a stray file is `bundle-stray`, a verdict that disagrees with its own list is `bundle-report`, a tree with no registry is `bundle-drift`, a missing bundle is a usage refusal, a `--today` that would re-judge the bundle on another day is refused rather than silently ignored, a custom `--dir` is carried into the second run, and a report with no readable date is refused instead of being compared against today's clock.
 - **A word after the bundle was dropped.** `verify` was missing from the CLI's positional table, so `verify out/audit extra` judged `out/audit` and discarded `extra` without a word - the one shape every other verb refuses with `unexpected argument`. `verify` now takes exactly one path, and a test compares the verb list against the arity table so a verb added later cannot inherit the hole.
 - **A staging push cancelled the main docs deploy.** `docs-deploy.yml` used one `pages` concurrency group for every ref, and GitHub keeps only one pending run per group: pushing main and then staging (the normal promotion, and what `Sync staging to main` does by itself) cancelled main's run - the only ref whose deploy job publishes - so the site kept serving the previous commit while staging reported green. The group is per ref now.
