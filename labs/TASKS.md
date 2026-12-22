@@ -400,3 +400,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `verify` listed the bundle with `walk`, which skips symlinks. So `extra.txt -> /etc/hostname` in the bundle went unreported and the run said REPRODUCED; and replacing the bundle's `back.json` with a link to the live tree also verified - the bundle claimed to carry the registry and carried a pointer to it.
 - The listing is its own walk now (it must see links to judge them), and any symlink is `bundle-stray: is a symlink - a bundle carries the bytes, not a pointer to them`.
 - One test, both shapes, mutation bites (`if (link) continue`).
+
+## Round 5: the receipt that was not a receipt
+
+- `fixtureReceipt()` did `Object.entries(parsed?.fixtures ?? {})`, so `receipt.json` holding `5` or `null` reached `Object.hasOwn(undefined, key)` and exited 2 as "internal error: this is a bug in backstruct" - a bug report for a file the tree broke. `[]` and `{}` were read as an empty receipt, which is the shape whose prune deletes the artifacts beside them.
+- All four shapes are refused by name now, with the receipt's shape and the reason guessing is unsafe. A well-formed empty receipt still means "no receipt yet".
+- One test over five bodies plus the well-formed control; mutation bites.

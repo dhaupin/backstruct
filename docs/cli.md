@@ -134,7 +134,7 @@ Two of them are worth explaining here, because they are the ones that fire on a 
 
 ## Offline
 
-`fixtures` writes a receipt with the artifact's digest, and `check` verifies that receipt without touching the network. An airgapped tree can prove what it carries; only materializing a new fixture needs a registry.
+`fixtures` writes a receipt with the artifact's digest, and `check` verifies that receipt without touching the network. A receipt that is not `{"fixtures": {...}}` - `5`, `null`, `[]`, `{}` - is refused by name: read as an empty receipt it would let the prune delete the artifacts beside it, and read as data it crashed the reader. An airgapped tree can prove what it carries; only materializing a new fixture needs a registry.
 
 An empty registry passes. That is deliberate: the format asks only for what a new project can honestly say on day one, which is the only day anyone ever adopts a tool like this.
 

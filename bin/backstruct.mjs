@@ -1078,11 +1078,18 @@ function fixtureReceipt() {
     // "nothing was ever materialized" would destroy the evidence silently.
     die(`${relOf(p)} is not valid JSON (${e.message}) - the receipt is the evidence for the artifacts beside it; repair or remove it by hand`)
   }
+  // A receipt is an object carrying one map. `5`, `null` and `[]` are valid JSON
+  // and each crashed the reader on `Object.hasOwn(undefined, ...)`, which is a
+  // bug report against the tool for a file the tree broke; reading them as an
+  // empty receipt instead would let the prune delete the artifacts beside them.
+  const shaped = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+  const fixtures = shaped && parsed.fixtures && typeof parsed.fixtures === 'object' && !Array.isArray(parsed.fixtures) ? parsed.fixtures : null
+  if (!fixtures) die(`${relOf(p)} is not a receipt - a receipt is {"fixtures": {"<entry>:<registry>:<spec>": {"file", "sha256"}}}, and reading this as "nothing was materialized" would let the prune delete the artifacts beside it; repair or remove it by hand`)
   // A receipt names files in the cache beside it. One that points elsewhere is
   // not this cache's receipt, and the prune would act on a directory it cannot
   // account for.
   const dir = FIXTURE_DIR()
-  for (const [key, rec] of Object.entries(parsed?.fixtures ?? {})) {
+  for (const [key, rec] of Object.entries(fixtures)) {
     const file = typeof rec?.file === 'string' ? resolve(ROOT, rec.file) : null
     if (!file || relative(dir, file).startsWith('..')) die(`${relOf(p)} names ${JSON.stringify(rec?.file)} for ${key}, which is not in ${relOf(dir)} - the receipt and the artifacts beside it are one record; repair or remove it by hand`)
   }

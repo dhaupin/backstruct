@@ -33,6 +33,27 @@ test('a declared fixture with no receipt is a finding, not a skip', () => {
   assert.match(findings(repo()), /back-proof no receipt for npm:\.\/oldpkg/)
 })
 
+test('a receipt that is not a receipt is refused, not read as an empty one', () => {
+  // `5`, `null`, `[]` and `{}` are valid JSON and each crashed the reader on
+  // `Object.hasOwn(undefined, ...)` - an internal-error bug report for a file the
+  // tree broke. Reading them as "nothing was materialized" instead would let the
+  // prune delete the artifacts beside them.
+  for (const body of ['5\n', 'null\n', '[]\n', '{}\n', '{"fixtures":[]}\n']) {
+    const root = repo()
+    fs.mkdirSync(path.join(root, '.backstruct', 'fixtures'), { recursive: true })
+    fs.writeFileSync(path.join(root, '.backstruct', 'fixtures', 'receipt.json'), body)
+    const r = run(root, 'check')
+    assert.equal(r.status, 2, `${body.trim()} was not refused: ${r.stdout}`)
+    assert.match(JSON.parse(r.stdout).error.message, /is not a receipt - a receipt is/, body)
+    assert.doesNotMatch(r.stdout, /internal error/, body)
+  }
+  // The well-formed empty receipt still means what it says: no receipt yet.
+  const root = repo()
+  fs.mkdirSync(path.join(root, '.backstruct', 'fixtures'), { recursive: true })
+  fs.writeFileSync(path.join(root, '.backstruct', 'fixtures', 'receipt.json'), '{"fixtures":{}}\n')
+  assert.match(findings(root), /back-proof no receipt for npm:\.\/oldpkg/)
+})
+
 test('fixtures materializes the old version, and check then passes', () => {
   const root = repo()
   const r = run(root, 'fixtures')
