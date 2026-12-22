@@ -492,3 +492,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `docs/start.md` and `docs/recipes.md` both aimed `--evidence` at `.backstruct/` (`.backstruct/audit`, `.backstruct/evidence`). Since round 14 that is a refusal, so the reader's first run of the documented command exits 2. Both now use a path the tool accepts (`audit`, `out/audit`).
 - Nothing ran the docs. `content.test.cjs` now parses every `backstruct <verb> --flag ...` line in `docs/*.md` against the help: a flag the CLI does not know is a failure, and so is `--evidence`/`--md`/`--html` aimed inside `.backstruct/`. Proved both halves fail by reintroducing the typo and the stale path.
 - The `--quiet` example in `start.md` is a registry value after `--`, so the parser stops at the separator - the test does not misread it as a flag.
+
+## Round 20: the manifest a page could eat
+
+- `page --html package.json` printed `wrote package.json` and replaced the version manifest with the HTML page. The registry was guarded, the manifest was not - and it is the file `projectVersionKnown` reads for every `until` comparison, so the next `check` reds with "no version" that the tool itself caused.
+- `guard` now refuses the manifest by canonical path, next to the registry: "package.json is the version manifest - the gates read the tree's version from it, so a generated page cannot overwrite it". Test asserts exit 2 and the bytes unchanged.
+- Probed clean this round: HTML escaping of every cell (a `<script>` in `what` is escaped), the markdown table's `|` and newline handling (`\|`, one line), and `!glob` negation (refused by name, and not documented as a feature).

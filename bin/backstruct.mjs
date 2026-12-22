@@ -1018,6 +1018,10 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
     if (escapesTree(abs)) die(`${relOf(abs)} is a link out of the tree - a generated page is written inside it, and a symlink would carry the write elsewhere`)
     const target = canon(abs)
     if (target === canon(resolve(REGISTRY))) die(`${relOf(abs)} is the registry${target === abs ? '' : ` (through a link to ${relOf(target)})`} - a generated page cannot overwrite the ledger`)
+    // The version every date is judged against lives in the manifest, so a page
+    // written over it turns a clean run into "no version" with the tool's own
+    // output - and reported it as a page it wrote.
+    if (target === canon(join(ROOT, 'package.json'))) die(`${relOf(abs)} is the version manifest - the gates read the tree's version from it, so a generated page cannot overwrite it`)
     const cacheAt = canon(cache)
     if (target === cacheAt || target.startsWith(`${cacheAt}${sep}`)) die(`${relOf(abs)} is inside ${relOf(cache)} - that directory is the tool's own cache`)
   }

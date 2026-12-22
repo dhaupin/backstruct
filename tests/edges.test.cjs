@@ -843,6 +843,13 @@ test('page refuses to write over the registry or into the tool cache', () => {
   const same = run(root, 'page', '--md', 'one.html', '--html', 'one.html')
   assert.equal(same.status, 2)
   assert.match(same.stderr, /one file cannot be both/)
+  // The manifest is where every date's version comes from: a page written over
+  // it reported "wrote package.json" and left the tree unable to judge a date.
+  const pkgBefore = fs.readFileSync(path.join(root, 'package.json'), 'utf8')
+  const pkg = run(root, 'page', '--html', 'package.json')
+  assert.equal(pkg.status, 2)
+  assert.match(pkg.stderr, /is the version manifest - the gates read the tree's version from it/)
+  assert.equal(fs.readFileSync(path.join(root, 'package.json'), 'utf8'), pkgBefore)
 })
 
 test('page refuses to write through a link onto the registry', () => {
