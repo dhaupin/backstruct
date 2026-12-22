@@ -431,3 +431,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - All three `page` writes (`back/index.md`, `--md`, `--html`) were bare `writeFileSync`. A directory at any of them threw EISDIR into the top-level handler: exit 2, "this is a bug in backstruct", for a stray directory in the tree - on the verb whose whole job is writing three files.
 - One `writePage` helper refuses by name with the errno: "cannot write back/index.md (EISDIR) - a page is a file, and a directory or an unwritable path cannot hold one".
 - One test over all three targets; normal page run still writes all three.
+
+## Round 10: the directory standing in a bundle name
+
+- `check --evidence` unlinks the five names it owns before writing them. A directory at `report.json` (or `SHA256SUMS`) made `unlinkSync` throw EISDIR: exit 2, "this is a bug in backstruct", for a stray directory.
+- It is a named usage refusal now, before anything is unlinked. Same probe on the fixture staging: the artifact search only considers regular files, so a directory named `x.tgz` cannot be read as a tarball.
+- One test: refusal, no internal error, and the clean path still writes a bundle that verifies.

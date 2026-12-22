@@ -1179,7 +1179,7 @@ function fixtures(reg) {
       delete env.npm_config_dry_run
       const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', env })
       if (r.status !== 0) { failed(`cannot materialize ${f.registry}:${f.spec} - ${whyFailed(r, bin)}`); continue }
-      const file = readdirSync(staging).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x)).pop()
+      const file = readdirSync(staging).filter((x) => /\.(tgz|whl|tar\.gz)$/.test(x) && isRegularFile(join(staging, x))).pop()
       if (!file) { failed(`${bin} produced nothing for ${f.spec}`); continue }
       const digest = createHash('sha256').update(readFileSync(join(staging, file))).digest('hex')
       rmSync(target, { recursive: true, force: true })
@@ -1213,6 +1213,11 @@ function evidence(reg, findings) {
   if (existsSync(dir)) {
     const stray = walk(dir).map((f) => relative(dir, f).split(sep).join('/')).filter((f) => !BUNDLE_FILES.includes(f))
     if (stray.length) usage(`${relOf(dir)} holds files this bundle does not own (${stray.slice(0, 3).join(', ')}${stray.length > 3 ? ', ...' : ''}) - point --evidence at an empty directory`)
+    // A bundle owns exactly these names, and it replaces them with files. A
+    // directory standing in one of them made `unlinkSync` throw EISDIR, which the
+    // top-level handler reported as a bug in the tool.
+    const blocked = BUNDLE_FILES.filter((f) => existsSync(join(dir, f)) && !isRegularFile(join(dir, f)))
+    if (blocked.length) usage(`${relOf(join(dir, blocked[0]))} is not a regular file - the bundle owns ${BUNDLE_FILES.length} names, and a directory cannot be replaced by one of them`)
     for (const f of BUNDLE_FILES) { const stale = join(dir, f); if (existsSync(stale)) unlinkSync(stale) }
   }
   mkdirOr(dir, 'the evidence bundle')

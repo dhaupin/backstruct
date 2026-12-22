@@ -376,6 +376,21 @@ test('verify: a file the bundle does not own is named', () => {
   assert.match(v.both, /bundle-stray: notes\.txt/)
 })
 
+test('a directory standing in a bundle name is refused, not an internal error', () => {
+  // The bundle unlinks the names it owns before writing them; a directory in
+  // one of them made unlinkSync throw EISDIR, reported as a bug in the tool.
+  const dir = tree([alias()])
+  mkdirSync(join(dir, 'out', 'audit', 'report.json'), { recursive: true })
+  const r = run(dir, ['check', '--evidence', 'out/audit'])
+  assert.equal(r.code, 2, r.both)
+  assert.match(r.both, /out\/audit\/report\.json is not a regular file - the bundle owns 5 names/)
+  assert.doesNotMatch(r.both, /internal error/)
+  // The empty-directory path still writes a bundle that verifies.
+  rmSync(join(dir, 'out', 'audit', 'report.json'), { recursive: true, force: true })
+  assert.equal(bundle(dir).code, 0)
+  assert.equal(run(dir, ['verify', 'out/audit']).code, 0)
+})
+
 test('verify: a symlink in the bundle is a pointer, not a copy', () => {
   // The listing came from `walk`, which skips links: a bundle carrying
   // `extra.txt -> /etc/hostname` verified as REPRODUCED, and one whose
