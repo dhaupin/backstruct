@@ -1228,6 +1228,11 @@ function evidence(reg, findings) {
   const dir = resolve(ROOT, out)
   if (relative(ROOT, dir).startsWith('..') || isAbsolute(relative(ROOT, dir))) usage(`--evidence ${relOf(dir)} is outside the tree - a bundle is written into the repo it audits`)
   if (escapesTree(dir)) usage(`--evidence ${relOf(dir)} is a link out of the tree - a bundle is written into the repo it audits`)
+  // `.backstruct` is the tool's own cache, and the fixture prune owns everything
+  // in it: a bundle written to `.backstruct/fixtures/audit` made `fixtures`
+  // refuse the whole cache until someone moved it.
+  const cacheDir = resolve(ROOT, '.backstruct')
+  if (dir === cacheDir || dir.startsWith(`${cacheDir}${sep}`)) usage(`--evidence ${relOf(dir)} is inside ${relOf(cacheDir)} - that directory is the tool's own cache, and a bundle the tree carries does not live in it`)
   if (existsSync(dir) && !statSync(dir).isDirectory()) usage(`--evidence ${relOf(dir)} is a file - the bundle needs a directory`)
   if (existsSync(dir)) {
     const stray = walk(dir).map((f) => relative(dir, f).split(sep).join('/')).filter((f) => !BUNDLE_FILES.includes(f))

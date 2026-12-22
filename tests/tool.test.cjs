@@ -376,6 +376,19 @@ test('verify: a file the bundle does not own is named', () => {
   assert.match(v.both, /bundle-stray: notes\.txt/)
 })
 
+test('a bundle is not written into the tool\'s own cache', () => {
+  // `.backstruct` is the fixture prune's, so a bundle there made `fixtures`
+  // refuse the whole cache, and git does not carry the cache anyway.
+  const dir = tree([alias()])
+  for (const where of ['.backstruct', '.backstruct/fixtures/audit']) {
+    const r = run(dir, ['check', '--evidence', where])
+    assert.equal(r.code, 2, r.both)
+    assert.match(r.both, /is inside \.backstruct - that directory is the tool's own cache/)
+    assert.equal(existsSync(join(dir, where)), false, `${where} was created`)
+  }
+  assert.equal(bundle(dir).code, 0)
+})
+
 test('a directory standing in a bundle name is refused, not an internal error', () => {
   // The bundle unlinks the names it owns before writing them; a directory in
   // one of them made unlinkSync throw EISDIR, reported as a bug in the tool.

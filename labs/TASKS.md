@@ -456,3 +456,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `code: ["lib/a.mjs", "lib/a.mjs", "lib/a.mjs:1"]` passed `check`. The gates are idempotent, so the repeat judged clean - and the record read as three claims on the tree when it was one.
 - The loader refuses a duplicate location by name: "code lists \"lib/a.mjs\" twice - one location is one claim, and a duplicate reads as a second file". `path` and `path:line` stay distinct claims, both allowed.
 - One test, both shapes.
+
+## Round 14: the bundle in the tool's cache
+
+- `check --evidence .backstruct/fixtures/audit` wrote a five-file bundle inside the fixture cache. Nothing complained - until the next `fixtures`, which refused the whole directory ("holds audit - that is not a fixture cache, and the prune would delete it") and left the cache unusable until someone moved the bundle by hand. The cache is also the one directory git does not carry, so a bundle there is not evidence a reader can check out.
+- `--evidence` refuses a path inside `.backstruct/` now, the same guard `page` has had since it learned that `.backstruct` is the tool's.
+- One test: both shapes refused, nothing created, the clean bundle still writes.
