@@ -474,3 +474,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - Round 11 taught `retire` to refuse a death before the entry's `since`. `plan` did not learn it: a row for `since: 2.0.0` in a tree at 1.10.0 said "early death needs --decision", which is advice that cannot work - the same call with a decision exits 1.
 - The row names the real blocker now: "the tree is at 1.10.0, before since 2.0.0 - nothing can be retired before it was carried". Date projects compare `since` with today.
 - One test: the row's text, and the refusal the same flags meet.
+
+## Round 17: nine defects for one cause
+
+- A `SHA256SUMS` rewritten with CRLF endings (a Windows checkout, an editor) made every line malformed: `verify` reported three malformed lines, three "stray" files, and three manifest disagreements - nine findings, none of them naming the line endings, all of them blaming a bundle whose digests were fine.
+- One finding now: "uses CRLF line endings - the digests still agree, but `sha256sum -c` reads every line as malformed; the bundle is written with \n". The lines are still parsed, so the digests and the manifest are still judged.
+- One test: the finding, and the absence of the three cascades.

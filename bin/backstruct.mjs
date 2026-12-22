@@ -1321,7 +1321,13 @@ function verify() {
 
   // 1. The digests, and the manifest that carries them.
   const listed = new Map()
-  for (const line of bodies['SHA256SUMS'].toString('utf8').split('\n')) {
+  const sumsText = bodies['SHA256SUMS'].toString('utf8')
+  // A checkout or an editor that rewrote the file with CRLF endings made every
+  // line malformed, and the cascade read as nine defects: the sums, the stray
+  // files, the manifest. The digests are fine; the endings are the one cause.
+  if (sumsText.includes('\r\n')) add('bundle-sums', 'SHA256SUMS', 'uses CRLF line endings - the digests still agree, but `sha256sum -c` reads every line as malformed; the bundle is written with \\n')
+  for (const raw of sumsText.split('\n')) {
+    const line = raw.replace(/\r$/, '')
     if (!line.trim()) continue
     const m = /^([0-9a-f]{64}) {2}(.+)$/.exec(line)
     if (!m) { add('bundle-sums', 'SHA256SUMS', `line ${JSON.stringify(line.slice(0, 80))} is not "<sha256>  <file>"`); continue }

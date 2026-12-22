@@ -343,6 +343,22 @@ test('verify: a digest that does not match the bytes is named', () => {
   assert.match(v.both, /bundle-digest: report\.json/)
 })
 
+test('verify: a SHA256SUMS with CRLF endings is one finding, not nine', () => {
+  // A checkout or an editor that rewrote the file made every line malformed, and
+  // the cascade read as the sums, the stray files and the manifest: nine defects
+  // for one cause, none of them naming it.
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  const sums = join(dir, 'out', 'audit', 'SHA256SUMS')
+  writeFileSync(sums, readFileSync(sums, 'utf8').replace(/\n/g, '\r\n'))
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 1)
+  assert.match(v.both, /bundle-sums: SHA256SUMS: uses CRLF line endings - the digests still agree, but `sha256sum -c` reads every line as malformed/)
+  assert.doesNotMatch(v.both, /is not "<sha256>  <file>"/)
+  assert.doesNotMatch(v.both, /bundle-stray/)
+  assert.doesNotMatch(v.both, /bundle-manifest/)
+})
+
 test('verify: a second argument after the bundle is a usage error', () => {
   const dir = tree([alias()])
   assert.equal(bundle(dir).code, 0)
