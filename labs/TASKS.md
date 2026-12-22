@@ -348,4 +348,5 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 
 - The same dropped-positional shape lived here: `verify out/audit extra` judged `out/audit` and discarded `extra`, while `check`, `trace` and the rest refuse it. `verify` was simply absent from the CLI's `ARITY` table. It is `2` now (verb + one path).
 - The durable half is a test that reads both tables out of the source and fails when a verb in `VERB_FLAGS` has no `ARITY` entry, so a verb added later cannot inherit the hole. Mutation-checked: removing the entry turns both new tests red.
-- 236 tests pass; `sync:check` and `npm run check` green.
+- 236 tests pass; `sync:check` green. `npm run check` is only the registry audit - the gate CI runs is `npx --no-install coreforge check`, and it caught two slips `npm run check` cannot see: an Unreleased bullet beside the dated 1.0.3 (the release gate refuses it, so the bullet joined 1.0.3's Fixed list) and a table row I broke in `docs/cli.md` by writing after the closing pipe (DOCS STYLE).
+- Standing note: run `npx --no-install coreforge check` before pushing, not `npm run check`.
