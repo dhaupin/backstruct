@@ -43,7 +43,7 @@ test('the help names every verb and exits 0 without reading a tree', () => {
   const dir = mkdtempSync(join(tmpdir(), 'backstruct-help-'))
   const r = run(dir, ['--help'])
   assert.equal(r.code, 0)
-  for (const verb of ['check', 'plan', 'trace', 'fixtures', 'retire', 'page', 'drift', 'release']) {
+  for (const verb of ['check', 'plan', 'trace', 'fixtures', 'retire', 'page', 'drift', 'release', 'verify']) {
     assert.match(r.out, new RegExp(`^ {2}${verb}\\b`, 'm'), `the help does not list ${verb}`)
   }
 })
@@ -231,4 +231,125 @@ test('the registry loader refuses a grammar it cannot trust, as a usage error', 
 
   const outside = tree([alias({ proof: '../etc/passwd' })])
   assert.equal(run(outside, ['check']).code, 2, 'a proof outside the tree is refused at load')
+})
+
+// The evidence bundle is a verdict with a receipt. sha256sum proves the files
+// are the ones the manifest names; it cannot prove the verdict is the tool's,
+// because a report edited to `ok: true` with its digests recomputed passes every
+// hash check. `verify` judges the bundle's arithmetic, its subject, and - the
+// part no digest can do - a second run.
+const bundle = (dir) => {
+  const r = run(dir, ['check', '--evidence', 'out/audit'])
+  return r
+}
+
+test('verify: a bundle the tool just wrote reproduces, and says so', () => {
+  const dir = tree([alias()])
+  const built = bundle(dir)
+  assert.equal(built.code, 0, built.both)
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 0, v.both)
+  assert.match(v.out, /digests agree, report reproduced \(0 finding\(s\)/)
+  const json = run(dir, ['verify', 'out/audit', '--json'])
+  assert.equal(JSON.parse(json.out).ok, true)
+})
+
+test('verify: a bundle that audits a failing tree reproduces its findings', () => {
+  const dir = tree([alias()])
+  rmSync(join(dir, 'proofs', 'old.md'))
+  const built = bundle(dir)
+  assert.equal(built.code, 1, 'the tree fails, so check exits 1')
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 0, v.both)
+  assert.match(v.out, /report reproduced \(1 finding\(s\)/)
+})
+
+test('verify: a tree that moved under a fixed registry is not reproduced', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  rmSync(join(dir, 'proofs', 'old.md'))
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 1, v.both)
+  assert.match(v.both, /bundle-rerun/)
+  assert.match(v.both, /the second run found 1 finding\(s\), the bundle records 0/)
+})
+
+test('verify: a laundered verdict with every digest recomputed is still caught', () => {
+  const dir = tree([alias()])
+  rmSync(join(dir, 'proofs', 'old.md'))
+  assert.equal(bundle(dir).code, 1)
+  const { createHash } = require('node:crypto')
+  const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
+  const base = join(dir, 'out', 'audit')
+  const report = JSON.parse(readFileSync(join(base, 'report.json'), 'utf8'))
+  assert.equal(report.findings.length, 1, 'the fixture must start with a finding to erase')
+  report.findings = []
+  report.ok = true
+  writeFileSync(join(base, 'report.json'), `${JSON.stringify(report, null, 2)}\n`)
+  const manifest = JSON.parse(readFileSync(join(base, 'manifest.json'), 'utf8'))
+  for (const f of manifest.files) f.sha256 = sha(join(base, f.name))
+  writeFileSync(join(base, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  const sums = [...manifest.files.map((f) => f.name), 'manifest.json'].map((n) => `${sha(join(base, n))}  ${n}`)
+  writeFileSync(join(base, 'SHA256SUMS'), `${sums.join('\n')}\n`)
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 1, v.both)
+  assert.match(v.both, /bundle-rerun/, 'the second run is the only judge left, and it must judge')
+  assert.match(v.both, /bundle records 0/)
+})
+
+test('verify: a digest that does not match the bytes is named', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  writeFileSync(join(dir, 'out', 'audit', 'report.json'), '{"ok":true,"findings":[]}\n')
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 1)
+  assert.match(v.both, /bundle-digest: report\.json/)
+})
+
+test('verify: a file the bundle does not own is named', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  writeFileSync(join(dir, 'out', 'audit', 'notes.txt'), 'an annotation nobody signed\n')
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 1)
+  assert.match(v.both, /bundle-stray: notes\.txt/)
+})
+
+test('verify: a report whose verdict and list disagree is caught without a rerun', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  const { createHash } = require('node:crypto')
+  const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
+  const base = join(dir, 'out', 'audit')
+  const report = JSON.parse(readFileSync(join(base, 'report.json'), 'utf8'))
+  report.ok = false
+  writeFileSync(join(base, 'report.json'), `${JSON.stringify(report, null, 2)}\n`)
+  const manifest = JSON.parse(readFileSync(join(base, 'manifest.json'), 'utf8'))
+  for (const f of manifest.files) f.sha256 = sha(join(base, f.name))
+  writeFileSync(join(base, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  const sums = [...manifest.files.map((f) => f.name), 'manifest.json'].map((n) => `${sha(join(base, n))}  ${n}`)
+  writeFileSync(join(base, 'SHA256SUMS'), `${sums.join('\n')}\n`)
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 1)
+  assert.match(v.both, /bundle-report: report\.json: says ok=false with 0 finding\(s\)/)
+})
+
+test('verify: a bundle is refused when the tree has no registry to judge it against', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  const elsewhere = mkdtempSync(join(tmpdir(), 'backstruct-noreg-'))
+  const v = run(elsewhere, ['verify', join(dir, 'out', 'audit')])
+  assert.equal(v.code, 1, v.both)
+  assert.match(v.both, /bundle-drift/)
+  assert.match(v.both, /has no registry/)
+})
+
+test('verify: a missing bundle is a usage-shaped refusal, not a pass', () => {
+  const dir = tree([alias()])
+  const v = run(dir, ['verify', 'out/nope'])
+  assert.equal(v.code, 2, v.both)
+  assert.match(v.both, /does not exist/)
+  const noArg = run(dir, ['verify'])
+  assert.equal(noArg.code, 2)
+  assert.match(noArg.both, /needs a bundle directory/)
 })

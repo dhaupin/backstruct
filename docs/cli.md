@@ -44,6 +44,7 @@ Every verb prints one object, and `ok` is always on it, so a caller branches on 
 | `page` | `{ ok, wrote[], entries, tombstones }` |
 | `drift` | `{ ok, findings[] }` |
 | `release` | `{ ok, findings[] }` |
+| `verify` | `{ ok, bundle, files[], findings[] }` - the bundle it judged and the files it hashed |
 
 The rule behind the table is that `--json` renders the same data the human output does, no less: a run that materializes three fixtures and prints three lines has three entries under `materialized`, and a run that writes a bundle names where it went.
 
@@ -63,17 +64,18 @@ Five verbs read the registry and act on it.
 
 `retire` needs `--version <the version that removes it>`, dated in the project's own scheme (`2.0.0`, or `2027-01-01` when `untilScheme` is `date`), and it refuses while the proof file still exists. Overrule it with `--force` only when you have removed the old path, and record why with `--decision <link>`, `--by <who>`, and `--why <sentence>`. Set `--approver <who>` to sign the retirement; the verb refuses when the approver and the owner are the same person. Dying before the entry's `until` is allowed, and needs `--decision`: the tombstone records the date it skipped, so `back-order` can judge it later.
 
-`check --evidence <dir>` writes the audit bundle: the registry, the fixture receipts, the run's findings, and a `manifest.json` with a sha256 digest per file and the name and version of the tool that wrote it. Verify it offline with `sha256sum -c SHA256SUMS` in that directory, which covers every file in the bundle but itself. The bundle owns exactly five names (`back.json`, `receipts/fixtures.json`, `report.json`, `manifest.json`, `SHA256SUMS`); a directory holding anything else is refused rather than written into, so `--evidence .` cannot scatter files through a repo. [Evidence and tombstones](/backstruct/evidence/) explains what the bundle is for.
+`check --evidence <dir>` writes the audit bundle: the registry, the fixture receipts, the run's findings, and a `manifest.json` with a sha256 digest per file and the name and version of the tool that wrote it. `sha256sum -c SHA256SUMS` in that directory proves the bytes are the ones the manifest names; `verify <dir>` goes further and re-judges the verdict with a second run, because a report edited to `ok: true` with its digests recomputed passes every hash check ever written. The bundle owns exactly five names (`back.json`, `receipts/fixtures.json`, `report.json`, `manifest.json`, `SHA256SUMS`); a directory holding anything else is refused rather than written into, so `--evidence .` cannot scatter files through a repo. [Evidence and tombstones](/backstruct/evidence/) explains what the bundle is for.
 
 ## The surface verbs
 
-Three verbs render or judge a surface. `page` is the only one that reads the registry; `drift` and `release` judge a document against a tree and need no registry at all.
+Four verbs render or judge a surface. `page` is the only one that reads the registry; `drift` and `release` judge a document against a tree and need no registry at all, and `verify` judges a bundle against both.
 
 | verb | reads | does, or refuses |
 | --- | --- | --- |
 | `page` | `back.json` | writes `back/index.md` and, with `--html` or `--md`, one more surface. It refuses an output path that is the registry itself or inside `.backstruct/` - the ledger is the only copy, and `page --md back.json` used to overwrite it with a table - and refuses `--md` and `--html` naming the same file |
 | `drift --state <doc>` | `commit:` and `version:` lines | refuses a state doc that names no commit, is more than `--max-behind` commits behind, names a commit that is not an ancestor of HEAD, or disagrees with the packaged version |
 | `release` | `CHANGELOG.md`, `package.json` (or `--version`), `docs/discussions/` | refuses a top heading that names another version, entries left in `Unreleased`, or a version with no announcement; `--version` names the version being released and is refused when it disagrees with the manifest |
+| `verify <bundle>` | the bundle + the tree it names | re-judges an evidence bundle: every digest against the bytes, the manifest against `SHA256SUMS` and the report, `ok` against `findings[]`, the bundle's registry against the tree's, and then a second `check` dated to the bundle's own day, compared finding for finding. Says *reproduced*, never *authentic* |
 
 `drift` is how a point-in-time document stays honest: a stone that cannot name its commit cannot be compared, and one that falls too far behind HEAD is a description of a tree that no longer exists. "Behind" means on the same line of history: a commit on a sibling branch is not behind HEAD, it is elsewhere, and the stone it names describes commits this tree never had. It compares commits and not the working tree, so uncommitted changes are not a drift - the state doc you are checking is usually one of them. A shallow clone cannot count what it did not fetch, and the finding says so instead of calling the commit unknown. `release` is how a version stays honest: the package version, the top changelog heading, and the announcement post are three statements of one fact.
 
@@ -101,7 +103,7 @@ Every verb reads the shared flags: `--root`, `--registry`, `--version`, `--json`
 | `--changelog <file>` | `release` | the notes to read (default `CHANGELOG.md`) |
 | `--pkg <file>` | `release` | the manifest carrying the version (default `package.json`) |
 | `--discussions <dir>` | `release` | where announcement posts live (default `docs/discussions`) |
-| `--today <yyyy-mm-dd>` | `check`, `plan`, `fixtures` | the date a gate compares against and the date a receipt carries (default: today); a date the calendar does not have is usage, same as inside `back.json` |
+| `--today <yyyy-mm-dd>` | `check`, `plan`, `fixtures`, `drift`, `verify` | the date a gate compares against and the date a receipt carries (default: today); a date the calendar does not have is usage, same as inside `back.json` |
 | `--json` | all | print the data the human output renders |
 | `--version` | none | with no value, print the tool's own version and exit |
 
@@ -116,6 +118,7 @@ node bin/backstruct.mjs check
 node bin/backstruct.mjs plan
 node bin/backstruct.mjs trace cli-page-rename
 node bin/backstruct.mjs check --evidence evidence/
+node bin/backstruct.mjs verify evidence/
 ```
 
 `check` on a clean tree prints one line: `backstruct check: PASS (every entry has a date and a proof, and every code claim matches the tree)`. On a finding it prints one line per finding, sorted by place and then by gate, so two runs over the same tree produce the same bytes.

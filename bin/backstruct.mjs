@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync
 import { join, resolve, dirname, relative, sep, isAbsolute } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 
 const argv = process.argv.slice(2)
 
@@ -103,6 +104,7 @@ const VERB_FLAGS = {
   page: ['--md', '--html'],
   drift: ['--state', '--max-behind', '--today'],
   release: ['--pkg', '--changelog', '--discussions'],
+  verify: ['--today'],
 }
 const verbFlags = VERB_FLAGS[verb]
 if (verbFlags) {
@@ -131,6 +133,8 @@ verbs:
   page                  render the registry (--html FILE, --md FILE)
   drift                 compare a state document with this tree
   release               check the version against its notes and announcement
+  verify <bundle>       re-judge an evidence bundle: digests, the report's
+                        own arithmetic, and a second run of check
 
 flags:
   --root DIR            the tree to read (default: .)
@@ -1160,6 +1164,158 @@ function evidence(reg, findings) {
   return relOf(dir)
 }
 
+// verify: the bundle's claim, re-judged.
+//
+// `sha256sum -c` proves the files are the ones the manifest names. It cannot
+// prove the report is what this tool says about this tree: a report.json edited
+// to `ok: true` with its digests recomputed passes every hash check ever
+// written. So verify judges three things a digest cannot:
+//
+//   1. the bundle's own arithmetic - SHA256SUMS against the bytes, the manifest
+//      against SHA256SUMS, and the manifest against the report;
+//   2. that the bundle describes THIS tree - the registry and receipt it copied
+//      must still be the tree's, or the report is about a tree that moved;
+//   3. a second run - `check --today <the bundle's day>` in a fresh process,
+//      compared finding for finding with the recorded report. The bundle's own
+//      date is used because dueness moves with the clock: a bundle from
+//      yesterday re-judged today would differ for a reason that is not a defect.
+//
+// No signature, no trust anchor: verify binds a bundle to a run, not to a
+// person. It says REPRODUCED, never "authentic".
+const VERIFY_FILES = ['back.json', 'report.json', 'manifest.json', 'SHA256SUMS']
+
+function verify() {
+  const dirArg = positional[1]
+  if (!dirArg) usage('verify needs a bundle directory - the one --evidence wrote')
+  const dir = resolve(process.cwd(), dirArg)
+  if (!existsSync(dir)) die(`verify: ${relOf(dir)} does not exist`)
+  if (!statSync(dir).isDirectory()) die(`verify: ${relOf(dir)} is a file - a bundle is a directory`)
+  const findings = []
+  const add = (gate, where, msg) => findings.push({ gate, where, msg })
+  const sha = (buf) => createHash('sha256').update(buf).digest('hex')
+
+  const bodies = {}
+  for (const name of VERIFY_FILES) {
+    const p = join(dir, name)
+    if (!existsSync(p) || !isRegularFile(p)) { add('bundle-missing', name, 'the bundle does not carry this file'); continue }
+    bodies[name] = readFileSync(p)
+  }
+  if (!bodies['SHA256SUMS']) {
+    for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
+    console.log(`backstruct verify: ${findings.length} finding(s)`)
+    process.exit(1)
+  }
+
+  // 1. The digests, and the manifest that carries them.
+  const listed = new Map()
+  for (const line of bodies['SHA256SUMS'].toString('utf8').split('\n')) {
+    if (!line.trim()) continue
+    const m = /^([0-9a-f]{64}) {2}(.+)$/.exec(line)
+    if (!m) { add('bundle-sums', 'SHA256SUMS', `line ${JSON.stringify(line.slice(0, 80))} is not "<sha256>  <file>"`); continue }
+    if (listed.has(m[2])) add('bundle-sums', 'SHA256SUMS', `${m[2]} is listed twice - a file with two digests is not evidence`)
+    listed.set(m[2], m[1])
+  }
+  const present = walk(dir).map((f) => relative(dir, f).split(sep).join('/'))
+  for (const name of present) {
+    // SHA256SUMS cannot carry its own digest, which is why the manifest cannot
+    // either: the list is the bundle's root of trust, not one of its rows.
+    if (name === 'SHA256SUMS' || listed.has(name)) continue
+    add('bundle-stray', name, 'the bundle holds a file SHA256SUMS does not list')
+  }
+  const actual = new Map()
+  for (const [name, digest] of listed) {
+    const p = join(dir, name)
+    if (!existsSync(p) || !isRegularFile(p)) { add('bundle-missing', name, 'SHA256SUMS lists a file the bundle does not carry'); continue }
+    const got = sha(readFileSync(p))
+    actual.set(name, got)
+    if (got !== digest) add('bundle-digest', name, `SHA256SUMS says ${digest.slice(0, 12)}..., the bytes hash to ${got.slice(0, 12)}...`)
+  }
+
+  let report = null
+  let manifest = null
+  try { report = JSON.parse(bodies['report.json'].toString('utf8')) } catch (e) { add('bundle-json', 'report.json', `is not JSON (${e.message}) - the report is the bundle's verdict and it must parse`) }
+  try { manifest = JSON.parse(bodies['manifest.json'].toString('utf8')) } catch (e) { add('bundle-json', 'manifest.json', `is not JSON (${e.message})`) }
+
+  if (manifest) {
+    for (const f of Array.isArray(manifest.files) ? manifest.files : []) {
+      const name = String(f?.name ?? '')
+      if (!name) { add('bundle-manifest', 'manifest.json', 'a files[] row names no file'); continue }
+      if (!listed.has(name)) add('bundle-manifest', 'manifest.json', `${name} is in files[] but not in SHA256SUMS`)
+      else if (actual.has(name) && f.sha256 !== actual.get(name)) add('bundle-manifest', 'manifest.json', `${name} is recorded as ${String(f.sha256).slice(0, 12)}..., the bytes hash to ${actual.get(name).slice(0, 12)}...`)
+    }
+    if (!listed.has('manifest.json')) add('bundle-manifest', 'manifest.json', 'SHA256SUMS does not carry the manifest itself - the one document an auditor cannot otherwise check')
+  }
+
+  // 2. The report's own arithmetic, and the manifest/report agreement.
+  if (report) {
+    const findingsInReport = Array.isArray(report.findings) ? report.findings : null
+    if (!findingsInReport) add('bundle-report', 'report.json', 'carries no findings[] - a verdict with no list cannot be reproduced')
+    else {
+      if (report.ok !== (findingsInReport.length === 0)) add('bundle-report', 'report.json', `says ok=${JSON.stringify(report.ok)} with ${findingsInReport.length} finding(s) - the verdict and the list disagree`)
+      findingsInReport.forEach((f, i) => {
+        if (!f || typeof f.gate !== 'string' || typeof f.where !== 'string' || typeof f.msg !== 'string') add('bundle-report', `report.json findings[${i}]`, 'is not {gate, where, msg} - a finding a reader cannot render is not evidence')
+      })
+    }
+    if (manifest) {
+      for (const key of ['project', 'spec', 'version']) {
+        if (JSON.stringify(manifest[key]) !== JSON.stringify(report[key])) add('bundle-agree', key, `manifest says ${JSON.stringify(manifest[key])}, the report says ${JSON.stringify(report[key])}`)
+      }
+      if (manifest.generatedAt !== report.at) add('bundle-agree', 'generatedAt', `manifest says ${JSON.stringify(manifest.generatedAt)}, the report is dated ${JSON.stringify(report.at)}`)
+    }
+  }
+
+  // 3. Does the bundle describe THIS tree, and does a second run agree?
+  if (report && manifest) {
+    const regNow = join(ROOT, flag('--registry', 'back.json'))
+    const bundled = join(dir, 'back.json')
+    if (!existsSync(regNow) || !isRegularFile(regNow)) {
+      add('bundle-drift', relOf(regNow), `the tree at ${ROOT} has no registry - this bundle audits a tree that is not here, so the report cannot be re-judged`)
+    } else {
+      const nowDigest = sha(readFileSync(regNow))
+      const bundleDigest = sha(readFileSync(bundled))
+      if (nowDigest !== bundleDigest) {
+        add('bundle-drift', relOf(regNow), `is not the registry the bundle copied (${nowDigest.slice(0, 12)}... vs ${bundleDigest.slice(0, 12)}...) - the tree moved since the bundle was cut, so the report is about a different registry; cut a fresh bundle to judge this tree`)
+      } else {
+        const receiptBundled = join(dir, 'receipts', 'fixtures.json')
+        const receiptNow = join(FIXTURE_DIR(), 'receipt.json')
+        if (existsSync(receiptBundled) && existsSync(receiptNow) && sha(readFileSync(receiptNow)) !== sha(readFileSync(receiptBundled))) {
+          add('bundle-drift', relOf(receiptNow), 'is not the receipt the bundle copied - the fixture cache moved since the bundle was cut')
+        }
+        // A second run, in a fresh process, dated to the bundle's own day.
+        const args = [fileURLToPath(import.meta.url), 'check', '--root', ROOT, '--json']
+        if (typeof report.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(report.at)) args.push('--today', report.at)
+        const second = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' })
+        let rerun = null
+        try { rerun = JSON.parse(second.stdout) } catch { add('bundle-rerun', 'check', `the second run printed no JSON (exit ${second.status})${second.stderr ? `: ${String(second.stderr).trim().split('\n')[0].slice(0, 160)}` : ''} - nothing to compare`) }
+        if (rerun) {
+          const recorded = JSON.stringify(report.findings ?? [])
+          const fresh = JSON.stringify(rerun.findings ?? [])
+          if (recorded !== fresh) {
+            const a = report.findings ?? []
+            const b = rerun.findings ?? []
+            const first = a.find((f, i) => JSON.stringify(f) !== JSON.stringify(b[i]))
+            add('bundle-rerun', 'report.json', `the second run found ${b.length} finding(s), the bundle records ${a.length}${first ? `; first divergence: ${first.gate} ${first.where} ${first.msg}` : ''}`)
+          }
+          if (rerun.ok !== report.ok) add('bundle-rerun', 'report.json', `the second run says ok=${JSON.stringify(rerun.ok)}, the bundle says ok=${JSON.stringify(report.ok)}`)
+        }
+      }
+    }
+  }
+
+  if (JSON_OUT) {
+    console.log(JSON.stringify({ ok: findings.length === 0, bundle: relOf(dir), files: [...listed.keys()], findings }, null, 2))
+    process.exit(findings.length ? 1 : 0)
+  }
+  if (!findings.length) {
+    const counts = report?.findings?.length ?? 0
+    console.log(`backstruct verify: ${relOf(dir)} - ${listed.size} file(s), digests agree, report reproduced (${counts} finding(s), dated ${report.at})`)
+    process.exit(0)
+  }
+  for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
+  console.log(`backstruct verify: ${findings.length} finding(s)`)
+  process.exit(1)
+}
+
 // A release is a claim (the version) with a receipt (the notes and the post).
 // Same shape as a stamp receipt: the claim and the receipt cannot disagree.
 function release() {
@@ -1293,7 +1449,8 @@ function run() {
   case 'drift': { const f = drift(); process.exit(f.length ? 1 : 0) }
   case 'fixtures': { const f = fixtures(loadRegistry()); process.exit(f.length ? 1 : 0) }
   case 'release': { const f = release(); process.exit(f.length ? 1 : 0) }
-  default: die(`unknown verb "${verb}" - check, plan, trace, retire, page, fixtures, drift, release`)
+  case 'verify': verify(); break
+  default: die(`unknown verb "${verb}" - check, plan, trace, retire, page, fixtures, drift, release, verify`)
   }
 }
 

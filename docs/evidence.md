@@ -74,6 +74,22 @@ cd evidence && sha256sum -c SHA256SUMS
 
 Tampering shows up as a digest mismatch, and nothing about the check needs a server. The manifest cannot carry its own digest, so `SHA256SUMS` carries it: `sha256sum -c` covers every file in the directory but itself. The bundle is a point-in-time record, so it carries the run date; every other generated surface is deterministic.
 
+### A digest is not a verdict
+
+`sha256sum -c` proves the files are the ones the manifest names. It does not prove the report is what the tool says about the tree: a `report.json` edited to `ok: true` with its digests recomputed passes every hash check ever written, and so does a bundle whose findings were deleted before the sums were cut. Digests bind bytes to bytes, not a verdict to a run.
+
+`verify` judges the three things a digest cannot:
+
+```bash
+backstruct verify evidence/
+```
+
+1. **The bundle's own arithmetic.** Every digest against the bytes, the manifest against `SHA256SUMS`, the manifest against the report's project, spec, version and date, `ok` against the length of `findings[]`, and every finding against the `{gate, where, msg}` shape the renderer needs. A file the bundle holds but does not list is `bundle-stray`.
+2. **Its subject.** The registry and the fixture receipt the bundle copied must still be the tree's. If they are not, the report is about a registry that has since moved, and the honest answer is `bundle-drift` - cut a fresh bundle rather than re-judging a stale one.
+3. **A second run.** `check --today <the bundle's own date>` in a fresh process, compared finding for finding. The bundle's date is used because dueness moves with the clock; a bundle from yesterday re-judged today would differ for a reason that is not a defect. This is the only check that catches a laundered verdict, and it is the one that makes the bundle evidence rather than a file.
+
+`verify` says *reproduced*, never *authentic*. There is no signature and no trust anchor in the loop: it binds a bundle to a run of this tool, which is exactly what it can prove.
+
 ## Tombstones
 
 Deleting a legacy thing leaves a hole, and a hole is where the next person wastes a day: they search for the old name, find nothing, and conclude either that it never existed or that it still works. A tombstone is the record left at the site of the removal, so the old name resolves to an explanation instead of to silence.

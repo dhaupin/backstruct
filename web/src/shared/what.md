@@ -102,7 +102,7 @@ That is the property that separates a registry from a list. The registry is not 
 | `fixtures` | materializes the old shapes and writes a receipt per artifact |
 | `retire <id>` | removes the entry and its shim, refusing while the proof exists, and writes the tombstone |
 
-Three receipt verbs ride along: `page` renders the registry as a human page, `drift` compares a state document with the tree it describes, and `release` refuses a version with no dated notes or no announcement. Every verb takes `--root <dir>` and `--json`.
+Four receipt verbs ride along: `page` renders the registry as a human page, `drift` compares a state document with the tree it describes, `release` refuses a version with no dated notes or no announcement, and `verify` re-judges an evidence bundle with a second run. Every verb takes `--root <dir>` and `--json`.
 
 ## The tombstone
 

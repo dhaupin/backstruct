@@ -33,6 +33,14 @@ This is a site built on the struct-family shell. `site.config.js` is the one ide
     npm run update:check report what an update would do (exit 1 when behind)
     npx coreforge doctor the truth battery
 
+## Evidence
+`check --evidence <dir>` writes the bundle; `verify <dir>` re-judges it. A digest
+check alone is not a verdict: a `report.json` edited to `ok: true` with its
+digests recomputed passes `sha256sum -c`, so `verify` re-runs the audit in a
+fresh process dated to the bundle's own day and compares finding for finding.
+That second run is the only judge that separates a consistent bundle from a true
+one; do not describe a bundle as verified on the strength of its hashes.
+
 ## Ownership and updates
 Shell-owned files (the web components, the docs layout, the workflows, the packs shell files) may be replaced by `coreforge update` only when this site has not modified them. A modified shell file is never clobbered; the new version lands in `.coreforge/updates/` and the report names it. Site-owned files (`site.config.js`, the pages, the docs, the art, the repo docs, `package.json`) are never overwritten; the JSON manifests get a managed-key merge. The receipt `.coreforge/stamp.json` is committed. `coreforge update --check` is the fleet/CI probe; the doctor prints a one-line notice when the installed coreforge is newer than the receipt.
 

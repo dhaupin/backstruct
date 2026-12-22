@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added
+
+- **`verify <bundle>`.** `sha256sum -c SHA256SUMS` proves a bundle's bytes are the ones its manifest names. It cannot prove the report is what the tool says about the tree: a `report.json` edited to `ok: true` with its digests recomputed passes every hash check ever written, and so does a bundle whose finding was deleted before the sums were cut. `verify` judges the three things a digest cannot - the bundle's own arithmetic (digests, manifest against `SHA256SUMS`, manifest against report, `ok` against `findings[]`, every finding's `{gate, where, msg}` shape), its subject (the registry and receipt it copied must still be the tree's, or the honest answer is `bundle-drift`), and a second run (`check --today <the bundle's own day>` in a fresh process, compared finding for finding). It says *reproduced*, never *authentic*.
+
+### Fixed
+
+- **A bundle whose verdict was laundered.** The attack is simple and it defeats the documented check: delete the finding from `report.json`, set `ok: true`, recompute the digests in `manifest.json` and `SHA256SUMS`, and `sha256sum -c` passes clean. Nothing in the tool looked at the bundle again after writing it. `verify` re-runs the audit, which is the only judge that can tell a consistent bundle from a true one. Nine cases in `tests/tool.test.cjs` walk it: a fresh bundle reproduces, a failing tree reproduces its findings, a tree that moved under a fixed registry is `bundle-rerun`, a laundered verdict with every digest recomputed is `bundle-rerun`, a digest mismatch is `bundle-digest`, a stray file is `bundle-stray`, a verdict that disagrees with its own list is `bundle-report`, a tree with no registry is `bundle-drift`, and a missing bundle is a usage refusal.
+
 ## [1.0.2] - 2026-12-20
 
 The verbs were the last surface nothing walked. The content tests judge the docs and the gates judge this repo's registry, so `check`, `plan`, `trace`, `fixtures`, `retire`, `page`, `drift` and `release` were exercised by hand and never by CI - which is the shape of a silent pass: a refusal that stops refusing still exits 0.

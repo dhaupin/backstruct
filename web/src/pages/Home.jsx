@@ -27,6 +27,7 @@ const VERBS = [
   ['page', 'renders this registry as the /back page a reader can check'],
   ['drift', 'refuses a state document that names no commit or has fallen behind'],
   ['release', 'refuses a version whose changelog, package, and announcement disagree'],
+  ['verify', 're-judges an evidence bundle by re-running the audit, not by hashing it'],
 ]
 
 export default function Home() {
@@ -46,7 +47,7 @@ export default function Home() {
           <div className="chips">
             <span className="chip">one registry</span>
             <span className="chip">seven gates</span>
-            <span className="chip">eight verbs</span>
+            <span className="chip">nine verbs</span>
             <span className="chip">a tombstone at every removal</span>
             <span className="chip">no dependencies</span>
           </div>
@@ -152,7 +153,7 @@ export default function Home() {
       <section className="section">
         <div className="wrap">
           <h2 className="section-title">The verbs</h2>
-          <p className="sub">Five registry verbs, plus three surface verbs: <code>page</code> renders the registry, and <code>drift</code> and <code>release</code> judge a document against a tree.</p>
+          <p className="sub">Five registry verbs, plus four surface verbs: <code>page</code> renders the registry, <code>drift</code> and <code>release</code> judge a document against a tree, and <code>verify</code> re-judges an evidence bundle.</p>
           <div className="pipeline">
             {VERBS.map(([verb, what], i) => (
               <div className="pipe-step" key={verb}>

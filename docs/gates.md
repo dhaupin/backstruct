@@ -72,6 +72,21 @@ The fixture checks are part of `back-proof`, and they are what make a compatibil
 | `release-unreleased` | entries left in `Unreleased` while a dated version exists |
 | `release-post` | a version with no announcement post in `docs/discussions/` |
 
+`verify` judges a bundle rather than a tree, and its codes are named for the part of the bundle that did not hold.
+
+| gate | refuses |
+| --- | --- |
+| `bundle-missing` | a file the bundle must carry (`back.json`, `report.json`, `manifest.json`, `SHA256SUMS`) or one `SHA256SUMS` lists but the directory does not hold |
+| `bundle-digest` | bytes that do not hash to the digest `SHA256SUMS` records |
+| `bundle-stray` | a file in the bundle that `SHA256SUMS` does not list - the bundle owns exactly its own names |
+| `bundle-sums` | a `SHA256SUMS` line that is not `<sha256>  <file>`, or a file listed twice |
+| `bundle-json` | a `report.json` or `manifest.json` that does not parse - the report is the verdict and it must be readable |
+| `bundle-manifest` | a `files[]` row naming a file outside `SHA256SUMS`, a digest that disagrees with the bytes, or a manifest `SHA256SUMS` does not carry |
+| `bundle-report` | `ok` that disagrees with `findings[]`, a report with no list, or a finding that is not `{gate, where, msg}` |
+| `bundle-agree` | a manifest and report that disagree on project, spec, version, or date |
+| `bundle-drift` | a registry or receipt that is no longer the tree's - the report is about a tree that moved |
+| `bundle-rerun` | a second `check`, dated to the bundle's day, that finds a different set of findings or the other verdict |
+
 `drift` needs git to count anything. A missing git, or a `--root` that is not a repository, exits 2 with that sentence: the environment is missing, so blaming the revision would be a lie.
 
 A stone is point-in-time, and `drift` is what keeps it from lying quietly. A release is a claim with a receipt, and `release` is what keeps the claim and the receipt from disagreeing.
