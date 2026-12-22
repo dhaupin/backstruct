@@ -2,7 +2,7 @@
 permalink: cli/
 layout: default
 title: The backstruct CLI
-description: check, plan, trace, fixtures, retire, page, drift and release - what each verb reads, what it refuses, and what each exit code means.
+description: check, plan, trace, fixtures, retire, page, drift, release and verify - what each verb reads, what it refuses, and what each exit code means.
 nav_order: 2
 ---
 
@@ -32,7 +32,7 @@ An unexpected internal error is exit 2 with one sentence and a link to the issue
 
 ### What `--json` prints, verb by verb
 
-Every verb prints one object, and `ok` is always on it, so a caller branches on `ok` before it branches on the shape. `ok` means "clean" for the verbs that report (`check`, `fixtures`, `drift`, `release`) and "the verb ran" for the verbs that act or answer (`plan`, `trace`, `retire`, `page`).
+Every verb prints one object, and `ok` is always on it, so a caller branches on `ok` before it branches on the shape. `ok` means "clean" for the verbs that report (`check`, `fixtures`, `drift`, `release`, `verify`) and "the verb ran" for the verbs that act or answer (`plan`, `trace`, `retire`, `page`).
 
 | verb | shape |
 | --- | --- |

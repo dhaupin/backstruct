@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the CLI page described eight verbs
+
+`verify` landed in 1.0.3. The body of [the CLI page](https://docs.backstruct.pages.dev/backstruct/cli/) grew its row, its exit contract, and its flag table; the front-matter description - the line a search result shows and the sidebar renders - still read "check, plan, trace, fixtures, retire, page, drift and release". The same sentence that says what `ok` means also listed four reporting verbs and left `verify` out.
+
+Both name the whole set now, and a content test reads the description against `--help`, so the next verb cannot land with a page that undercounts it. The landing page and the README already said nine.
+
 ## [1.0.3] - 2026-12-20
 
 ### Added

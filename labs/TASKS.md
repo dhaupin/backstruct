@@ -600,3 +600,9 @@ Probed the surface the type-fuzz cannot reach - the arguments and the filesystem
 - `drift --state` against a state doc with a UTF-8 BOM and one with CRLF line endings reads the same `commit:` as the plain copy: the version leg still refuses, so neither encoding hides the commit line.
 
 The docs build for real in this environment (`bundle install`, then `npm run docs`): 30 pages, no leftover Liquid, and every internal `/backstruct/...` link resolves. The only `pages.dev` string left in the output is the discussion post that describes the old value, which is prose about history, not a stale URL. The unit suite is 223 tests, all passing, and the tree still reports 47 gates with 2 skipped.
+
+## Round 33 - the page that counted eight
+
+Content pass on the docs surface, and the one gap it found was a description: `verify` landed in 1.0.3 and the CLI page's front-matter still enumerated eight verbs, and its `ok` sentence left `verify` out of the reporting group. Both fixed, and `tests/content.test.cjs` now reads that description against `--help` - proven to fail on the old text before the fix went in. The docs suite is 276 tests.
+
+The prose elsewhere holds up: every finding code and verb has a page, the nav reaches every page, the /back render matches the registry, the landing builds 8 baked pages with a 7-entry sitemap and no audit failure. The six shell-owned pages that carry no `nav_order` are ordered by nav.yml instead, which is the shell's design, not a gap.
