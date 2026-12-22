@@ -530,3 +530,18 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `commit: HEAD` (or `main`, or `HEAD~1`) was refused as "the state doc names no commit" - a message that sends the reader looking for a line that is there. It now says the doc names `"HEAD"` as its commit, that a stone names 7 to 40 hex characters, and that a ref names whatever it points at later.
 - A bare `version:` used to report `the state doc's version ":" is not a version` (the regex backtracked `:?` to nothing and captured the colon). It is "names no version" now.
 - Test covers all three: ref, bare commit, bare version (and asserts the old messages are gone).
+
+## Round 26: line 10 before line 9
+
+- `gates.md` says the report is "ordered by place"; the sort compared the whole `file:line` string, so `docs/a.md:10` printed before `docs/a.md:9`. Deterministic, and wrong for anyone reading a file top to bottom.
+- The comparator now splits the trailing line number and compares it numerically, then gate, then message. Test builds two annotations on lines 9 and 10 and asserts the order.
+
+## Round 27: the battery that ran different steps than CI
+
+CI (both `test` runs, on `main` and `staging`) failed at **Derived surfaces are current (`coreforge sync --check`)** for `53a5b70` and `6b9c5e7`, while `npm run gates` was green. Two defects:
+
+1. **`docs/what.md` is generated** from `web/src/shared/what.md` (the file says so at the top). The tagline and "four receipt verbs" fixes went into the generated copy, so `npm run sync` reverted them and the tree drifted from its source. The fixes went into `web/src/shared/what.md` and `site.config.js`, then `npm run sync`; `sync:check` passes now.
+2. **The local battery ran a different set of steps.** `gates` was `coreforge check` (35 gates, 14 tier-3 skipped); CI runs `npm test`, `backstruct check`, `backstruct release`, `coreforge sync --check`, the pack lanes and more. This is the second time a lane and the battery disagreed (see the poststruct note above), so it is a gate now:
+   - `npm run gates` = `coreforge check --all && coreforge sync --check && node bin/backstruct.mjs check && node bin/backstruct.mjs release` (47 gates, 2 skipped).
+   - `npm test` now runs `npm run lint:packs` too - the pack manifest lint was a CI-only lane.
+   - `content.test.cjs` reads `test.yml`, resolves each `run:` through the scripts (and through nested `npm run`), and requires the lanes the battery could run to be in `npm test` or `npm run gates`. Network/toolchain lanes (crashtest, eyestruct, web build, jekyll) are named and exempt. Proved by cutting `gates` back to `coreforge check`.

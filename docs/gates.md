@@ -8,7 +8,7 @@ nav_order: 7
 
 # The gates
 
-`backstruct check` runs seven gates over the registry and the tree. Each finding names a place and a cause, and the report is ordered by place, so two runs over the same tree print the same bytes.
+`backstruct check` runs seven gates over the registry and the tree. Each finding names a place and a cause, and the report is ordered by place - file, then line number, then gate - so two runs over the same tree print the same bytes, and findings in one file come out in the order a reader scrolls past them (`docs/a.md:9` before `docs/a.md:10`, which a whole-string compare got wrong).
 
 A registry finding names the entry id rather than a line number (`back.json:profile-flag`), because a JSON line moves whenever an entry above it changes and the id does not. A tree finding names `file:line`, because that is where a reader has to look.
 

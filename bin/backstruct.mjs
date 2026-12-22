@@ -786,7 +786,21 @@ function gates(reg) {
   }
   // Two runs over the same tree must print the same bytes, so the report is
   // ordered by place and then by gate rather than by walk order.
-  findings.sort((a, b) => (a.where === b.where ? a.gate.localeCompare(b.gate) : a.where.localeCompare(b.where)))
+  // Ordered by place, and a place has a line number: comparing the whole
+  // string put `docs/a.md:10` before `docs/a.md:9`, so a report a reader scans
+  // top to bottom came out shuffled.
+  const placeOf = (w) => {
+    const at = String(w).lastIndexOf(':')
+    const tail = String(w).slice(at + 1)
+    return at > 0 && /^\d+$/.test(tail) ? [String(w).slice(0, at), Number(tail)] : [String(w), null]
+  }
+  const byPlace = (a, b) => {
+    const [pa, la] = placeOf(a.where); const [pb, lb] = placeOf(b.where)
+    if (pa !== pb) return pa < pb ? -1 : 1
+    if (la !== lb) return la === null ? -1 : lb === null ? 1 : la - lb
+    return a.gate.localeCompare(b.gate) || String(a.msg).localeCompare(String(b.msg))
+  }
+  findings.sort(byPlace)
   return { findings, version, annotations }
 }
 

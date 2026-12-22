@@ -828,6 +828,19 @@ test('a glob that can never match a file is refused', () => {
   assert.match(doubled.stderr, /cannot match a file/)
 })
 
+test('findings in one file come out in line order', () => {
+  // The report is "ordered by place" and a place has a line: comparing the
+  // whole string printed `docs/a.md:10` before `docs/a.md:9`.
+  const lines = ['# a', ...Array(7).fill(''), '<!-- BACKSTRUCT: ghost-nine -->', '<!-- BACKSTRUCT: ghost-ten -->', '']
+  const root = repo({ scan: [{ glob: '**/*.md', comment: '<!--' }] }, { 'docs/a.md': lines.join('\n') })
+  const r = run(root, 'check')
+  assert.equal(r.status, 1)
+  const found = r.stdout.split('\n').filter((l) => l.startsWith('back-code: docs/a.md:'))
+  assert.equal(found.length, 2, r.stdout)
+  assert.match(found[0], /docs\/a\.md:9:/)
+  assert.match(found[1], /docs\/a\.md:10:/)
+})
+
 test('page refuses to write over the registry or into the tool cache', () => {
   const root = repo({ entries: [entry()] })
   const before = fs.readFileSync(path.join(root, 'back.json'), 'utf8')

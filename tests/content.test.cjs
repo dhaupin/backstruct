@@ -88,19 +88,29 @@ test('every command the docs show is one the CLI parses', () => {
   assert.deepEqual(problems, [])
 })
 
-test('every pack lane CI runs is one npm test runs', () => {
-  // `npm test` was `node --test tests/*.test.cjs`: the pack that ships in this
-  // repo was linted by a CI step and by nothing a developer runs, so a green
-  // local suite said nothing about it.
+test('every lane CI runs is one the local battery runs', () => {
+  // CI failed on `coreforge sync --check` while `npm run gates` passed: the
+  // battery ran a different set of steps, so a green local run said nothing
+  // about the derived surfaces. It is the second time a lane and the battery
+  // disagreed, so the parity is a gate now.
   const ci = read('.github/workflows/test.yml')
   const scripts = JSON.parse(read('package.json')).scripts
-  const lanes = [...ci.matchAll(/^\s*run: (.+)$/gm)].map((m) => m[1].trim())
-    .filter((cmd) => cmd.includes('packs/public/backstruct-relations') || cmd === 'npm run lint:relations')
-    // A named script is its command: the lane is the code it runs.
-    .map((cmd) => cmd.replace(/^npm run (\S+)$/, (_, name) => scripts[name]))
-  assert.ok(lanes.length >= 2, `found ${lanes.length} pack lanes in CI`)
+  // A script that calls another script runs that script: compare the commands.
+  const expand = (cmd) => cmd.replace(/npm run (\S+)/g, (m, name) => scripts[name] ?? m)
+  const local = `${expand(scripts.gates)}\n${expand(scripts.test)}`
+  // A lane that installs a tool over the network or needs another toolchain is
+  // not the battery's to run.
+  const elsewhere = [/crashtest/, /eyestruct/, /npm install/, /prefix web/, /jekyll/, /^cd docs/]
+  const lanes = [...ci.matchAll(/^ {8}run: (.+)$/gm)].map((m) => m[1].trim())
+    .filter((cmd) => cmd !== '|' && !elsewhere.some((re) => re.test(cmd)))
+    .map((cmd) => cmd
+      .replace(/^npx --no-install /, '')
+      .replace(/^npm test$/, () => scripts.test)
+      .replace(/^npm run (\S+)$/, (_, name) => scripts[name] ?? name))
+    .map(expand)
+  assert.ok(lanes.length >= 6, `read ${lanes.length} lanes from the workflow`)
   for (const lane of lanes) {
-    assert.ok(scripts.test.includes(lane), `CI runs ${JSON.stringify(lane)}, npm test does not: ${JSON.stringify(scripts.test)}`)
+    assert.ok(local.includes(lane), `CI runs ${JSON.stringify(lane)}, the local battery does not: ${JSON.stringify(scripts.gates)}`)
   }
 })
 

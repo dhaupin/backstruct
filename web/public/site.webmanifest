@@ -1,7 +1,7 @@
 {
   "name": "backstruct",
   "short_name": "backstruct",
-  "description": "One registry, seven gates and eight verbs for everything a repo carries for compatibility: aliases, renames, shims and migrations, each with a proof and a date.",
+  "description": "One registry, seven gates and nine verbs for everything a repo carries for compatibility: aliases, renames, shims and migrations, each with a proof and a date.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#edf3f2",
