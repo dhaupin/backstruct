@@ -303,3 +303,25 @@ backstruct: #33 a flag the verb does not take is refused (`check --state`, `plan
 tresridge: #101 an extension module that arms nothing no longer reads as a green run; #102 an empty flag value is refused, and `--decl=x` is no longer "unknown flag"; #103 the refusals a call earns - sixteen codes documented, each earned by a live probe, with a check that compares the table against `bin/cli.mjs` in both directions; #104 a packs root is descended through, so `--packs ./packs` and `lint-packs ./packs` work on the layout both hosts ship.
 
 Still open, deliberately: tresridge's `web/src/shared/{why,what,how}.md` and `How.jsx` are unseeded shell seams - tresridge's landing carries Start/Status/Packs/About instead, which is a shape choice, not a gap. `coreforge update --check` is clean on 1.10.3 in both repos.
+
+## Content round - the prose had two copies, and the release chore had none
+
+- The landing carried its own long-form prose beside the docs' copy, so a claim changed in two places or in neither. `web/src/shared/{why,what,how}.md` is the single copy now: the pages render it, `coreforge sync` projects it into `docs/`. The seeded shell boilerplate ("Why a shell") never reached a commit - the site's own prose went into the shared files first.
+- The docs prose used Liquid crosslinks (`{{ '/start' | relative_url }}`); baked into a landing page that is literal text. The shipped gate caught it (4 placeholders in each of two pages). Markdown links now.
+
+## Tool round - eight verbs, no test
+
+- The content tests judge the docs; the registry gate judges this repo's `back.json`. Nothing walked the verbs, so a refusal that stopped refusing would still have exited 0. `tests/tool.test.cjs` (14 cases, `npm test`) builds a tree per verb and asserts the exit code *and* the message: the parser (unknown flag, `--root ""`), `check` (clean, missing `since`, missing proof), `plan`, `trace` (live, retired, nobody), `retire` (three refusals in order, then the tombstone), `fixtures` (materialize, tamper, delete), `page` (refuses `--md back.json`, ledger byte-identical), `drift` (missing stone, no commit, unknown revision, HEAD), `release` (unreleased, no post, post with no version, `--version` mismatch), and the loader (duplicate id, proof outside the tree).
+- Mutation-tested: the digest comparison off fails the fixture case; the `--version` guard off **passed** until the assertion named the flag, because a later branch also exits 2. Fixed the assertion, and the mutation fails.
+
+## Release round - cutting 1.0.2 walked the chore nobody had written down
+
+- The bump touches six places and the gates only name them after the fact: `package.json`, the dated changelog section, the post, the discussions index row, every docs page whose frontmatter carries `version:`, and `npm run sync`. Three docs pages still said 1.0.1 and the new post was unindexed - both caught by `coreforge doctor`. The list is on `docs/release-lanes.md` now ("Cutting a version: the five places one number lives").
+- That page is shell-owned, so `coreforge update --check` reports `conflicts: docs/release-lanes.md` - the next update drops its copy into `.coreforge/updates/` instead of clobbering this one. Deliberate: the note belongs where a reader looks for it. The upstream fix is to carry the section in coreforge's own copy.
+- `web/package.json` stays at 1.0.1 on purpose: it is the landing's own package version, not the published tool's, and no gate ties them.
+
+## Session close - two PRs merged, promoted, nothing tagged
+
+backstruct #39 (the verb battery, 1.0.2, the release chore documented) and tresridge #107 (shared prose, the `/how` page, the table renderer, the site content battery) are both on `main` via `staging`. Battery: backstruct 223 pass, 0 fail; tresridge 10/10 batteries plus 48 content checks. `check`, `release`, `sync:check`, `build`, `doctor` (47 gates) all green. `coreforge update --check`: 1.10.3 -> 1.10.3, up to date in both trees.
+
+Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` contract on a pack that lies about its own coverage, and backstruct's `--evidence` bundle verified by an independent re-hash.
