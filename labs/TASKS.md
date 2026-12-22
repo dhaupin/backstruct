@@ -677,3 +677,11 @@ Each verb was run against a tree built to fail, and against a bundle built to li
 - `fixtures` refuses a URL and a `../` spec at load (`is not a package spec or a path in this tree`), and reports a missing committed artifact as a finding with the errno, not a throw.
 - A closed pipe was probed here too and did not reproduce: the report is bounded (a 2000-tombstone registry still prints 663 bytes), so the single write lands before the reader closes. No guard was added without a failing case.
 
+## Round 40 - the prose that quotes a shape
+
+The registry grammar page and `docs/what.md` both quote the id rule as `^[a-z][a-z0-9-]{2,40}$`. Rewriting both to `{2,30}` passed all 283 tests: the loader still accepted forty characters, the page said thirty, and nothing compared the two. A reader who trusted the page would rename an id the tool allows; a reader who trusted the code would write one the next release refuses.
+
+`tests/content.test.cjs` now collects every `^...$` shape quoted in the docs and requires it to exist as a regex in `bin/backstruct.mjs`. Proven both ways: the docs at `{2,30}` fail, and the code at `{2,30}` fails against the docs at `{2,40}`.
+
+Checked and already gated in this repo, for the record: an invented gate id in `docs/gates.md` fails two checks (the code emits exactly the documented ids, and the SPEC and the gates page name the ids the code emits).
+

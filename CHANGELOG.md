@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added
+- A shape the docs quote is the shape the code enforces. `docs/registry.md` and `docs/what.md` publish the id rule as `^[a-z][a-z0-9-]{2,40}$`; the prose could say `{2,30}` while the loader accepted forty characters, and all 283 tests passed. `tests/content.test.cjs` now requires every `^...$` shape quoted in the docs to exist as a regex in `bin/backstruct.mjs`, so a change on either side has to move the other.
+
 ## [1.0.3] - 2026-12-20
 
 ### Added
