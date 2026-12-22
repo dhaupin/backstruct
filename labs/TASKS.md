@@ -614,3 +614,11 @@ Checked the tool's own hints against the deploy. Three refusals print a docs URL
 Two gates now: the tool's docs URLs must start with the declared `docs.url`, and no markdown link in the README, the changelog, or a docs page may point at a `*.pages.dev` host. Both proven to fail on the defect (a perturbed hint string, an appended dead link) before going green.
 
 Also re-ran recipe 8's transcripts against a real tree: the laundered bundle passes `sha256sum -c` with three OKs and `verify` prints the two `bundle-rerun` lines the page shows, verbatim. The docs page is honest.
+
+## Round 35 - coreforge 1.10.4, and the face nobody wrote
+
+Took the shell from 1.10.3 to 1.10.4 (it was the newest published; `update --check` was reporting 1.10.3 -> 1.10.3 with three conflicts, which is the modified-shell-file path, not a newer shell). The update wrote 4 shell files, added the docs font pair and `web/src/words.js`, merged `devDependencies.coreforge`, and staged five conflicts for the site-modified files.
+
+Two real defects fell out of it. First, the shell declares `@font-face` at `/fonts/inter-var-latin.woff2` while `web/public/` is classified site-owned, so the update puts the face in `docs/assets/fonts/` and never in the landing's public tree: the landing requested a 404 and every browser fell back to DejaVu, silently. That is the exact bug 1.10.4 meant to fix, one directory over. The file is in `web/public/fonts/` now and `tests/pages.test.cjs` compares every absolute `url()` in the four stylesheets to `web/public/` - proven to fail when the woff2 is moved away. Second, the layout reads four font tokens the theme pack did not declare, and `THEME PACK` refused the tree until they were added; the theme is site-owned, so no update could have added them.
+
+Merged the managed keys by hand: `web.mode` and `build.postbuild` into `site.config.js`, the preload into `web/index.html`, and the faces row plus a paragraph on where the file is declared into `docs/theme.md`. Deleted the staged copies. `update --check` now says `1.10.4 -> 1.10.4, up to date` and exits 0. Docs build carries `/backstruct/assets/fonts/inter-var-latin.woff2` in the head and the `@font-face`; the web build copies `dist/fonts/` and the CSS points at it. 279 tests, gates green.
