@@ -5,7 +5,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert')
-const { readFileSync, readdirSync, statSync } = require('node:fs')
+const { readFileSync, readdirSync, statSync, rmSync } = require('node:fs')
 const { join, dirname } = require('node:path')
 const { execFileSync } = require('node:child_process')
 
@@ -156,4 +156,20 @@ test('the web landing names every verb it can be asked about', () => {
   const home = read('web/src/pages/Home.jsx')
   const missing = verbs.filter((v) => !new RegExp(`\\['${v}'|\\b${v}\\b`).test(home))
   assert.deepEqual(missing, [], `verbs the landing never mentions: ${missing.join(', ')}`)
+})
+
+test('the /back page is what the registry renders today', () => {
+  // `docs/back.md` and `back/index.md` are published and generated, and nothing
+  // else re-reads them: an entry added to `back.json` left the public page
+  // describing an older registry, and `coreforge sync` does not know the file.
+  const out = join(ROOT, 'tests', '.page-check.md')
+  try {
+    execFileSync(process.execPath, [join(ROOT, 'bin', 'backstruct.mjs'), 'page', '--md', out], { cwd: ROOT, encoding: 'utf8' })
+    const rendered = readFileSync(out, 'utf8')
+    // `--md` writes the Jekyll frontmatter and the default target does not, so the
+    // two published surfaces are one render and one render with a head.
+    const body = rendered.replace(/^---\n[\s\S]*?\n---\n\n/, '')
+    assert.equal(read('docs/back.md'), rendered, 'docs/back.md is stale - run npm run page')
+    assert.equal(read('back/index.md'), body, 'back/index.md is stale - run npm run page')
+  } finally { rmSync(out, { force: true }) }
 })

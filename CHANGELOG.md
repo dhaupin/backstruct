@@ -6,14 +6,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
-### Fixed
-
-- **A record with no id printed `undefined` as its reason.** `JSON.stringify(undefined)` is `undefined`, so `id undefined must match [a-z][a-z0-9-]{2,40}` was the message for an entry or tombstone that had no id at all. Both now say so: `no id - an entry with no id cannot be annotated, traced or retired`, and for a tombstone, `no id - a tombstone with no id records that something died, not what`.
-- **A code claim inside the tool's cache said "no annotation here" about a file that had one.** The scan refuses `.backstruct/` (it holds materialized fixtures, which are history), and the "the scan does not enter it" guard named `node_modules/` and `.git/` only - so a claim on a fixture read as a missing annotation. The guard names the third directory now, and `docs/registry.md` and the what page say a code location inside one of the three is reported as unread.
-- **`--dir` was validated only when a fixture needed a receipt.** `check --dir /tmp/out` on a tree with no declared fixtures accepted a value `fixtures` refused, and the next fixture would have refused it. The value is checked when it is parsed.
-- **`release` called a heading dated `2026-13-01` dated, and a post with no text an announcement.** The heading's date is checked against the calendar, and a post that is frontmatter and nothing else is a finding: the file existed, so the version was called announced with nothing in it.
-- **`plan` hid the date behind a decision.** A row that was not due yet and carried a `decision` printed only its other blockers, so `proof still runs` read as the one thing in the way - and deleting the proof would not have made it retirable. It says `not due until 2.0.0 - the decision on the record allows an early death` now.
-
 ## [1.0.3] - 2026-12-20
 
 ### Added
@@ -59,6 +51,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 - **`"scan": []` was a clean run over a tree nobody looked at.** A missing `scan` is refused ("without rules the tool is blind"), and an empty list was read as a registry with nothing to search: `check` returned PASS, exit 0, over a tree carrying annotations it never read. It is the same refusal now, naming the reason and what to do.
 - **A tree with no readable version passed.** `check` took the `0.0.0` fallback at face value, so every `until` compared as "not yet" and a tree at 5.0.0 with a `package.json` that names no version (or names `banana`) came back green with no deadline judged. It is now a `back-dates` finding at `package.json`; `--version` supplies one, and a `date` project needs none. `plan`, `evidence` and `drift` already refused to invent a version - `check` was the exception, and the demo and every test fixture now name theirs.
 - **`verify` re-judged a bundle at the wrong version.** The second run passed the bundle's date but not its version, so a bundle cut at `--version 2.0.0` on a tree whose manifest says `1.0.0` was re-judged at `1.0.0`, found less, and the difference was reported as the bundle's fault. The rerun now carries `--version <the bundle's own>`, and both the success line and any divergence name the tool version that cut the bundle when it differs from this one.
+
+### Fixed
+
+- **A record with no id printed `undefined` as its reason.** `JSON.stringify(undefined)` is `undefined`, so `id undefined must match [a-z][a-z0-9-]{2,40}` was the message for an entry or tombstone that had no id at all. Both now say so: `no id - an entry with no id cannot be annotated, traced or retired`, and for a tombstone, `no id - a tombstone with no id records that something died, not what`.
+- **A code claim inside the tool's cache said "no annotation here" about a file that had one.** The scan refuses `.backstruct/` (it holds materialized fixtures, which are history), and the "the scan does not enter it" guard named `node_modules/` and `.git/` only - so a claim on a fixture read as a missing annotation. The guard names the third directory now, and `docs/registry.md` and the what page say a code location inside one of the three is reported as unread.
+- **`--dir` was validated only when a fixture needed a receipt.** `check --dir /tmp/out` on a tree with no declared fixtures accepted a value `fixtures` refused, and the next fixture would have refused it. The value is checked when it is parsed.
+- **`release` called a heading dated `2026-13-01` dated, and a post with no text an announcement.** The heading's date is checked against the calendar, and a post that is frontmatter and nothing else is a finding: the file existed, so the version was called announced with nothing in it.
+- **`plan` hid the date behind a decision.** A row that was not due yet and carried a `decision` printed only its other blockers, so `proof still runs` read as the one thing in the way - and deleting the proof would not have made it retirable. It says `not due until 2.0.0 - the decision on the record allows an early death` now.
 
 ## [1.0.2] - 2026-12-20
 

@@ -497,3 +497,18 @@ test('a trailing globstar still names a file, and one globstar is any depth', ()
   const shallow = gates(repo({ scan: [{ glob: 'lib/*.mjs', comment: '//' }], entries: [entry()] }, nested))
   assert.match(JSON.stringify(shallow), /matched no file/)
 })
+
+test('a shim or an artifact that names a replacement fails back-target', () => {
+  // The kind table in the docs says both carry `null`: a shim is the translation
+  // and an artifact is the frozen thing, so neither is a pointer at a successor.
+  const shim = gates(repo({ entries: [entry({ kind: 'shim', what: 'translates --old', replace: '--new' })] }, tree))
+  assert.equal(shim.ok, false)
+  assert.match(shim.findings[0].msg, /a shim carries no replace - it is the translation itself/)
+  const artifact = gates(repo({ entries: [entry({ kind: 'artifact', what: 'fixtures/v1', replace: 'fixtures/v2' })] }, tree))
+  assert.equal(artifact.ok, false)
+  assert.match(artifact.findings[0].msg, /an artifact carries no replace - it is the frozen artifact itself/)
+  for (const kind of ['shim', 'artifact']) {
+    const nulled = gates(repo({ entries: [entry({ kind, what: kind === 'shim' ? 'translates --old' : 'fixtures/v1', replace: null })] }, tree))
+    assert.deepEqual(nulled, { ok: true, findings: [] }, kind)
+  }
+})

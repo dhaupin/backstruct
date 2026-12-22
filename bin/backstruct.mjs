@@ -747,6 +747,10 @@ function gates(reg) {
     if (e.kind === 'shim' && !(e.code || []).length) add('back-code', at, 'shim with no code - a translation with no file behind it is a promise nobody can read')
     // back-target
     if (e.kind === 'rename' && !e.replace) add('back-target', at, 'rename with no replace - nothing says where the path moved')
+    // SPEC section 2 says these two kinds carry no replacement: a shim is the
+    // translation and an artifact is the frozen thing, so a `replace` on either
+    // points new work at a name the kind does not promise to keep.
+    if ((e.kind === 'shim' || e.kind === 'artifact') && e.replace != null) add('back-target', at, `${e.kind === 'artifact' ? 'an artifact' : 'a shim'} carries no replace - it is ${e.kind === 'shim' ? 'the translation itself' : 'the frozen artifact itself'}, not a pointer at its successor`)
     if (e.replace) {
       const rep = String(e.replace).trim()
       if (rep === e.id) add('back-target', at, `replace "${e.replace}" names the entry itself - a replacement is something new work can use instead`)
