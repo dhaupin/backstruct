@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.0.1] - 2026-12-21
 
-The first patch, and every fix in it came from walking the tool's own surfaces instead of reading them. Eight runs came back clean without judging the tree, or wrote something the caller never named: a proof that was a link, a scan rule that reached no file, a plan printed over a registry the gates had just refused, a fixture spec that named a path on the machine, a JSON key stated twice, a page written outside the repo, a project name that rewrote the frontmatter, and a tilde fence read as a claim. Nothing in SPEC 1's grammar changes; what changes is that the loader and the gates refuse the shapes that let a claim go unread.
+The first patch, and every fix in it came from walking the tool's own surfaces instead of reading them. Ten runs came back clean without judging the tree, or wrote something the caller never named: a proof that was a link, a scan rule that reached no file, a plan printed over a registry the gates had just refused, a fixture spec that named a path on the machine, a JSON key stated twice, a page written outside the repo, a project name that rewrote the frontmatter, a tilde fence read as a claim, a flag the verb never took, and an empty value read as the default. Nothing in SPEC 1's grammar changes; what changes is that the loader and the gates refuse the shapes that let a claim go unread.
 
 ### Fixed
 
@@ -20,6 +20,8 @@ The first patch, and every fix in it came from walking the tool's own surfaces i
 - **`page --md ../back.md` wrote outside the tree and reported success.** The page that belongs to the repo landed beside it, the docs never updated, and nothing said so. `--md` and `--html` must resolve inside `--root`.
 - **A newline in `project` rewrote the page frontmatter.** The name is rendered into `docs/back.md`'s frontmatter, where `acme\n---\ntitle: pwned` closed the block and opened a key of its own. The loader refuses a control character in the project name.
 - **`~~~` fences were scanned as claims.** Only a backtick fence toggled the example state, so a docs page that taught the annotation with a tilde fence produced a `has no entry` finding, and a backtick block inside a tilde block closed the outer fence. Both spellings count now, and a fence is closed only by its own marker.
+- **An empty flag value read as the default.** `--root ""` - a shell variable that was never set - resolved to the working directory and judged a tree nobody named, at exit 0; `--approver ""` recorded no approver while the caller believed they had signed; `page --md ""` reported the page rendered and wrote no file. An empty value is now a usage error, spelled out: `--root needs a value, and "" is not one - an empty value is an unset variable, not a request`.
+- **A flag the verb does not take was a silent no-op.** The parser refused a flag the tool does not know (`--evidance`), but `check --state drift.json` printed PASS over a state it never compared, `plan --evidence out` wrote no bundle, and `trace --md out.md` rendered nothing. For a caller that reads the exit code, that is a green run that never judged what it was asked to judge. One table now says what each verb reads; a mismatch exits 2 naming the verb that does read it (`check does not take --state; drift reads it`). `--version` (the tree's version said out loud) and `--dir` (the fixture receipts `check` reads) stay shared.
 
 ### Changed
 

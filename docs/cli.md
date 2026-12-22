@@ -14,7 +14,7 @@ Every verb takes `--root <dir>` (default `.`) and `--json`. Exit codes are part 
 
 ## Refusals, and what a machine sees
 
-A flag takes its value as `--flag value` or `--flag=value`, the verb may sit anywhere among the flags, and a flag the tool does not know is a usage error rather than something to ignore: `--evidance out` exits 2 instead of quietly running `check` and reporting a clean tree nobody audited. A name that begins with `--` is a flag to the parser, so a registry whose old name is one goes after the separator: `backstruct trace -- --preset`.
+A flag takes its value as `--flag value` or `--flag=value`, an empty value is a usage error (`--root ""` is an unset variable, not a request - it used to resolve to the working directory and judge a tree nobody named), the verb may sit anywhere among the flags, and a flag the tool does not know is a usage error rather than something to ignore: `--evidance out` exits 2 instead of quietly running `check` and reporting a clean tree nobody audited. A name that begins with `--` is a flag to the parser, so a registry whose old name is one goes after the separator: `backstruct trace -- --preset`.
 
 With `--json`, a refusal is data on stdout and nothing on stderr:
 
@@ -75,7 +75,7 @@ Three verbs render or judge a surface. `page` is the only one that reads the reg
 
 ## The flags
 
-Every verb reads the same switch set. A flag a verb does not use is ignored, never guessed at.
+Every verb reads the shared flags: `--root`, `--registry`, `--version`, `--json`, and `--help`. A flag only one verb reads is refused by every other verb, by name, with the verb that does read it: `check --state drift.json` used to print PASS over a state it never compared, and now exits 2 saying `drift reads it`.
 
 | flag | verb | what it changes |
 | --- | --- | --- |
