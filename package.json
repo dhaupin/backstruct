@@ -1,6 +1,6 @@
 {
   "name": "backstruct",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "The rewind schema: a registry, a gate and a verb set for everything a project carries for compatibility's sake - with tombstones.",
   "type": "module",
   "bin": {

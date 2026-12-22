@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-20
+
 ### Added
 
 - **`verify <bundle>`.** `sha256sum -c SHA256SUMS` proves a bundle's bytes are the ones its manifest names. It cannot prove the report is what the tool says about the tree: a `report.json` edited to `ok: true` with its digests recomputed passes every hash check ever written, and so does a bundle whose finding was deleted before the sums were cut. `verify` judges the three things a digest cannot - the bundle's own arithmetic (digests, manifest against `SHA256SUMS`, manifest against report, `ok` against `findings[]`, every finding's `{gate, where, msg}` shape), its subject (the registry and receipt it copied must still be the tree's, or the honest answer is `bundle-drift`), and a second run (`check --today <the bundle's own day>` in a fresh process, compared finding for finding). It says *reproduced*, never *authentic*.
