@@ -41,6 +41,27 @@ test('every finding code is documented, and the gates page names the whole set',
   assert.deepEqual(absent, [], `codes the gates page does not name: ${absent.join(', ')}`)
 })
 
+test('the tagline counts the gates and the verbs it has', () => {
+  // "seven gates, eight verbs" was true before `verify` landed and stayed on the
+  // landing page and the README: a count nobody computed.
+  const words = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
+  const gateCount = codes.filter((c) => c.startsWith('back-')).length
+  const num = (w) => words[w] ?? (/^\d+$/.test(w) ? Number(w) : null)
+  const claims = [...prose.matchAll(/(\w+) gates, (\w+) verbs/g), ...read('README.md').matchAll(/(\w+) gates, (\w+) verbs/g)]
+    .filter(([, g, v]) => num(g) !== null && num(v) !== null)
+  assert.ok(claims.length >= 2, `found ${claims.length} taglines to check`)
+  for (const [whole, g, v] of claims) {
+    assert.equal(num(g), gateCount, `${JSON.stringify(whole)}: the tool runs ${gateCount} gates`)
+    assert.equal(num(v), verbs.length, `${JSON.stringify(whole)}: the help lists ${verbs.length} verbs`)
+  }
+  // The landing states the same two numbers as chips.
+  const word = (n) => Object.keys(words).find((w) => words[w] === n)
+  const home = read('web/src/pages/Home.jsx')
+  for (const [n, thing] of [[gateCount, 'gates'], [verbs.length, 'verbs']]) {
+    assert.match(home, new RegExp(`>${word(n)} ${thing}<`), `the landing says "${word(n)} ${thing}", the tool has ${n}`)
+  }
+})
+
 test('every command the docs show is one the CLI parses', () => {
   // The docs carry commands as the reader will type them, and nothing ran them:
   // a typo'd flag and a bundle written into the tool's own cache both shipped.

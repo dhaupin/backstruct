@@ -505,3 +505,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - Every metacharacter is escaped now (`[.*+?^${}()|[\]\\]`), for both the dotted and the dash-spelled form.
 - Test: a build-metadata version with its post passes, and renaming the post to `+build.70` (a different version) is still "no post".
 - Checked adjacent interpolation: the id in the annotation regex (`BACKSTRUCT:\s*<id>(?![a-z0-9-])`) is safe because `ID_RE` is `[a-z][a-z0-9-]{2,40}` - no metacharacters can reach it.
+
+## Round 22: a count nobody computed
+
+- "seven gates, eight verbs" was the tagline in `README.md`, `docs/what.md`, and the tool's header comment. The tool lists **nine** verbs (`verify` landed after the count was written); the landing page already said "nine verbs", so the prose and the landing disagreed and nothing compared them.
+- Corrected the tagline in both, the README's "five registry verbs and three surface verbs" (which also omitted `verify`), and the header comment.
+- New gate: `content.test.cjs` counts the `back-*` gate codes (7) and the verbs in `--help` (9), then checks every "<n> gates, <n> verbs" tagline in `docs/` and `README.md` and the landing's chips. Proved it fails by restoring "eight verbs": `"seven gates, eight verbs": the help lists 9 verbs`.

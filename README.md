@@ -1,6 +1,6 @@
 # backstruct
 
-**The rewind schema.** One registry, one annotation form, seven gates, eight verbs - for everything a project carries for compatibility's sake: aliases, renames, moved config keys, shims, data migrations, retired surfaces and URLs, and the frozen artifacts that keep the old shapes runnable.
+**The rewind schema.** One registry, one annotation form, seven gates, nine verbs - for everything a project carries for compatibility's sake: aliases, renames, moved config keys, shims, data migrations, retired surfaces and URLs, and the frozen artifacts that keep the old shapes runnable.
 
 The point is not to keep legacy alive. It is to make legacy **findable, provable and finite**: every entry names its replacement (or records that there is none), a proof, and the date it dies. A passed date fails the build; moving that date later needs a recorded decision.
 
@@ -63,7 +63,7 @@ Retirement leaves a **tombstone** at the site of the removal - a registry record
 
 Traceability is files, not a service: entries are records, `fixtures` writes run receipts, `retire` appends to an append-only history, `check --evidence <dir>` writes an audit bundle with sha256 digests, and a release that retires something names it in the changelog. That is the ISO/enterprise half, and it needs no database - see SPEC 1 section 7.
 
-Status: **implemented, v1.0.0.** `bin/backstruct.mjs` - one file, no dependencies - runs the seven gates, `plan`, `trace`, `fixtures`, `retire` (which writes a tombstone), `page` (which generates the human `/back` surface), `check --evidence` (which writes an offline-verifiable audit bundle), and the two receipt verbs, `drift` and `release` - five registry verbs and three surface verbs. The SPEC is the contract; the code is the proof that the contract is executable. The repo also ships a [tresridge](https://github.com/dhaupin/tresridge) pack, `packs/public/backstruct-relations`, which lints the cross-record law `check` does not run (one proof standing for two claims, a decision closing two tombstones); it is a CI lane and a devDependency, not part of the published tool, which still installs with nothing.
+Status: **implemented, v1.0.0.** `bin/backstruct.mjs` - one file, no dependencies - runs the seven gates, `plan`, `trace`, `fixtures`, `retire` (which writes a tombstone), `page` (which generates the human `/back` surface), `check --evidence` (which writes an offline-verifiable audit bundle), the two receipt verbs `drift` and `release`, and `verify` (which re-judges a bundle offline) - five registry verbs, three surface verbs, and one that audits the record. The SPEC is the contract; the code is the proof that the contract is executable. The repo also ships a [tresridge](https://github.com/dhaupin/tresridge) pack, `packs/public/backstruct-relations`, which lints the cross-record law `check` does not run (one proof standing for two claims, a decision closing two tombstones); it is a CI lane and a devDependency, not part of the published tool, which still installs with nothing.
 
 ```bash
 node bin/backstruct.mjs check --root /path/to/project --registry /path/to/back.json --version 1.9.0

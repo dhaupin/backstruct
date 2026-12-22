@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // backstruct - the rewind schema (SPEC 1). One registry, one annotation form,
-// seven gates, five registry verbs, and three surface verbs (page, drift, release). No
-// dependencies: the whole tool is this file plus node:fs. See SPEC.md.
+// seven gates, five registry verbs, three surface verbs (page, drift, release),
+// and verify, which re-judges a bundle. No dependencies: the whole tool is this
+// file plus node:fs. See SPEC.md.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync, readlinkSync } from 'node:fs'
 import { join, resolve, dirname, relative, sep, isAbsolute } from 'node:path'
 import { spawnSync } from 'node:child_process'
