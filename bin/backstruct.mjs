@@ -1522,7 +1522,11 @@ function release() {
     // `includes('v0.2.1')` would also match a post for v0.2.10, so the version
     // is matched as a whole token - and v0.9.0 must not be satisfied by a post
     // named for v0.9.0-rc.1, which is a different version.
-    const token = new RegExp(`v(?:${version.replace(/\./g, '\\.')}|${version.replace(/\./g, '-')})(?![0-9])(?!-(?=[0-9A-Za-z]))`)
+    // Every metacharacter is escaped, not just the dots: a build-metadata
+    // version is `1.0.0+build.7`, and `+` as a quantifier made the post for it
+    // unfindable - "no post" for a post that was there.
+    const escRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const token = new RegExp(`v(?:${escRx(version)}|${escRx(version.replace(/\./g, '-'))})(?![0-9])(?!-(?=[0-9A-Za-z]))`)
     let hit = null
     try { hit = readdirSync(resolve(ROOT, discRel)).find((f) => token.test(f)) } catch { /* no dir */ }
     if (!hit) add('release-post', discRel, `no post for v${version} - every version gets an announcement`)

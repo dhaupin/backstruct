@@ -87,6 +87,17 @@ test('a post for another version is not this version\'s announcement', () => {
   assert.match(out.findings[0].msg, /1\.10\.0-rc\.1/)
 })
 
+test('a build-metadata version finds its post, and its neighbour is still another version', () => {
+  // `+` was interpolated as a regex quantifier, so `v1.0.0+build.7` matched
+  // nothing and a post that was there read as "no post".
+  const root = repo({ version: '1.0.0+build.7' })
+  assert.deepEqual(gates(root), { ok: true, findings: [] })
+  // The guards still separate a neighbour that begins with this version.
+  const post = path.join(root, 'docs', 'discussions', '2026-12-19-v1.0.0+build.7.md')
+  fs.renameSync(post, path.join(root, 'docs', 'discussions', '2026-12-19-v1.0.0+build.70.md'))
+  assert.match(JSON.stringify(gates(root)), /no post for v1\.0\.0\+build\.7/)
+})
+
 test('a manifest with no version is not a release that passed', () => {
   const root = repo({ version: undefined, changelog: '# Changelog\n\n## [1.0.0] - 2026-12-19\n' })
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 't' }))

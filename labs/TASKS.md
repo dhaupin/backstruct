@@ -498,3 +498,10 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `page --html package.json` printed `wrote package.json` and replaced the version manifest with the HTML page. The registry was guarded, the manifest was not - and it is the file `projectVersionKnown` reads for every `until` comparison, so the next `check` reds with "no version" that the tool itself caused.
 - `guard` now refuses the manifest by canonical path, next to the registry: "package.json is the version manifest - the gates read the tree's version from it, so a generated page cannot overwrite it". Test asserts exit 2 and the bytes unchanged.
 - Probed clean this round: HTML escaping of every cell (a `<script>` in `what` is escaped), the markdown table's `|` and newline handling (`\|`, one line), and `!glob` negation (refused by name, and not documented as a feature).
+
+## Round 21: the post that was there
+
+- `release` builds the announcement's filename token from the version with only the dots escaped: `1.0.0+build.7` -> `1\.0\.0+build\.7`, where `+` is a quantifier. The post `announcing-v1.0.0+build.7.md` was in the directory and `release` reported "no post for v1.0.0+build.7".
+- Every metacharacter is escaped now (`[.*+?^${}()|[\]\\]`), for both the dotted and the dash-spelled form.
+- Test: a build-metadata version with its post passes, and renaming the post to `+build.70` (a different version) is still "no post".
+- Checked adjacent interpolation: the id in the annotation regex (`BACKSTRUCT:\s*<id>(?![a-z0-9-])`) is safe because `ID_RE` is `[a-z][a-z0-9-]{2,40}` - no metacharacters can reach it.
