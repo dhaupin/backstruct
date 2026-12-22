@@ -41,6 +41,17 @@ test('every finding code is documented, and the gates page names the whole set',
   assert.deepEqual(absent, [], `codes the gates page does not name: ${absent.join(', ')}`)
 })
 
+test('a shape the docs quote is the shape the code enforces', () => {
+  // docs/registry.md and docs/what.md quote the id rule as `^[a-z][a-z0-9-]{2,40}$`.
+  // The prose could say {2,30} while the loader accepted forty characters, and every
+  // test passed: a reader who trusted the page would rename an id the tool allows.
+  const quoted = new Set([...prose.matchAll(/`(\^[^`]*\$)`/g)].map((m) => m[1]))
+  assert.ok(quoted.size >= 1, 'no regex shape found in the docs - the parser read nothing')
+  const enforced = new Set([...source.matchAll(/\/(\^[^/\n]*\$)\//g)].map((m) => m[1]))
+  const unenforced = [...quoted].filter((q) => !enforced.has(q))
+  assert.deepEqual(unenforced, [], `the docs quote shapes the code does not enforce: ${unenforced.join(', ')}`)
+})
+
 test('the tagline counts the gates and the verbs it has', () => {
   // "seven gates, eight verbs" was true before `verify` landed and stayed on the
   // landing page and the README: a count nobody computed.
