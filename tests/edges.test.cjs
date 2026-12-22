@@ -688,6 +688,24 @@ test('a registry that names no untilScheme is refused, not read as semver', () =
   assert.match(r.stderr, /no untilScheme - the registry has to say whether its dates are semver or calendar dates/)
 })
 
+test('a registry whose scan names no rule is refused, not read as a clean tree', () => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 't', version: '1.0.0' }))
+  fs.writeFileSync(path.join(root, 'a.js'), '// nothing to declare\n')
+  const registry = (scan) => JSON.stringify({ spec: 1, project: 't', untilScheme: 'semver', scan, entries: [], tombstones: [] })
+  fs.writeFileSync(path.join(root, 'back.json'), registry([]))
+  const r = raw('check', '--root', root)
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stderr, /scan is empty - a registry with no rule reads no file/)
+  assert.match(r.stderr, /every annotation in the tree is invisible/)
+  assert.match(r.stderr, /name at least one glob/)
+  // The same registry with one rule is a clean run, so the refusal is about the
+  // empty list and not about the shape it is written in.
+  fs.writeFileSync(path.join(root, 'back.json'), registry([{ glob: '**/*.js', comment: '//' }]))
+  const ok = raw('check', '--root', root)
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr)
+})
+
 test('plan does not call a missing version an early death', () => {
   const root = repo({ entries: [entry()] })
   fs.rmSync(path.join(root, 'package.json'))

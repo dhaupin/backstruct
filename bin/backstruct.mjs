@@ -297,6 +297,10 @@ function shape(reg) {
     const skipped = glob.split('/').find((s2) => s2 === 'node_modules' || s2 === '.git' || s2 === '.backstruct')
     if (skipped) bad(`scan[${i}] glob "${glob}" names ${skipped}, which the scan never enters - a rule that matches nothing is a scan that never happens`)
   })
+  // A missing `scan` is refused; an empty one was read as a registry with nothing
+  // to look at. The reasoning is the same for both, and it is the reason a rule
+  // that matches no file is a finding: a run that reads no file is clean.
+  if (!reg.scan.length) bad('scan is empty - a registry with no rule reads no file, so every annotation in the tree is invisible and the run is clean for the same reason a missing scan is; name at least one glob')
   const seen = new Set()
   reg.entries.forEach((e, i) => {
     if (!e || typeof e !== 'object' || Array.isArray(e)) bad(`entries[${i}] is not an object`)
