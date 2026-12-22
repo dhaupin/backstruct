@@ -357,3 +357,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `plan`, `evidence` and `drift` already used `projectVersionKnown()` and refused to invent a version - `check` was the exception. It now reports `back-dates: package.json: no readable version`, or names the version it cannot read. `--version` is the way out; a `date` project needs no version at all.
 - The battery was passing partly because of the hole: 19 tests built trees with no `package.json` and got the fallback. Every fixture builder and `examples/demo` now names a version, and the demo README says why.
 - Mutation-checked: with both branches disabled, the two new gates tests fail; restored, 238 pass.
+
+## Session: verify judged the bundle at the wrong version
+
+- `verify`'s second run passed `--today <the bundle's date>` and nothing else, so a bundle cut at `--version 2.0.0` was re-judged at the manifest's `1.0.0`: fewer findings, and the difference landed on the bundle as `bundle-rerun`. The rerun now passes the version the report records.
+- A bundle cut by another tool version still verifies; the success line and any divergence now name the cutting version, so a grammar that moved is not mistaken for a bundle that lied.
+- Mutation-checked: with the `--version` line removed, the new test fails; restored, 239 pass.

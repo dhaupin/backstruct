@@ -1304,6 +1304,10 @@ function verify() {
         }
         // A second run, in a fresh process, dated to the bundle's own day.
         const args = [fileURLToPath(import.meta.url), 'check', '--root', ROOT, '--json', '--today', report.at]
+        // The bundle was judged at the version it records. Re-running at whatever
+        // package.json says today compares two different questions, and the
+        // difference lands on the bundle as if it had lied.
+        if (typeof report.version === 'string' && report.version) args.push('--version', report.version)
         if (has('--dir')) args.push('--dir', flag('--dir'))
         const second = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' })
         let rerun = null
@@ -1315,7 +1319,8 @@ function verify() {
             const a = report.findings ?? []
             const b = rerun.findings ?? []
             const first = a.find((f, i) => JSON.stringify(f) !== JSON.stringify(b[i]))
-            add('bundle-rerun', 'report.json', `the second run found ${b.length} finding(s), the bundle records ${a.length}${first ? `; first divergence: ${first.gate} ${first.where} ${first.msg}` : ''}`)
+            const cutBy = manifest?.tool?.version && manifest.tool.version !== TOOL_VERSION ? ` (the bundle was cut by backstruct ${manifest.tool.version}, this is ${TOOL_VERSION} - a grammar that moved is a difference that is not the bundle's fault)` : ''
+            add('bundle-rerun', 'report.json', `the second run found ${b.length} finding(s), the bundle records ${a.length}${first ? `; first divergence: ${first.gate} ${first.where} ${first.msg}` : ''}${cutBy}`)
           }
           if (rerun.ok !== report.ok) add('bundle-rerun', 'report.json', `the second run says ok=${JSON.stringify(rerun.ok)}, the bundle says ok=${JSON.stringify(report.ok)}`)
         }
@@ -1329,7 +1334,8 @@ function verify() {
   }
   if (!findings.length) {
     const counts = report?.findings?.length ?? 0
-    console.log(`backstruct verify: ${relOf(dir)} - ${listed.size} file(s), digests agree, report reproduced (${counts} finding(s), dated ${report.at})`)
+    const cutBy = manifest?.tool?.version && manifest.tool.version !== TOOL_VERSION ? `; cut by backstruct ${manifest.tool.version}, re-judged by ${TOOL_VERSION}` : ''
+    console.log(`backstruct verify: ${relOf(dir)} - ${listed.size} file(s), digests agree, report reproduced (${counts} finding(s), dated ${report.at}${cutBy})`)
     process.exit(0)
   }
   for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)

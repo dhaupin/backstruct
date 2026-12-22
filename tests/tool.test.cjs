@@ -274,6 +274,19 @@ test('verify: a bundle that audits a failing tree reproduces its findings', () =
   assert.match(v.out, /report reproduced \(1 finding\(s\)/)
 })
 
+test('verify: the second run is judged at the version the bundle records', () => {
+  // The bundle was cut at 2.0.0, where the entry is due. package.json says
+  // 1.0.0, so a second run at the manifest's version finds nothing and the
+  // difference lands on the bundle as if it had lied.
+  const dir = tree([alias()])
+  const cut = run(dir, ['check', '--version', '2.0.0', '--evidence', 'out/audit'])
+  assert.equal(cut.code, 1, cut.both)
+  assert.match(cut.both, /until 2\.0\.0 passed \(at 2\.0\.0\)/)
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 0, v.both)
+  assert.match(v.out, /report reproduced \(1 finding\(s\)/)
+})
+
 test('verify: a tree that moved under a fixed registry is not reproduced', () => {
   const dir = tree([alias()])
   assert.equal(bundle(dir).code, 0)
