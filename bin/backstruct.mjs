@@ -252,7 +252,10 @@ function shape(reg) {
     const prefix = where ? `${where}: ` : ''
     for (const k of Object.keys(obj)) {
       if (allowed.includes(k)) continue
-      if (belongs[k]) bad(`${prefix}${k} ${belongs[k]}`)
+      // `Object.hasOwn`: a field named `toString` or `__proto__` found the
+      // inherited member and was reported as `toString function toString() {
+      // [native code] }` - refused, but in a message that named nothing.
+      if (Object.hasOwn(belongs, k)) bad(`${prefix}${k} ${belongs[k]}`)
       const hint = nearest(k, allowed)
       bad(`${prefix}unknown field "${k}"${hint ? ` - did you mean "${hint}"?` : ''} - the fields are the ones in SPEC 1 section 2 and https://docs.creadev.org/backstruct/registry/`)
     }
@@ -663,7 +666,7 @@ function gates(reg) {
     const receipt = (e.fixtures || []).length ? fixtureReceipt() : { fixtures: {} }
     for (const f of e.fixtures || []) {
       const key = `${e.id}:${f.registry}:${f.spec}`
-      const rec = receipt.fixtures[key]
+      const rec = Object.hasOwn(receipt.fixtures, key) ? receipt.fixtures[key] : undefined
       if (!rec && !['npm', 'pypi'].includes(f.registry)) { add('back-proof', at, `${f.registry} is not a registry this tool knows (npm, pypi) - no fixture can be materialized for it`); continue }
       if (!rec) { add('back-proof', at, `no receipt for ${f.registry}:${f.spec} - run \`backstruct fixtures\``); continue }
       const abs = join(ROOT, rec.file)
