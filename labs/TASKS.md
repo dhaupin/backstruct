@@ -693,3 +693,9 @@ The changelog entry for this landed under `[Unreleased]` and CI refused it: `rel
 
 `content.test.cjs` reads `tests/` and refuses a file the glob does not match (with a `test-reach: allow` header for a deliberate non-suite), and refuses a `test` script that stopped running the glob it reads. Proven by mutation: `tests/orphan-probe.mjs` fails the check, 285 pass with it removed.
 
+## Round 42 - the --json examples were prose
+
+`docs/gates.md` publishes the `check` report shape and `docs/cli.md` publishes the refusal shape; nothing read either. `"msg"` -> `"message"` in the gates page passed all 285 tests, and a finding attributed to a gate the tool cannot emit passed too.
+
+`content.test.cjs` builds a scratch registry in a temp directory and runs this build against it: one `check` report, a usage refusal (exit 2), and a tree-caused refusal (exit 1, `retire` with a live proof). Every fenced JSON block in `docs/` that claims one of those shapes is held to the real one - key paths at every depth, `error.code` equal to an exit this build returns, and every gate named in the snippet one the tool can emit. Four mutations, four refusals; the honest tree is 286 pass.
+
