@@ -12,6 +12,10 @@ Every verb takes `--root <dir>` (default `.`) and `--json`. Exit codes are part 
 
 `backstruct --help` prints the verbs and flags, one line each, and exits 0 without reading anything.
 
+## Where the version comes from
+
+`--version <v>` if the call passes one, else `version` in `<root>/package.json`, else none. A tree that names no version reads as `0.0.0` internally, which is how every `until` stays in the future - `check` stays green because dueness is not its question, and `plan` says `not due - the tree names no version to compare` rather than inventing a date. That is a reading, not a gap, but it is worth knowing before you point `check` at a tree with no manifest: nothing in that run can tell you a deadline has passed.
+
 ## Refusals, and what a machine sees
 
 A flag takes its value as `--flag value` or `--flag=value`, an empty value is a usage error (`--root ""` is an unset variable, not a request - it used to resolve to the working directory and judge a tree nobody named), the verb may sit anywhere among the flags, and a flag the tool does not know is a usage error rather than something to ignore: `--evidance out` exits 2 instead of quietly running `check` and reporting a clean tree nobody audited. A name that begins with `--` is a flag to the parser, so a registry whose old name is one goes after the separator: `backstruct trace -- --preset`.
