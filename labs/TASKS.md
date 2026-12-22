@@ -511,3 +511,10 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - "seven gates, eight verbs" was the tagline in `README.md`, `docs/what.md`, and the tool's header comment. The tool lists **nine** verbs (`verify` landed after the count was written); the landing page already said "nine verbs", so the prose and the landing disagreed and nothing compared them.
 - Corrected the tagline in both, the README's "five registry verbs and three surface verbs" (which also omitted `verify`), and the header comment.
 - New gate: `content.test.cjs` counts the `back-*` gate codes (7) and the verbs in `--help` (9), then checks every "<n> gates, <n> verbs" tagline in `docs/` and `README.md` and the landing's chips. Proved it fails by restoring "eight verbs": `"seven gates, eight verbs": the help lists 9 verbs`.
+
+## Round 23: the lanes npm test did not run
+
+- `npm test` was `node --test tests/*.test.cjs`. The two pack lanes (`packs/.../test/fixtures/run.mjs` armed coverage and `npm run lint:relations`) ran only in the CI workflow, so a local green suite - and `prepublishOnly`, which runs `npm test` - said nothing about the pack this repo ships. Both are in the `test` script now: 263 tests, 5 armed cases, 0 violations.
+- New gate: the pack lanes in `.github/workflows/test.yml` are resolved (a named script becomes its command) and must appear in `npm test`. Proved by reverting the script: `CI runs "node packs/public/backstruct-relations/test/fixtures/run.mjs", npm test does not`.
+- README "Status: implemented, v1.0.0" was three patch versions behind the manifest (1.0.3). Corrected, and a test now compares the status line with `package.json`.
+- The tool judges its own tree clean: `backstruct check` PASS, `backstruct release` "1.0.3 has a dated changelog entry and an announcement".

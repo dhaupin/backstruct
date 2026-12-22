@@ -37,7 +37,7 @@
   },
   "author": "dhaupin",
   "scripts": {
-    "test": "node --test tests/*.test.cjs",
+    "test": "node --test tests/*.test.cjs && node packs/public/backstruct-relations/test/fixtures/run.mjs && node packs/public/backstruct-relations/lint.mjs",
     "check": "node bin/backstruct.mjs check",
     "gates": "coreforge check",
     "sync": "coreforge sync",

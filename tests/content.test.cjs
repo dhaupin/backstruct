@@ -88,6 +88,31 @@ test('every command the docs show is one the CLI parses', () => {
   assert.deepEqual(problems, [])
 })
 
+test('every pack lane CI runs is one npm test runs', () => {
+  // `npm test` was `node --test tests/*.test.cjs`: the pack that ships in this
+  // repo was linted by a CI step and by nothing a developer runs, so a green
+  // local suite said nothing about it.
+  const ci = read('.github/workflows/test.yml')
+  const scripts = JSON.parse(read('package.json')).scripts
+  const lanes = [...ci.matchAll(/^\s*run: (.+)$/gm)].map((m) => m[1].trim())
+    .filter((cmd) => cmd.includes('packs/public/backstruct-relations') || cmd === 'npm run lint:relations')
+    // A named script is its command: the lane is the code it runs.
+    .map((cmd) => cmd.replace(/^npm run (\S+)$/, (_, name) => scripts[name]))
+  assert.ok(lanes.length >= 2, `found ${lanes.length} pack lanes in CI`)
+  for (const lane of lanes) {
+    assert.ok(scripts.test.includes(lane), `CI runs ${JSON.stringify(lane)}, npm test does not: ${JSON.stringify(scripts.test)}`)
+  }
+})
+
+test('the README status names the version the manifest has', () => {
+  // A release bumps the manifest; the status line kept the version it shipped
+  // with, so the README announced a release three patch versions behind.
+  const at = JSON.parse(read('package.json')).version
+  const claim = /Status: \*\*implemented, v(\d+\.\d+\.\d+)\.\*\*/.exec(read('README.md'))
+  assert.ok(claim, 'the README has no status line to check')
+  assert.equal(claim[1], at, `the README says v${claim[1]}, package.json says ${at}`)
+})
+
 test('every docs page is reachable from the nav', () => {
   const nav = read('docs/_data/nav.yml')
   const orphans = docs
