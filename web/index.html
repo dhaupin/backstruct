@@ -30,6 +30,10 @@
   <meta name="robots"      content="index, follow, max-image-preview:large" />
   <link rel="canonical"    href="https://your-site.example.com/" />
 
+  <!-- The face ships in public/fonts (Inter Variable, SIL OFL). It is above
+       the fold on every page, so preload it; a site with its own face
+       replaces this pair with its own. -->
+  <link rel="preload" href="%BASE_URL%fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Favicons and identity files ship from public/. -->
   <link rel="icon" type="image/svg+xml" href="%BASE_URL%icon.svg" />
   <link rel="icon" type="image/png" href="%BASE_URL%favicon-32.png" sizes="32x32" />
