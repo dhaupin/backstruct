@@ -589,3 +589,14 @@ No new defect. Written down because "nothing found" is only worth saying if the 
 The false alarm is worth recording: I "found" a silent pass in the fixture receipt gate by appending a byte to `.backstruct/fixtures/*.tgz`, but the glob matched nothing - the artifact lives one directory deeper, named in the receipt - so the tamper never happened and `check` was right to pass. The probe has to prove the mutation landed before it reads the verdict.
 
 Also checked and left alone: `coreforge update --check` reports `1.10.3 -> 1.10.3` with `docs/connectors.md`, `docs/release-lanes.md`, `docs/theme.md` as conflicts. That is the documented behaviour for a modified shell file, not drift: this site's copies drop the template's `version:` frontmatter (no page here states one, and the frontmatter gate treats it as optional) and `release-lanes.md` carries the site's own "five places one number lives" section.
+
+## Round 32 - the argument shapes, and the docs build
+
+Probed the surface the type-fuzz cannot reach - the arguments and the filesystem - and every one came back named:
+
+- `--root back.json` (a file) and `--registry src` (a directory) are refused with what they are, not EISDIR;
+- `trace '.*'` says nobody wrote it down rather than matching everything - the search is exact, as the docs claim;
+- `--evidence proof.mjs` (a file) and `--evidence /outside/the/tree` are refused, the second because a bundle is written into the repo it audits;
+- `drift --state` against a state doc with a UTF-8 BOM and one with CRLF line endings reads the same `commit:` as the plain copy: the version leg still refuses, so neither encoding hides the commit line.
+
+The docs build for real in this environment (`bundle install`, then `npm run docs`): 30 pages, no leftover Liquid, and every internal `/backstruct/...` link resolves. The only `pages.dev` string left in the output is the discussion post that describes the old value, which is prose about history, not a stale URL. The unit suite is 223 tests, all passing, and the tree still reports 47 gates with 2 skipped.
