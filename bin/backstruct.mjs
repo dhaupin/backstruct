@@ -691,9 +691,15 @@ function gates(reg) {
       const p = e.proof.split('#')[0]
       const abs = join(ROOT, p)
       const isDir = existsSync(abs) && statSync(abs).isDirectory()
+      // A proof that is the registry is the claim citing itself: the file exists
+      // as long as the entry does, so the run is green and nothing was exercised.
+      // Same reasoning as `replace` naming the entry itself, and it catches the
+      // symlink that points at the registry as well as the path that spells it.
+      const sameFile = (a, b) => { try { return realpathSync(a) === realpathSync(b) } catch { return resolve(a) === resolve(b) } }
       // A proof is a path the tree carries (the loader refuses a URL), so the
       // only question here is whether it is still there.
-      if (!existsSync(abs) && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} not found`)
+      if (sameFile(abs, REGISTRY)) add('back-proof', at, `proof ${p} is the registry itself - a claim cannot be its own evidence; name the test that exercises the old shape`)
+      else if (!existsSync(abs) && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} not found`)
       else if (isDir && !existsSync(join(abs, 'index.md'))) add('back-proof', at, `proof ${p} is a directory with no index.md - a proof is something you can run or read, not a folder`)
     }
     // back-proof, receipts: a declared fixture must have a receipt, and the receipt must match the bytes

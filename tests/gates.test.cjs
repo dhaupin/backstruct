@@ -238,6 +238,24 @@ test('a directory is not a proof unless it carries a page', () => {
   assert.equal(run(root, 'check').status, 0)
 })
 
+test('a proof that is the registry is refused, by path and through a link', () => {
+  // A proof is evidence the entry does not supply itself. `back.json` exists as
+  // long as the entry does, so naming it made every such entry green while
+  // nothing was exercised.
+  const root = repo({ entries: [entry({ proof: 'back.json' })] }, tree)
+  const literal = run(root, 'check')
+  assert.equal(literal.status, 1)
+  assert.match(literal.stdout, /proof back\.json is the registry itself - a claim cannot be its own evidence/)
+  // A link to the registry is the same claim spelled differently.
+  fs.symlinkSync(path.join(root, 'back.json'), path.join(root, 'linked-proof.json'))
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+  reg.entries[0].proof = 'linked-proof.json'
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg))
+  const linked = run(root, 'check')
+  assert.equal(linked.status, 1)
+  assert.match(linked.stdout, /proof linked-proof\.json is the registry itself/)
+})
+
 // The gate set is a public contract: findings name a gate, and every surface
 // says "seven". A gate id nobody documented is how `back-fixture` shipped.
 test('the code emits exactly the seven documented gate ids', () => {

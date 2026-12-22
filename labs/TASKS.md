@@ -381,3 +381,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `walk` caught `readdir` errors with `return out`, so a `chmod 000` subtree read as an empty one. `check` printed PASS over a tree whose undeclared annotation sat behind the door - the "rule that matches no file" guard does not catch it, because the rest of the tree matched and every rule did match something.
 - The directory is a finding now, named with its code: `back-code: lib/locked: cannot be read (EACCES), so nothing under it was scanned`. A `code` location that is a directory and finds nothing says so differently when part of it could not be read (`could not look everywhere`), because "no annotation here" is a claim about a directory it never read.
 - Two tests, both red under mutation (`catch { return out }`).
+
+## Round 2: the claim citing itself
+
+- `proof: "back.json"` passed `check`: the gate asks whether the file exists, and the registry exists as long as the entry does. An entry could name it and be green with nothing exercised - the same shape as `replace` naming the entry itself, which the tool already refuses.
+- Refused now, by path or through a symlink (`realpath` compare), with the reason: `a claim cannot be its own evidence`.
+- Two assertions (literal + link), one test.
