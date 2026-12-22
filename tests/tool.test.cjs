@@ -210,6 +210,12 @@ test('drift: refuses a missing stone, a stone with no commit, and an unknown rev
   writeFileSync(join(dir, 'STATE.md'), `commit: ${head}\nversion: 1.0.0\n`)
   const clean = run(dir, ['drift', '--state', 'STATE.md'])
   assert.equal(clean.code, 0, clean.both)
+  // The human line names the commit and the version it agreed with; the object is
+  // the same data. `{ ok, findings }` alone cannot tell a stone compared against
+  // the right commit from one compared against another.
+  const asJson = JSON.parse(run(dir, ['drift', '--state', 'STATE.md', '--json']).out)
+  assert.equal(asJson.commit, head, 'drift --json names the commit it compared')
+  assert.equal(asJson.version, '1.0.0', 'drift --json names the version it compared')
 })
 
 test('release: the post is matched as a whole version token, v or no v', () => {

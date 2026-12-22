@@ -42,11 +42,11 @@ Every verb prints one object, and `ok` is always on it, so a caller branches on 
 | `fixtures` | `{ ok, findings[], materialized[] }`, each `{ id, registry, spec, file, sha256 }` |
 | `retire` | `{ ok, retired }` - the tombstone it wrote; it refuses a `--version` before the entry's `since`, because a tombstone cannot die before its entry was born and `check` reds one that does |
 | `page` | `{ ok, wrote[], entries, tombstones }` |
-| `drift` | `{ ok, findings[] }` |
+| `drift` | `{ ok, findings[], commit, version }` - the commit and the version the state doc named, which are what was compared |
 | `release` | `{ ok, findings[] }` |
-| `verify` | `{ ok, bundle, files[], findings[] }` - the bundle it judged and the files it hashed |
+| `verify` | `{ ok, bundle, files[], date, reproduced, registry, cutBy, judgedBy, findings[] }` - the bundle it judged, the files it hashed, the day the bundle was cut, how many findings reproduced, and the tool version that cut it and the one that judged it |
 
-The rule behind the table is that `--json` renders the same data the human output does, no less: a run that materializes three fixtures and prints three lines has three entries under `materialized`, and a run that writes a bundle names where it went.
+The rule behind the table is that `--json` renders the same data the human output does, no less: a run that materializes three fixtures and prints three lines has three entries under `materialized`, and a run that writes a bundle names where it went. `drift` is the sharpest case: its human line names the commit and the version it agreed with, and an object of `{ ok, findings }` cannot tell a stone compared against this commit from one compared against another, so both values are in the object.
 
 Before any gate runs, the loader checks the registry's grammar and refuses a registry that breaks it - a duplicate id, an id no annotation could match, an unknown `kind`, an entry with no `owner`. That refusal is exit 2, because the gates report on a tree and a registry the loader cannot trust has no tree to report on. [The registry](/backstruct/registry/) lists the rules.
 

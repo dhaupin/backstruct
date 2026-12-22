@@ -642,3 +642,9 @@ Also closed: `verify --json` now carries the facts its human line prints (`date`
 And the "seven gates" question from T3 is settled: `check` emits exactly seven `back-*` gates (`back-code`, `back-dates`, `back-order`, `back-proof`, `back-silent-alias`, `back-target`, `back-tombstone`). The landing page and `what.md` are right; the `bundle-*`, `drift-*` and `release-*` gates belong to the other verbs. No defect, and no copy change.
 
 tresridge: `unknown-command` was reachable only when the typo carried a valid tree root (`frobnicate` alone said "needs a tree path", `frobnicate nowhere` said tree-not-found). The verb is judged before the path now; six spellings pinned; PR #116 merged. The SPEC's `doctor --json` enumeration was one key short (`probableDeclaring`); both key lists are compared against the SPEC in the battery now; PR #117.
+### The same defect, one verb over: `drift --json`
+
+`verify` was not the only object that said less than its line. `drift` prints `STATE.md agrees with /tree (commit d531448..., version 1.0.0)` and emitted `{ ok, findings }`. A host that embeds the verdict gets `ok: true` and no way to know which commit it was true about - the pass over the wrong stone and the pass over the right one are the same payload. `commit` and `version` are in the object now, and the test in `tests/tool.test.cjs` asserts both against the `HEAD` it just committed.
+
+The table in `docs/cli.md` had also gone stale behind #44: it still listed `verify` as `{ ok, bundle, files[], findings[] }` after the object grew `date`, `reproduced`, `registry`, `cutBy` and `judgedBy`. A JSON table that a host is meant to build against is a contract, and a contract that lists five of ten fields is wrong in the direction that costs a caller the most. Both rows are current now.
+

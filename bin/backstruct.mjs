@@ -1671,7 +1671,11 @@ function drift() {
     if (!known) add('drift-version', `state doc says ${version}, and this tree has no version to compare - add package.json, or pass --version`)
     else if (at !== version) add('drift-version', `state doc says ${version}, the tree is at ${at}`)
   }
-  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return findings }
+  // The human line names the commit and the version it agreed with, and the object
+  // is the same data: a consumer that only sees `ok` cannot tell which stone was
+  // compared, and a passing drift over the wrong commit reads exactly like a pass.
+  const facts = { commit: commit ?? null, version: version ?? null }
+  if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings, ...facts }, null, 2)); return findings }
   if (!findings.length) { console.log(`backstruct drift: ${statePath} agrees with ${ROOT} (commit ${commit}, version ${version})`); return findings }
   for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
   console.log(`backstruct drift: ${findings.length} finding(s)`)
