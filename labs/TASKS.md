@@ -666,3 +666,14 @@ The report already carries `project`, and so does the tree's registry, so the fi
 
 The same walk found `--pkg` joining its value onto the root: `--registry`, `--state`, `--changelog`, `--dir`, `--evidence` all `resolve(ROOT, ...)`, which honors an absolute path; `--pkg` used `join`, so `/tmp/pkg.json` became `<root>/tmp/pkg.json` and the run refused with "is not a regular file" about a file that was right there. It resolves like the others now, and the test reads the flag both ways (agreeing version passes, disagreeing version is a finding).
 
+## Round 39 - walking every verb against a judge
+
+Each verb was run against a tree built to fail, and against a bundle built to lie.
+
+- `drift` refuses `--state` missing, a state document that is not there (`no state document at ... - a stone that is not there cannot be compared`), and `--max-behind abc` (`not a whole number of commits`). All exit 2.
+- `--json` answers an object on all eight reporting verbs, including failure paths (`verify /tmp/none`, `drift` with no state file) - the contract in `docs/cli.md` that `ok` is always present holds where a caller most needs it.
+- `page` escapes a `|` in `decision`/`why` as `\|` and folds a newline into a space, so a row cannot break the table it lives in. A backtick in an `id` is refused at load by the id shape, which closes the code-span vector before the renderer sees it. `page --md X` writing `back/index.md` as well is documented ("also write"), not a stray file.
+- `verify` judges a tampered bundle: editing `report.json` to `ok: true` with `findings: []` and recomputing every digest in `SHA256SUMS` still fails twice over - `bundle-manifest` (the manifest carries its own digest of the report, so the sums cannot launder it) and `bundle-rerun` (the second run found 5 findings, the bundle records 0; the second run says ok=false, the bundle says ok=true). Exit 1, 3 findings.
+- `fixtures` refuses a URL and a `../` spec at load (`is not a package spec or a path in this tree`), and reports a missing committed artifact as a finding with the errno, not a throw.
+- A closed pipe was probed here too and did not reproduce: the report is bounded (a 2000-tombstone registry still prints 663 bytes), so the single write lands before the reader closes. No guard was added without a failing case.
+
