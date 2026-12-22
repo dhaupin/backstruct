@@ -486,3 +486,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `trace` searched the id, `what`, `replace`, `why`, owner, `retiredBy`, `approver`, `migration`, code, proof, fixtures and annotations. Not `decision`, `since`, `until` or `died` - so `trace acme/repo#412`, the ref the tombstone prints in its own line, answered "nothing knows \"acme/repo#412\" - ... nobody wrote it down". The ref was right there in the record.
 - The four fields are searched now: `trace 2.0.0` finds what dies there, `trace <decision>` finds the retirement that decision made, and the reasons name `decision`/`until`/`since`/`died`.
 - One test: a decision, an `until`, and a `since`.
+
+## Round 19: the docs showed a command the tool refuses
+
+- `docs/start.md` and `docs/recipes.md` both aimed `--evidence` at `.backstruct/` (`.backstruct/audit`, `.backstruct/evidence`). Since round 14 that is a refusal, so the reader's first run of the documented command exits 2. Both now use a path the tool accepts (`audit`, `out/audit`).
+- Nothing ran the docs. `content.test.cjs` now parses every `backstruct <verb> --flag ...` line in `docs/*.md` against the help: a flag the CLI does not know is a failure, and so is `--evidence`/`--md`/`--html` aimed inside `.backstruct/`. Proved both halves fail by reintroducing the typo and the stale path.
+- The `--quiet` example in `start.md` is a registry value after `--`, so the parser stops at the separator - the test does not misread it as a flag.

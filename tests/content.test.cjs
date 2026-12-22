@@ -41,6 +41,32 @@ test('every finding code is documented, and the gates page names the whole set',
   assert.deepEqual(absent, [], `codes the gates page does not name: ${absent.join(', ')}`)
 })
 
+test('every command the docs show is one the CLI parses', () => {
+  // The docs carry commands as the reader will type them, and nothing ran them:
+  // a typo'd flag and a bundle written into the tool's own cache both shipped.
+  const known = new Set([...help.matchAll(/^ {2}(--[a-z-]+|-[a-z])\b/gm)].map((m) => m[1]))
+  assert.ok(known.size >= 10, `the help listed ${known.size} flags - the parser read nothing`)
+  const writes = new Set(['--evidence', '--md', '--html'])
+  const problems = []
+  for (const { file, text } of docs) {
+    text.split('\n').forEach((line, i) => {
+      const m = /^\s*(?:npx )?backstruct ([a-z]+)(\s.*)?$/.exec(line)
+      if (!m || !verbs.includes(m[1])) return
+      const words = (m[2] ?? '').replace(/\s+#.*$/, '').match(/"[^"]*"|\S+/g) ?? []
+      for (let j = 0; j < words.length; j++) {
+        const w = words[j]
+        if (w === '--') break
+        if (!w.startsWith('--')) continue
+        const name = w.split('=')[0]
+        if (!known.has(name)) problems.push(`${file}:${i + 1}: ${name} is not a flag the CLI knows`)
+        const value = (w.includes('=') ? w.slice(w.indexOf('=') + 1) : words[j + 1] ?? '').replace(/"/g, '')
+        if (writes.has(name) && value.startsWith('.backstruct')) problems.push(`${file}:${i + 1}: ${name} ${value} points a write at the tool's own cache`)
+      }
+    })
+  }
+  assert.deepEqual(problems, [])
+})
+
 test('every docs page is reachable from the nav', () => {
   const nav = read('docs/_data/nav.yml')
   const orphans = docs

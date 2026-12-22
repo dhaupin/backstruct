@@ -161,11 +161,11 @@ backstruct page: 0 carried, 1 tombstones
 A green check is a claim. The bundle is the proof of the claim, and it verifies offline:
 
 ```bash
-npx backstruct check --evidence .backstruct/audit
+npx backstruct check --evidence audit
 ```
 
 ```text
-backstruct evidence: wrote .backstruct/audit (4 file(s); verify with `cd .backstruct/audit && sha256sum -c SHA256SUMS`)
+backstruct evidence: wrote audit (4 file(s); verify with `cd audit && sha256sum -c SHA256SUMS`)
 backstruct check: PASS (every entry has a date and a proof, and every code claim matches the tree)
 ```
 

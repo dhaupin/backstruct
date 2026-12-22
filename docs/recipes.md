@@ -173,7 +173,7 @@ first, which is a decision about the tree, not a flag.
 For a CI job that keeps the receipt, add `--evidence`:
 
 ```bash
-backstruct check --evidence .backstruct/evidence --json
+backstruct check --evidence out/audit --json
 ```
 
 The bundle carries `back.json`, `manifest.json`, `report.json`, and
