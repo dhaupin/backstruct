@@ -14,9 +14,16 @@ const ROOT = join(dirname(__filename), '..')
 const BIN = join(ROOT, 'bin', 'backstruct.mjs')
 
 /** Run a verb in a tree and hand back its exit code and both streams. */
+// A crash is not a refusal: an uncaught throw exits 1 as well, so a code-only
+// assertion cannot tell the two apart and a crash would be reported as whatever
+// the assertion happened to expect. Every run is checked for a stack trace
+// before the test sees it.
 const run = (cwd, args) => {
   const r = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: 'utf8' })
-  return { code: r.status, out: r.stdout, err: r.stderr, both: `${r.stdout}${r.stderr}` }
+  const both = `${r.stdout}${r.stderr}`
+  const crash = /^\s+at .+:\d+:\d+/m.test(both) || /node:internal\/modules\/run_main/.test(both)
+  if (crash) throw new Error(`backstruct ${args.join(' ')} crashed instead of answering (exit ${r.status}):\n${both}`)
+  return { code: r.status, out: r.stdout, err: r.stderr, both }
 }
 
 /** A tree with one live alias and everything the gates want from it. */
