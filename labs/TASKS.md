@@ -387,3 +387,10 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `proof: "back.json"` passed `check`: the gate asks whether the file exists, and the registry exists as long as the entry does. An entry could name it and be green with nothing exercised - the same shape as `replace` naming the entry itself, which the tool already refuses.
 - Refused now, by path or through a symlink (`realpath` compare), with the reason: `a claim cannot be its own evidence`.
 - Two assertions (literal + link), one test.
+
+## Round 3: the write that followed the link
+
+- `page` guarded `--md`/`--html` by path, but a write follows a symlink. `back/index.md -> ../back.json` replaced the ledger with the markdown page and printed `wrote back/index.md`, exit 0 - the registry gone, the run green. The default `back/index.md` was not passed through `guard` at all.
+- Also: `--md a.html --html b.html` with both links pointing at one file reported two writes and left one file. The old comparison was lexical and `realpath` was only consulted when the target already existed.
+- Every target now resolves to the file the write lands on (realpath, then one-hop `readlink` while it dangles), the registry and `.backstruct/` are refused by that resolved path, and `back/index.md` is guarded like the flags. The refusal names the link and its target.
+- One test, three shapes, both mutations (drop the default guard; lexical `canon`) bite.

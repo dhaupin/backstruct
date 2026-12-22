@@ -820,6 +820,34 @@ test('page refuses to write over the registry or into the tool cache', () => {
   assert.match(same.stderr, /one file cannot be both/)
 })
 
+test('page refuses to write through a link onto the registry', () => {
+  // The guard compared paths, and a write follows a link. `back/index.md ->
+  // ../back.json` replaced the ledger with a markdown page and printed
+  // `wrote back/index.md`; the same for a `--md` that is a link to the registry,
+  // and for `--md`/`--html` naming one file through two links.
+  const root = repo({ entries: [entry()] })
+  const ledger = fs.readFileSync(path.join(root, 'back.json'), 'utf8')
+  fs.mkdirSync(path.join(root, 'back'))
+  fs.symlinkSync(path.join(root, 'back.json'), path.join(root, 'back', 'index.md'))
+  const viaDefault = run(root, 'page')
+  assert.equal(viaDefault.status, 2)
+  assert.match(viaDefault.stderr, /back\/index\.md is the registry \(through a link to back\.json\)/)
+  assert.equal(fs.readFileSync(path.join(root, 'back.json'), 'utf8'), ledger)
+  fs.unlinkSync(path.join(root, 'back', 'index.md'))
+  fs.symlinkSync(path.join(root, 'back.json'), path.join(root, 'reg-link.md'))
+  const viaMd = run(root, 'page', '--md', 'reg-link.md')
+  assert.equal(viaMd.status, 2)
+  assert.match(viaMd.stderr, /reg-link\.md is the registry \(through a link to back\.json\)/)
+  assert.equal(fs.readFileSync(path.join(root, 'back.json'), 'utf8'), ledger)
+  // Two links, one file: the resolution cannot depend on the target existing.
+  fs.symlinkSync(path.join(root, 'shared.html'), path.join(root, 'a.html'))
+  fs.symlinkSync(path.join(root, 'shared.html'), path.join(root, 'b.html'))
+  const twoNames = run(root, 'page', '--md', 'a.html', '--html', 'b.html')
+  assert.equal(twoNames.status, 2)
+  assert.match(twoNames.stderr, /one file cannot be both/)
+  assert.equal(fs.existsSync(path.join(root, 'shared.html')), false)
+})
+
 test('plan in a date project names the early death it would meet', () => {
   const root = repo({ untilScheme: 'date', entries: [entry({ since: '2026-01-01', until: '2026-06-01', deprecatedIn: '2026-01-01' })] })
   const early = JSON.parse(raw('plan', '--json', '--root', root, '--today', '2026-03-01').stdout)

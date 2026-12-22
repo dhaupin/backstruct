@@ -928,7 +928,7 @@ function mkdirOr(p, what) {
 
 function page(reg) {
   const dir = join(ROOT, 'back')
-  mkdirOr(dir, 'the /back page')
+  const mdDefault = join(dir, 'index.md')
   const live = reg.entries.map((e) => `| \`${cell(e.id)}\` | ${cell(e.kind)} | ${cell(e.what)} | ${cell(e.replace ?? '-')} | ${cell(e.until)} | ${cell(e.why ?? '-')} |`).join('\n')
   const dead = reg.tombstones.map((t) => `| \`${cell(t.id)}\` | ${cell(t.kind)} | ${cell(t.what)} | ${cell(t.replace ?? '-')} | ${cell(t.died)} | ${cell(t.decision ?? '-')} |`).join('\n')
   const body = `# /back - what ${reg.project} still carries, and what it has retired
@@ -955,6 +955,23 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
   // ledger: `page --md back.json` used to overwrite it with a markdown table.
   // The tool's own cache is off limits for the same reason - it is the tool's.
   const cache = join(ROOT, '.backstruct')
+  // A write follows a symlink, so every comparison here is made on the file the
+  // write would land on, not on the path it spells: `back/index.md -> ../back.json`
+  // overwrote the ledger and printed `wrote back/index.md`, and the lexical
+  // registry test could not see it.
+  // A link that dangles still lands somewhere, so the resolution cannot depend on
+  // the file existing: `a.html -> shared.html` and `b.html -> shared.html` were
+  // two names for one file, and both writes reported success.
+  const canon = (p) => {
+    let at = resolve(p)
+    for (let hop = 0; hop < 32; hop++) {
+      let next = at
+      try { next = realpathSync(at) } catch { try { next = resolve(dirname(at), readlinkSync(at)) } catch { /* not a link */ } }
+      if (next === at) break
+      at = next
+    }
+    return at
+  }
   const guard = (p) => {
     const abs = resolve(p)
     // A page is a file in this repo (back/index.md, docs/back.md). `--md ../x`
@@ -966,16 +983,20 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
     // that the lexical test above cannot see: `docs/back.md -> ~/.bashrc` would
     // have been followed and overwritten.
     if (escapesTree(abs)) die(`${relOf(abs)} is a link out of the tree - a generated page is written inside it, and a symlink would carry the write elsewhere`)
-    if (abs === resolve(REGISTRY)) die(`${relOf(abs)} is the registry - a generated page cannot overwrite the ledger`)
-    if (abs === cache || abs.startsWith(`${cache}${sep}`)) die(`${relOf(abs)} is inside ${relOf(cache)} - that directory is the tool's own cache`)
+    const target = canon(abs)
+    if (target === canon(resolve(REGISTRY))) die(`${relOf(abs)} is the registry${target === abs ? '' : ` (through a link to ${relOf(target)})`} - a generated page cannot overwrite the ledger`)
+    const cacheAt = canon(cache)
+    if (target === cacheAt || target.startsWith(`${cacheAt}${sep}`)) die(`${relOf(abs)} is inside ${relOf(cache)} - that directory is the tool's own cache`)
   }
   const mdPath = mdOut ? resolve(ROOT, mdOut) : null
   const htmlPath = htmlOut ? resolve(ROOT, htmlOut) : null
+  guard(mdDefault)
   if (mdPath) guard(mdPath)
   if (htmlPath) guard(htmlPath)
-  if (mdPath && htmlPath && mdPath === htmlPath) die('--md and --html name the same file - one file cannot be both')
-  const wrote = [relOf(join(dir, 'index.md'))]
-  writeFileSync(join(dir, 'index.md'), body)
+  if (mdPath && htmlPath && canon(mdPath) === canon(htmlPath)) die('--md and --html name the same file - one file cannot be both')
+  mkdirOr(dir, 'the /back page')
+  const wrote = [relOf(mdDefault)]
+  writeFileSync(mdDefault, body)
   if (mdPath) {
     const front = `---\npermalink: back/\nlayout: default\ntitle: /back - carried and retired\ndescription: What ${reg.project} still carries for compatibility, and what it has retired. Generated from back.json by backstruct page - do not edit.\nnav_order: 3\n---\n\n`
     mkdirOr(dirname(mdPath), 'the markdown page')
