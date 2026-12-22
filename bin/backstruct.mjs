@@ -104,7 +104,7 @@ const VERB_FLAGS = {
   page: ['--md', '--html'],
   drift: ['--state', '--max-behind', '--today'],
   release: ['--pkg', '--changelog', '--discussions'],
-  verify: ['--today'],
+  verify: ['--dir'],
 }
 const verbFlags = VERB_FLAGS[verb]
 if (verbFlags) {
@@ -1264,8 +1264,13 @@ function verify() {
     }
   }
 
+  // A report with no readable date cannot be re-judged on its own day, and
+  // re-judging it on today's would produce a difference that is not a defect.
+  const dated = typeof report?.at === 'string' && isDate(report.at)
+  if (report && !dated) add('bundle-report', 'report.json', `carries no readable date (${JSON.stringify(report.at)}) - a report that cannot be re-judged on its own day cannot be reproduced`)
+
   // 3. Does the bundle describe THIS tree, and does a second run agree?
-  if (report && manifest) {
+  if (report && manifest && dated) {
     const regNow = join(ROOT, flag('--registry', 'back.json'))
     const bundled = join(dir, 'back.json')
     if (!existsSync(regNow) || !isRegularFile(regNow)) {
@@ -1282,8 +1287,8 @@ function verify() {
           add('bundle-drift', relOf(receiptNow), 'is not the receipt the bundle copied - the fixture cache moved since the bundle was cut')
         }
         // A second run, in a fresh process, dated to the bundle's own day.
-        const args = [fileURLToPath(import.meta.url), 'check', '--root', ROOT, '--json']
-        if (typeof report.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(report.at)) args.push('--today', report.at)
+        const args = [fileURLToPath(import.meta.url), 'check', '--root', ROOT, '--json', '--today', report.at]
+        if (has('--dir')) args.push('--dir', flag('--dir'))
         const second = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' })
         let rerun = null
         try { rerun = JSON.parse(second.stdout) } catch { add('bundle-rerun', 'check', `the second run printed no JSON (exit ${second.status})${second.stderr ? `: ${String(second.stderr).trim().split('\n')[0].slice(0, 160)}` : ''} - nothing to compare`) }

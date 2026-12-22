@@ -353,3 +353,50 @@ test('verify: a missing bundle is a usage-shaped refusal, not a pass', () => {
   assert.equal(noArg.code, 2)
   assert.match(noArg.both, /needs a bundle directory/)
 })
+
+test('verify: a flag it does not read is refused, and a custom --dir is honoured', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  const today = run(dir, ['verify', 'out/audit', '--today', '2026-01-01'])
+  assert.equal(today.code, 2, 'the bundle\'s own date is the one it re-judges with')
+  assert.match(today.both, /verify does not take --today/)
+
+  // A tree whose receipts live somewhere else must still verify: the second run
+  // has to read the same cache the bundle did, or it judges a different fixture
+  // set and reports a difference the bundle never had.
+  const { createHash } = require('node:crypto')
+  const custom = tree([alias({ fixtures: [{ registry: 'npm', spec: 'left-pad@1.3.0' }] })])
+  mkdirSync(join(custom, 'cache'), { recursive: true })
+  writeFileSync(join(custom, 'cache', 'left-pad-1.3.0.tgz'), 'the artifact\n')
+  const digest = createHash('sha256').update(readFileSync(join(custom, 'cache', 'left-pad-1.3.0.tgz'))).digest('hex')
+  writeFileSync(join(custom, 'cache', 'receipt.json'), JSON.stringify({
+    fixtures: { 'old-name:npm:left-pad@1.3.0': { file: 'cache/left-pad-1.3.0.tgz', sha256: digest, resolvedAt: '2026-12-22' } },
+  }, null, 2))
+  const built = run(custom, ['check', '--dir', 'cache', '--evidence', 'out/audit'])
+  assert.equal(built.code, 0, built.both)
+  const wrong = run(custom, ['verify', 'out/audit'])
+  assert.equal(wrong.code, 1, wrong.both)
+  assert.match(wrong.both, /bundle-rerun/)
+  const right = run(custom, ['verify', 'out/audit', '--dir', 'cache'])
+  assert.equal(right.code, 0, right.both)
+})
+
+test('verify: a report with no readable date cannot be reproduced, and says so', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  const { createHash } = require('node:crypto')
+  const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
+  const base = join(dir, 'out', 'audit')
+  const report = JSON.parse(readFileSync(join(base, 'report.json'), 'utf8'))
+  report.at = '2026-02-30'
+  writeFileSync(join(base, 'report.json'), `${JSON.stringify(report, null, 2)}\n`)
+  const manifest = JSON.parse(readFileSync(join(base, 'manifest.json'), 'utf8'))
+  for (const f of manifest.files) f.sha256 = sha(join(base, f.name))
+  manifest.generatedAt = '2026-02-30'
+  writeFileSync(join(base, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  const sums = [...manifest.files.map((f) => f.name), 'manifest.json'].map((n) => `${sha(join(base, n))}  ${n}`)
+  writeFileSync(join(base, 'SHA256SUMS'), `${sums.join('\n')}\n`)
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 1, v.both)
+  assert.match(v.both, /carries no readable date/)
+})

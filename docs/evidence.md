@@ -88,6 +88,8 @@ backstruct verify evidence/
 2. **Its subject.** The registry and the fixture receipt the bundle copied must still be the tree's. If they are not, the report is about a registry that has since moved, and the honest answer is `bundle-drift` - cut a fresh bundle rather than re-judging a stale one.
 3. **A second run.** `check --today <the bundle's own date>` in a fresh process, compared finding for finding. The bundle's date is used because dueness moves with the clock; a bundle from yesterday re-judged today would differ for a reason that is not a defect. This is the only check that catches a laundered verdict, and it is the one that makes the bundle evidence rather than a file.
 
+A bundle whose report carries no readable date is refused rather than re-judged on today's: the difference would be the clock's, not the tree's. A tree whose receipts live in a custom `--dir` must be verified with the same `--dir`, or the second run judges a different fixture set - and `verify` reads no `--today`, because the bundle's own date is the one it re-judges with.
+
 `verify` says *reproduced*, never *authentic*. There is no signature and no trust anchor in the loop: it binds a bundle to a run of this tool, which is exactly what it can prove.
 
 ## Tombstones
