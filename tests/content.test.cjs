@@ -62,6 +62,18 @@ test('the tagline counts the gates and the verbs it has', () => {
   }
 })
 
+test('the CLI page description enumerates every verb, not the ones it shipped with', () => {
+  // `verify` landed, the body of the page grew a row for it, and the front-matter
+  // description - the line a search result and the sidebar show - kept the old
+  // eight. A description that enumerates is a claim, and this one is the page's
+  // subject, so it names the whole set or it lies about the size of it.
+  const front = /^---\n([\s\S]*?)\n---/m.exec(read('docs/cli.md'))?.[1] ?? ''
+  const description = /^description:\s*(.*)$/m.exec(front)?.[1] ?? ''
+  assert.ok(description.length > 20, 'the CLI page carries no description')
+  const missing = verbs.filter((v) => !new RegExp(`\\b${v}\\b`).test(description))
+  assert.deepEqual(missing, [], `the CLI page description omits: ${missing.join(', ')}`)
+})
+
 test('every command the docs show is one the CLI parses', () => {
   // The docs carry commands as the reader will type them, and nothing ran them:
   // a typo'd flag and a bundle written into the tool's own cache both shipped.
