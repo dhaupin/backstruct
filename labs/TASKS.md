@@ -468,3 +468,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - A tree that names its registry `--registry alt.json` cut a bundle that could never verify: the bundle copies the registry as `back.json`, so the name was lost, and every finding's `where` begins with it. The second run said `bundle-rerun: the second run found 1 finding(s), the bundle records 1; first divergence: back-dates alt.json:old-flag ...` - the same finding, twice, under two names.
 - The report records `registry` now. The second run passes it, and the drift guard compares the file the report was made from instead of `back.json` - so a bundle from `alt.json` verifies clean, and a changed `alt.json` is named as drift. A bundle without the field falls back to `back.json`.
 - One test: cut, verify, then change the registry bytes and see `bundle-drift: alt.json`.
+
+## Round 16: the advice that could not work
+
+- Round 11 taught `retire` to refuse a death before the entry's `since`. `plan` did not learn it: a row for `since: 2.0.0` in a tree at 1.10.0 said "early death needs --decision", which is advice that cannot work - the same call with a decision exits 1.
+- The row names the real blocker now: "the tree is at 1.10.0, before since 2.0.0 - nothing can be retired before it was carried". Date projects compare `since` with today.
+- One test: the row's text, and the refusal the same flags meet.

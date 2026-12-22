@@ -827,7 +827,12 @@ function plan(reg) {
     const blockers = []
     if (!e.replace) blockers.push('no replace')
     if (proofLive) blockers.push('proof still runs')
-    if (!due && !e.decision) blockers.push(notDueReason(reg, e, version, versionKnown))
+    // A row whose entry was never carried yet cannot be retired at this version,
+    // and no `--decision` lifts that - so it must not read as an early death.
+    const now = reg.untilScheme === 'date' ? TODAY : version
+    const beforeBirth = (reg.untilScheme === 'date' || versionKnown) && e.since && inScheme(reg.untilScheme, e.since) && (order(reg.untilScheme, now, e.since) ?? 0) < 0
+    if (beforeBirth) blockers.push(`the tree is at ${now}, before since ${e.since} - nothing can be retired before it was carried`)
+    else if (!due && !e.decision) blockers.push(notDueReason(reg, e, version, versionKnown))
     rows.push({ id: e.id, kind: e.kind, until: e.until, due, proofLive, blocked: blockers.length ? blockers.join('; ') : null })
   }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: true, findings, entries: rows }, null, 2)); return }

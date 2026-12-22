@@ -868,6 +868,18 @@ test('a directory where a page belongs is refused, not an internal error', () =>
   }
 })
 
+test('plan does not offer a decision for an entry the tree is not old enough to retire', () => {
+  // `retire` refuses a death before the entry's `since`, and no `--decision`
+  // lifts that - so a row that said "early death needs --decision" was advice
+  // that could not work.
+  const root = repo({ entries: [entry({ since: '2.0.0', until: '3.0.0', proof: 'tests/gone.test.cjs' })] })
+  const data = JSON.parse(run(root, 'plan', '--json').stdout)
+  assert.match(data.entries[0].blocked, /the tree is at 1\.10\.0, before since 2\.0\.0 - nothing can be retired before it was carried/)
+  const r = run(root, 'retire', 'legacy-thing', '--version', '1.10.0', '--force', '--decision', 'x#1')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /before it existed/)
+})
+
 test('plan in a date project names the early death it would meet', () => {
   const root = repo({ untilScheme: 'date', entries: [entry({ since: '2026-01-01', until: '2026-06-01', deprecatedIn: '2026-01-01' })] })
   const early = JSON.parse(raw('plan', '--json', '--root', root, '--today', '2026-03-01').stdout)
