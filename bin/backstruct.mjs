@@ -484,10 +484,33 @@ const seg = (s) => (s === '**' ? '\u0000' : s.replace(/[.+^${}()|[\]\\]/g, '\\$&
 // to match the file as well: `lib/**` used to compile to `^lib/(?:[^/]+/)*$`,
 // which matches no path at all, so the rule scanned nothing and the tree looked
 // clean. A rule that cannot match is the one thing a scan must never be.
-const globRe = (glob) => {
-  const segs = glob.split('/')
-  const body = segs.map(seg).join('/').replace(/\u0000\/?/g, '(?:[^/]+/)*')
-  return new RegExp(`^${body}${segs[segs.length - 1] === '**' ? '[^/]+' : ''}$`)
+// A glob is matched segment by segment with a memo, not compiled to one regex.
+// As a regex the language is a chain of nested repeats, so a registry could make
+// the scan exponential by asking for it: `**/**/**/...` forty deep over a
+// sixty-segment path never returned from `check`. The memo settles each (rule
+// segment, path segment) pair once, which bounds a match by the product of the
+// two lengths. `**` matches any number of directories, and at the end of a rule
+// it has to match the file as well - `lib/**` used to compile to
+// `^lib/(?:[^/]+/)*$`, which matched no path at all.
+const globMatcher = (glob) => {
+  const pat = glob.split('/')
+  const last = pat.length - 1
+  const memo = new Map()
+  const at = (pi, si) => {
+    const key = pi * 1e6 + si
+    if (memo.has(key)) return memo.get(key)
+    let ok
+    if (pi > last) ok = si === path.length
+    else if (pat[pi] === '**') {
+      // A trailing `**` has to match the file as well, or `lib/**` names no file.
+      ok = pi === last ? si < path.length : at(pi + 1, si) || (si < path.length && at(pi, si + 1))
+    } else ok = si < path.length && segRx[pi].test(path[si]) && at(pi + 1, si + 1)
+    memo.set(key, ok)
+    return ok
+  }
+  const segRx = pat.map((s) => new RegExp(`^${s === '**' ? '[^/]*' : seg(s)}$`))
+  let path = []
+  return (rel) => { path = rel.split('/'); memo.clear(); return at(0, 0) }
 }
 
 function walk(dir, out = []) {
@@ -516,11 +539,11 @@ function scanAnnotations(reg) {
   const unreadable = []
   const counts = []
   for (const [i, rule] of reg.scan.entries()) {
-    const rx = globRe(rule.glob)
+    const matches = globMatcher(rule.glob)
     let matched = 0
     for (const f of files) {
       const rel = relOf(f)
-      if (!rx.test(rel)) continue
+      if (!matches(rel)) continue
       matched += 1
       let text
       if (!isRegularFile(f)) { unreadable.push({ where: rel, msg: 'is not a regular file, so its annotations cannot be checked' }); continue }

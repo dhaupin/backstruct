@@ -401,3 +401,25 @@ test('a FIFO under a scan glob is a finding, not a hang', { skip: !hasFifo && 'n
   const out = JSON.parse(r.stdout)
   assert.match(JSON.stringify(out.findings), /is not a regular file, so its annotations cannot be checked/)
 })
+
+test('a globstar chain cannot make the scan exponential', () => {
+  // Forty `**` segments compiled to forty nested repeats: `check` never returned.
+  // The matcher settles each pair once, so the run is bounded by the two lengths.
+  const deep = Array.from({ length: 30 }, () => 'a').join('/')
+  const root = repo({ scan: [{ glob: `${Array.from({ length: 40 }, () => '**').join('/')}/x`, comment: '//' }] }, { [`${deep}/f.mjs`]: '// x\n' })
+  const started = Date.now()
+  const r = run(root, 'check')
+  const took = Date.now() - started
+  assert.ok(took < 15000, `the scan took ${took}ms - it is back to backtracking`)
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout, /matched no file/)
+})
+
+test('a trailing globstar still names a file, and one globstar is any depth', () => {
+  const nested = { 'lib/a/b/c.mjs': '// BACKSTRUCT: legacy-thing - old flag\n' }
+  const deepEntry = entry({ code: ['lib/a/b/c.mjs'], proof: 'lib/a/b/c.mjs' })
+  assert.equal(gates(repo({ scan: [{ glob: 'lib/**', comment: '//' }], entries: [deepEntry] }, nested)).ok, true)
+  assert.equal(gates(repo({ scan: [{ glob: 'lib/**/*.mjs', comment: '//' }], entries: [deepEntry] }, nested)).ok, true)
+  const shallow = gates(repo({ scan: [{ glob: 'lib/*.mjs', comment: '//' }], entries: [entry()] }, nested))
+  assert.match(JSON.stringify(shallow), /matched no file/)
+})
