@@ -325,3 +325,8 @@ Still open, deliberately: tresridge's `web/src/shared/{why,what,how}.md` and `Ho
 backstruct #39 (the verb battery, 1.0.2, the release chore documented) and tresridge #107 (shared prose, the `/how` page, the table renderer, the site content battery) are both on `main` via `staging`. Battery: backstruct 223 pass, 0 fail; tresridge 10/10 batteries plus 48 content checks. `check`, `release`, `sync:check`, `build`, `doctor` (47 gates) all green. `coreforge update --check`: 1.10.3 -> 1.10.3, up to date in both trees.
 
 Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` contract on a pack that lies about its own coverage, and backstruct's `--evidence` bundle verified by an independent re-hash.
+
+## Post-close walk - the green run where nothing was asked
+
+- Walking `--evidence` on a fixture with no `package.json` surfaced a reading worth writing down: an unknown version is `0.0.0` internally, so every `until` sits in the future, `check` is green, and nothing in that run can tell you a deadline passed. `plan` already says `not due - the tree names no version to compare`; `docs/cli.md` now says the wider version, under "Where the version comes from".
+- The evidence bundle verifies independently: `cd out/audit && sha256sum -c SHA256SUMS` returns OK for all four files, and `manifest.json` records `version: null` rather than inventing one.
