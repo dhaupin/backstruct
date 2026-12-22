@@ -518,3 +518,8 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - New gate: the pack lanes in `.github/workflows/test.yml` are resolved (a named script becomes its command) and must appear in `npm test`. Proved by reverting the script: `CI runs "node packs/public/backstruct-relations/test/fixtures/run.mjs", npm test does not`.
 - README "Status: implemented, v1.0.0" was three patch versions behind the manifest (1.0.3). Corrected, and a test now compares the status line with `package.json`.
 - The tool judges its own tree clean: `backstruct check` PASS, `backstruct release` "1.0.3 has a dated changelog entry and an announcement".
+
+## Round 24: the reference a new flag skips
+
+- `docs/cli.md` is the reference page, and nothing checked it against the help. All 20 flags and 9 verbs had rows today, but a new flag would have shipped documented only by `--help`. New gate: every `--flag` and every verb in `--help` must have a `` | `name` `` row in `cli.md`. Proved by deleting the `--today` row: `--today has no row in docs/cli.md`.
+- `docs/what.md` called `page`, `drift`, `release` and `verify` "four receipt verbs"; the README defines the receipt verbs as `drift` and `release`. Now "four more verbs", matching the landing's "five registry verbs, plus four surface verbs".

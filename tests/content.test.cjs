@@ -113,6 +113,16 @@ test('the README status names the version the manifest has', () => {
   assert.equal(claim[1], at, `the README says v${claim[1]}, package.json says ${at}`)
 })
 
+test('every flag and verb in the help has a row in the CLI table', () => {
+  // cli.md is the reference a reader lands on: a flag that exists and has no
+  // row there is documented only by `--help`.
+  const cli = read('docs/cli.md')
+  const flags = [...help.matchAll(/^ {2}(--[a-z-]+)/gm)].map((m) => m[1])
+  assert.ok(flags.length >= 15, `the help listed ${flags.length} flags - the parser read nothing`)
+  for (const f of flags) assert.ok(cli.includes(`| \`${f}`), `${f} has no row in docs/cli.md`)
+  for (const v of verbs) assert.ok(cli.includes(`| \`${v}\``), `${v} has no row in docs/cli.md`)
+})
+
 test('every docs page is reachable from the nav', () => {
   const nav = read('docs/_data/nav.yml')
   const orphans = docs
