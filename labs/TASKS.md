@@ -450,3 +450,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - Both sides are handles now: trimmed, `@` stripped, lowercased. `@Dhaupin`, `@dhaupin`, `dhaupin`, ` @Dhaupin ` and `DHAUPIN` all refuse; `@someone` still approves.
 - SPEC 7.5 said `approver === owner`; it says "the same person, compared as handles" now, and so do `docs/evidence.md` and the help text.
 - Test: four spellings refuse, a different handle approves, and the tombstone records `approver` and `retiredBy` (and no `owner`, which the loader refuses on a tombstone).
+
+## Round 13: the location counted twice
+
+- `code: ["lib/a.mjs", "lib/a.mjs", "lib/a.mjs:1"]` passed `check`. The gates are idempotent, so the repeat judged clean - and the record read as three claims on the tree when it was one.
+- The loader refuses a duplicate location by name: "code lists \"lib/a.mjs\" twice - one location is one claim, and a duplicate reads as a second file". `path` and `path:line` stay distinct claims, both allowed.
+- One test, both shapes.

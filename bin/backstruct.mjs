@@ -322,6 +322,17 @@ function shape(reg) {
     if (e.resolves !== undefined && typeof e.resolves !== 'boolean') bad(`${where}: resolves must be true or false, not ${JSON.stringify(e.resolves)}`)
     if (e.userFacing !== undefined && typeof e.userFacing !== 'boolean') bad(`${where}: userFacing must be true or false, not ${JSON.stringify(e.userFacing)}`)
     if (e.code !== undefined && (!Array.isArray(e.code) || e.code.some((c) => typeof c !== 'string' || !c))) bad(`${where}: code must be an array of locations`)
+    // One location is one claim, and the same location twice is one file counted
+    // as two: a reader of `code` reads how far the entry reaches.
+    if (Array.isArray(e.code)) {
+      const seen = new Set()
+      for (const c of e.code) {
+        if (typeof c !== 'string') continue
+        const at = c.trim()
+        if (seen.has(at)) bad(`${where}: code lists ${JSON.stringify(at)} twice - one location is one claim, and a duplicate reads as a second file`)
+        seen.add(at)
+      }
+    }
     // A rename names two paths in the tree (SPEC 1 section 3): a path that
     // leaves it is not a place in this repo, and the /back page would render it
     // as one.

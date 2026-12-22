@@ -172,6 +172,14 @@ test('two entries with one id, or two tombstones, are refused', () => {
   assert.match(raw('check', '--root', twiceDead).stderr, /duplicate tombstone/)
 })
 
+test('one code location is one claim, and a duplicate is not a second file', () => {
+  // The gates are idempotent, so a repeated location passed silently while the
+  // record read as though it reached two places.
+  const err = raw('check', '--root', repo({ entries: [entry({ code: ['lib/a.mjs', 'lib/a.mjs'] })] })).stderr
+  assert.match(err, /code lists "lib\/a\.mjs" twice - one location is one claim/)
+  assert.equal(raw('check', '--root', repo({ entries: [entry({ code: ['lib/a.mjs', 'lib/a.mjs:1'] })] })).status, 0)
+})
+
 test('a field the tool renders must be a string, and null still means absent', () => {
   const err = (over) => raw('check', '--root', repo({ entries: [entry(over)] })).stderr
   assert.match(err({ what: 5 }), /what must be a string, not 5/)
