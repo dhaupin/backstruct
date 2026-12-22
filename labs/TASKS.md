@@ -632,3 +632,13 @@ tresridge had the defect. `unknown-command` is documented as "the first argument
 Then the JSON contract itself: `verify --json` in backstruct answered `{ok, bundle, files, findings}` while the human line also printed the finding count, the bundle's date, and both versions when a bundle was re-judged by a different grammar. That is the data that separates "reproduced" from "reproduced by something else", and a CI gate reading the object could not see it. The object carries `date`, `reproduced`, `registry`, `cutBy` and `judgedBy` now, `docs/evidence.md` lists the shape, and the test reads the human line and the object together.
 
 backstruct: 280 tests, gates green. tresridge: 326 CLI checks, battery clean, 39 gates.
+
+## Round 37 - the announcement for the wrong version
+
+`release` is the verb that decides whether a version is shippable, so it is the worst place for a pass that is not one. Its post matcher was `v1\.0\.0(?![0-9])`: the lookahead closes a digit and stops there, so `docs/discussions/v1.0.0.1.md` announced `1.0.0`. The docs promised a "whole version token" and the token was not whole for a dotted suffix. The boundary closes `\.\d` now, and the leading `v` became optional - `1.0.0.md` is the same token as `v1.0.0.md`, and the old matcher answered "no post for v1.0.0" about a file sitting in the directory. Four names that must not announce `1.0.0` and four spellings that must are pinned in the tool battery.
+
+Also closed: `verify --json` now carries the facts its human line prints (`date`, `reproduced`, `registry`, `cutBy`, `judgedBy`) - SPEC 1 promises the object is the same data, no less, and a consumer could not tell a reproduction from a reproduction by another grammar. PR #44, merged.
+
+And the "seven gates" question from T3 is settled: `check` emits exactly seven `back-*` gates (`back-code`, `back-dates`, `back-order`, `back-proof`, `back-silent-alias`, `back-target`, `back-tombstone`). The landing page and `what.md` are right; the `bundle-*`, `drift-*` and `release-*` gates belong to the other verbs. No defect, and no copy change.
+
+tresridge: `unknown-command` was reachable only when the typo carried a valid tree root (`frobnicate` alone said "needs a tree path", `frobnicate nowhere` said tree-not-found). The verb is judged before the path now; six spellings pinned; PR #116 merged. The SPEC's `doctor --json` enumeration was one key short (`probableDeclaring`); both key lists are compared against the SPEC in the battery now; PR #117.

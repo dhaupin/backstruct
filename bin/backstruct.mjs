@@ -1584,7 +1584,12 @@ function release() {
     // version is `1.0.0+build.7`, and `+` as a quantifier made the post for it
     // unfindable - "no post" for a post that was there.
     const escRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const token = new RegExp(`v(?:${escRx(version)}|${escRx(version.replace(/\./g, '-'))})(?![0-9])(?!-(?=[0-9A-Za-z]))`)
+    // The boundary has to close a dotted suffix too: `(?![0-9])` let a post named
+    // `v1.0.0.1.md` satisfy the release of 1.0.0, because the character after the
+    // version was a dot, not a digit - the post for a different version announced
+    // this one. The `v` is optional: `1.0.0.md` is the same whole token as
+    // `v1.0.0.md`, and refusing it said "no post" about a post sitting right there.
+    const token = new RegExp(`(?<![0-9.])v?(?:${escRx(version)}|${escRx(version.replace(/\./g, '-'))})(?![0-9])(?!\\.\\d)(?!-(?=[0-9A-Za-z]))`)
     let hit = null
     try { hit = readdirSync(resolve(ROOT, discRel)).find((f) => token.test(f)) } catch { /* no dir */ }
     if (!hit) add('release-post', discRel, `no post for v${version} - every version gets an announcement`)
