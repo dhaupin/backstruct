@@ -18,6 +18,7 @@ const entry = (over = {}) => ({ id: 'legacy-thing', kind: 'surface', what: '--ol
 
 function repo(registry = {}, files = { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing\n' }) {
   const root = tmp()
+  fs.writeFileSync(path.join(root, 'package.json'), '{"name":"t","version":"1.10.0"}\n')
   fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ ...base, ...registry }, null, 2))
   for (const [rel, body] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })

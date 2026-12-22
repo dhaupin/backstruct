@@ -14,6 +14,7 @@ test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: 
 
 function repo(registry, files = {}) {
   const root = tmp()
+  fs.writeFileSync(path.join(root, 'package.json'), '{"name":"t","version":"1.10.0"}\n')
   const base = { spec: 1, project: 't', untilScheme: 'semver', scan: [{ glob: 'lib/*.mjs', comment: '//' }], entries: [], tombstones: [] }
   fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ ...base, ...registry }, null, 2))
   for (const [rel, body] of Object.entries(files)) {
@@ -259,16 +260,36 @@ test('a tombstone cannot have died before it was carried', () => {
   assert.deepEqual(gates(repo({ tombstones: [{ id: 'dead-one', kind: 'rename', what: 'old/path', replace: 'new/path', since: '2.0.0', died: '3.0.0' }] }, { 'lib/a.mjs': 'export {}\n' })), { ok: true, findings: [] })
 })
 
-test('a tree with no version writes null in the bundle instead of 0.0.0', () => {
+test('a tree with no version is a finding, and the bundle records null rather than 0.0.0', () => {
   const root = repo({ entries: [entry()] }, tree)
+  fs.rmSync(path.join(root, 'package.json'))
   const out = path.join(root, 'evidence')
+  // The gate that says "the version that ends this entry has arrived" cannot
+  // run without a version, and a comparison that does not happen is not a pass.
   const r = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--evidence', out], { encoding: 'utf8' })
-  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout, /no readable version/)
   assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8')).version, null)
   assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')).version, null)
   const withVersion = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--version', '1.10.0', '--evidence', out], { encoding: 'utf8' })
   assert.equal(withVersion.status, 0, withVersion.stdout + withVersion.stderr)
   assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8')).version, '1.10.0')
+})
+
+test('a version the scheme cannot read is a finding, not a comparison that never happens', () => {
+  const root = repo({ entries: [entry()] }, tree)
+  fs.writeFileSync(path.join(root, 'package.json'), '{"name":"t","version":"banana"}\n')
+  const out = JSON.parse(spawnSync(process.execPath, [BIN, 'check', '--root', root, '--json'], { encoding: 'utf8' }).stdout)
+  assert.equal(out.ok, false)
+  assert.match(JSON.stringify(out.findings), /version \\"banana\\" is not a semver/)
+  // The flag is the way out: a tree that is not a package can still be judged.
+  assert.equal(spawnSync(process.execPath, [BIN, 'check', '--root', root, '--version', '1.10.0'], { encoding: 'utf8' }).status, 0)
+})
+
+test('a date-scheme tree needs no project version, because no comparison reads one', () => {
+  const root = repo({ untilScheme: 'date', entries: [entry({ since: '2025-01-01', until: '2999-01-01', deprecatedIn: '2025-01-01' })] }, tree)
+  fs.rmSync(path.join(root, 'package.json'))
+  assert.equal(spawnSync(process.execPath, [BIN, 'check', '--root', root], { encoding: 'utf8' }).status, 0)
 })
 
 test('a value with a pipe, a tag and a newline cannot break the page it lands in', () => {

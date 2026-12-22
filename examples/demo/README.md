@@ -1,6 +1,6 @@
 # demo - the smallest tree that passes
 
-Two files and a registry: an entry that carries `--old` until 2.0.0, the code that implements it, and a proof that runs.
+A package with a version, a registry, an entry that carries `--old` until 2.0.0, the code that implements it, and a proof that runs. The version matters: `until` is compared with it, so a tree that names none is refused rather than read as 0.0.0.
 
 ```bash
 backstruct check --root examples/demo

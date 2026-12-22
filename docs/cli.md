@@ -14,7 +14,7 @@ Every verb takes `--root <dir>` (default `.`) and `--json`. Exit codes are part 
 
 ## Where the version comes from
 
-`--version <v>` if the call passes one, else `version` in `<root>/package.json`, else none. A tree that names no version reads as `0.0.0` internally, which is how every `until` stays in the future - `check` stays green because dueness is not its question, and `plan` says `not due - the tree names no version to compare` rather than inventing a date. That is a reading, not a gap, but it is worth knowing before you point `check` at a tree with no manifest: nothing in that run can tell you a deadline has passed.
+`--version <v>` if the call passes one, else `version` in `<root>/package.json`, else none. With no readable version there is nothing to compare an `until` with, and a comparison that cannot be made is not a pass: `check` reports `back-dates: package.json: no readable version`, the bundle records `version: null`, and `plan` says `not due - the tree names no version to compare` rather than inventing a date. A version the scheme cannot read (`"version": "banana"`) earns the same finding. A tree that is not a package passes `--version`, or sets `untilScheme: date`, which needs no version at all.
 
 ## Refusals, and what a machine sees
 

@@ -33,6 +33,9 @@ const tree = (entries, extra = {}) => {
   mkdirSync(join(dir, 'proofs'))
   writeFileSync(join(dir, 'lib', 'api.js'), 'export const oldName = 1\n')
   writeFileSync(join(dir, 'proofs', 'old.md'), 'the proof\n')
+  // A tree that names no version cannot compare an `until` with the version it is
+  // at, so `check` refuses it: the fixture is a package, and says so.
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.0.0' }, null, 2))
   writeFileSync(
     join(dir, 'back.json'),
     JSON.stringify({ spec: 1, project: 'fixture', untilScheme: 'semver', scan: [{ glob: 'lib/**', comment: '//' }], entries, ...extra }, null, 2),

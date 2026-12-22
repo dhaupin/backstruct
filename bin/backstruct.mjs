@@ -445,7 +445,6 @@ const projectVersionKnown = () => {
   }
   return { version: '0.0.0', known: false }
 }
-const projectVersion = () => projectVersionKnown().version
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
 // The same shape found inside a document. A release candidate is a version, and
 // truncating one to its release made a matching stone look wrong.
@@ -592,9 +591,23 @@ function scanAnnotations(reg) {
 }
 
 function gates(reg) {
-  const version = projectVersion()
+  const { version, known: versionKnown } = projectVersionKnown()
   const findings = []
   const add = (gate, where, msg) => findings.push({ gate, where, msg })
+  // A version nobody can read is not version 0.0.0. `cmp` answers null for an
+  // unreadable side, and every `until` comparison then quietly does not happen -
+  // the one gate that says "the version that ends this entry has arrived" would
+  // report nothing on a tree that is at 5.0.0. The bundle already records
+  // `version: null` here; the gate has to say the same thing out loud.
+  if (reg.untilScheme !== 'date') {
+    const pkgRel = relOf(join(ROOT, 'package.json'))
+    const needsVersion = reg.entries.some((e) => e.until) || reg.tombstones.some((t) => t.died || t.until)
+    if (needsVersion && !versionKnown) {
+      add('back-dates', pkgRel, 'no readable version - package.json names none and --version was not given, so no until can be compared with the version this tree is at')
+    } else if (needsVersion && !inScheme(reg.untilScheme, version)) {
+      add('back-dates', pkgRel, `version ${JSON.stringify(String(version))} is not a ${reg.untilScheme} - no until can be compared with it`)
+    }
+  }
   const ids = new Set(reg.entries.map((e) => e.id))
   const dead = new Set(reg.tombstones.map((t) => t.id))
   const deadWhat = new Set(reg.tombstones.map((t) => String(t.what ?? '').trim()))

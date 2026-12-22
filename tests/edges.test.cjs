@@ -19,6 +19,9 @@ const tree = { 'lib/a.mjs': '// BACKSTRUCT: legacy-thing - old flag\nexport {}\n
 
 function repo(registry = {}, files = tree) {
   const root = tmp()
+  // A tree that names no version cannot compare an `until` with the version it is
+  // at, so `check` refuses it; the fixture is a package and says so.
+  fs.writeFileSync(path.join(root, 'package.json'), '{"name":"t","version":"1.10.0"}\n')
   fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify({ ...base, ...registry }, null, 2))
   for (const [rel, body] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
@@ -687,11 +690,16 @@ test('a registry that names no untilScheme is refused, not read as semver', () =
 
 test('plan does not call a missing version an early death', () => {
   const root = repo({ entries: [entry()] })
+  fs.rmSync(path.join(root, 'package.json'))
   const r = run(root, 'plan', '--json')
   assert.equal(r.status, 0, r.stdout + r.stderr)
-  const row = JSON.parse(r.stdout).entries[0]
+  const data = JSON.parse(r.stdout)
+  const row = data.entries[0]
   assert.match(row.blocked, /not due - the tree names no version to compare/)
   assert.doesNotMatch(row.blocked, /early death/)
+  // The plan also carries what `check` refuses, so a plan over an unjudgeable
+  // tree does not read as authoritative.
+  assert.match(JSON.stringify(data.findings), /no readable version/)
 })
 
 test('a markdown cell does not let a value become a link', () => {
