@@ -687,3 +687,9 @@ Checked and already gated in this repo, for the record: an invented gate id in `
 
 The changelog entry for this landed under `[Unreleased]` and CI refused it: `release-unreleased: CHANGELOG.md: Unreleased still carries entries while a dated version exists`. The local run that missed it was `npm test` plus `npm run check`; the battery in this repo is `npm run gates`, which also runs `coreforge sync --check` and `backstruct release`. The entry is in `[1.0.3]` now, where the pending version's notes live, and `backstruct release` answers `1.0.3 has a dated changelog entry and an announcement`.
 
+## Round 41 - a suite the runner never picks up
+
+`npm test` here is `node --test tests/*.test.cjs`. All twelve files match, so nothing is wrong today - but the glob is the only reach a suite has, and a file named `tests/gates.mjs` would pass by hand and run in no lane. That is exactly what was found in tresridge this pass: `test/hardening.mjs` and `test/cycle-memo.mjs`, 46 checks, run by nothing.
+
+`content.test.cjs` reads `tests/` and refuses a file the glob does not match (with a `test-reach: allow` header for a deliberate non-suite), and refuses a `test` script that stopped running the glob it reads. Proven by mutation: `tests/orphan-probe.mjs` fails the check, 285 pass with it removed.
+
