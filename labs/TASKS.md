@@ -573,3 +573,19 @@ Process note, paid for: the `release` gate reads `CHANGELOG.md`, so the battery 
 2. **`verify` on a bundle missing `manifest.json` printed `is not JSON (Cannot read properties of undefined (reading 'toString'))`.** The parse is guarded on the body existing, and a test removes each of the four files in turn and asserts no `internal error` and no `Cannot read properties` reaches the output.
 
 Probes that came back clean this round: a bundle dir with a stray file (refused), re-running `check --evidence` over its own bundle (overwrites, does not refuse), `package.json`/`back.json`/`docs/discussions`/the state doc as directories or files, every documented `trace` key (id, what, code, `file:line`, proof, migration, `registry:spec`, since/until, owner, decision, retiredBy, approver, why, plus the case-insensitive hint), `--` for a flag-shaped name (`trace -- --old`), `--max-behind` values (`0`, `-1`, `abc`, `1.5`, empty, huge), and odd manifest versions (`1.0`, `v2.5.0`, `2.5`, empty, missing, not JSON) - each refused by name.
+
+## Round 31: the probes that came back clean, and one false alarm of my own
+
+No new defect. Written down because "nothing found" is only worth saying if the probes are named:
+
+- every documented `trace` key, plus `trace -- --old` for a flag-shaped name (the docs name the separator, and the parser honours it);
+- the verb between flags (`--json check`), `--help` in a directory with no registry (exit 0, reads nothing), a foreign flag (`check --state` names `drift reads it`);
+- a type-fuzz over sixteen entry fields with four wrong types each, plus every `fixtures[]` element shape: the loader refuses each by name, and no run printed `internal error`, `Cannot read`, or `TypeError`;
+- the offline fixture path end to end (`npm pack` a `./` artifact, `fixtures`, `check`), then tampering with the artifact and deleting it: `does not match its receipt` and `is gone - re-run`, both exit 1;
+- odd manifest versions, `--max-behind` values, `package.json`/`back.json`/the state doc as directories;
+- every internal docs link, and every finding id in `bin/` appearing somewhere in `docs/` or `web/src/shared/`;
+- the deployed docs at `https://docs.creadev.org/backstruct/` carry this window's text (the `plan` reason, the `/back` tombstone, the new `back-target` clause).
+
+The false alarm is worth recording: I "found" a silent pass in the fixture receipt gate by appending a byte to `.backstruct/fixtures/*.tgz`, but the glob matched nothing - the artifact lives one directory deeper, named in the receipt - so the tamper never happened and `check` was right to pass. The probe has to prove the mutation landed before it reads the verdict.
+
+Also checked and left alone: `coreforge update --check` reports `1.10.3 -> 1.10.3` with `docs/connectors.md`, `docs/release-lanes.md`, `docs/theme.md` as conflicts. That is the documented behaviour for a modified shell file, not drift: this site's copies drop the template's `version:` frontmatter (no page here states one, and the frontmatter gate treats it as optional) and `release-lanes.md` carries the site's own "five places one number lives" section.
