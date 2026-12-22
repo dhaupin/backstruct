@@ -307,7 +307,10 @@ function shape(reg) {
     if (!e || typeof e !== 'object' || Array.isArray(e)) bad(`entries[${i}] is not an object`)
     const where = `entries[${i}]${e.id ? ` (${e.id})` : ''}`
     fields(where, e, ENTRY_FIELDS, { died: 'belongs to a tombstone, not an entry - retire writes it', retiredBy: 'belongs to a tombstone, not an entry - retire writes it' })
-    if (typeof e.id !== 'string' || !ID_RE.test(e.id)) bad(`${where}: id ${JSON.stringify(e.id)} must match [a-z][a-z0-9-]{2,40} - no annotation can match it`)
+    // A missing id is its own defect: `JSON.stringify(undefined)` is undefined,
+    // and the message printed the word "undefined" instead of the reason.
+    if (typeof e.id !== 'string' || !e.id) bad(`${where}: no id - an entry with no id cannot be annotated, traced or retired`)
+    if (!ID_RE.test(e.id)) bad(`${where}: id ${JSON.stringify(e.id)} must match [a-z][a-z0-9-]{2,40} - no annotation can match it`)
     if (seen.has(e.id)) bad(`${where}: duplicate id - one id names one thing`)
     seen.add(e.id)
     if (!KINDS.includes(e.kind)) bad(`${where}: kind ${JSON.stringify(e.kind)} is not one of ${KINDS.join(', ')}`)
@@ -377,7 +380,8 @@ function shape(reg) {
     if (!t || typeof t !== 'object' || Array.isArray(t)) bad(`tombstones[${i}] is not an object`)
     const where = `tombstones[${i}]${t.id ? ` (${t.id})` : ''}`
     fields(where, t, TOMB_FIELDS, { owner: 'belongs to an entry - a tombstone records retiredBy', code: 'belongs to an entry - a tombstone names the thing, not the code that carried it' })
-    if (typeof t.id !== 'string' || !ID_RE.test(t.id)) bad(`${where}: id ${JSON.stringify(t.id)} must match [a-z][a-z0-9-]{2,40}`)
+    if (typeof t.id !== 'string' || !t.id) bad(`${where}: no id - a tombstone with no id records that something died, not what`)
+    if (!ID_RE.test(t.id)) bad(`${where}: id ${JSON.stringify(t.id)} must match [a-z][a-z0-9-]{2,40}`)
     for (const k of STRING_FIELDS) if (t[k] !== undefined && t[k] !== null && typeof t[k] !== 'string') bad(`${where}: ${k} must be a string, not ${JSON.stringify(t[k])}`)
     for (const k of STRING_FIELDS) if (typeof t[k] === 'string' && !t[k].trim()) bad(`${where}: ${k} is blank - a string of spaces is an unset variable, not a record`)
     if (dead.has(t.id)) bad(`${where}: duplicate tombstone - a tombstone is written once, never re-added`)
@@ -679,9 +683,12 @@ function gates(reg) {
       // The scan walks real files and refuses to follow links, so an annotation
       // behind one is invisible. Say that instead of "no annotation here".
       if (lstatSync(path).isSymbolicLink()) { add('back-code', at, `code location ${loc} is a symlink - the scan does not follow links, so name the file it points at`); continue }
-      // Same reasoning for the two directories the scan refuses to enter: an
-      // annotation there is invisible, and the file may well carry one.
-      if (/(^|\/)(node_modules|\.git)\//.test(rel)) { add('back-code', at, `code location ${loc} is under ${rel.split('/').find((p) => p === 'node_modules' || p === '.git')}/ - the scan does not enter it, so nothing there can be evidence`); continue }
+      // Same reasoning for the three directories the scan refuses to enter: an
+      // annotation there is invisible, and the file may well carry one. The
+      // cache was the one left out, so a claim on a materialized fixture read
+      // "no annotation here" about a file that had one.
+      const unread = rel.split('/').find((p) => p === 'node_modules' || p === '.git' || p === '.backstruct')
+      if (unread) { add('back-code', at, `code location ${loc} is under ${unread}/ - the scan does not enter it, so nothing there can be evidence`); continue }
       // A directory entry owns everything under it, and the registry's scan
       // globs need not cover it (a shell script is not a module) - so look
       // there directly instead of consulting the glob scan.
@@ -815,11 +822,14 @@ function render(findings, evidencePath) {
 // project is due against today, so a date still ahead is an early death like any
 // other; a semver project is due against its version, and a tree that names none
 // cannot be placed before or after the date at all.
-function notDueReason(reg, e, version, versionKnown) {
+function notDueReason(reg, e, version, versionKnown, decided = false) {
   if (e.until == null) return 'no until - a record with no date cannot be planned'
   if (!inScheme(reg.untilScheme, e.until)) return `until "${e.until}" is not a ${reg.untilScheme} - nothing can say whether it is due`
-  if (reg.untilScheme === 'date') return `early death needs --decision (due ${e.until})`
-  if (!versionKnown) return 'not due - the tree names no version to compare'
+  if (!versionKnown && reg.untilScheme !== 'date') return 'not due - the tree names no version to compare'
+  // A recorded decision answers the early-death question, not the date: the row
+  // is still carried, and "proof still runs" alone sent the reader to delete a
+  // proof that would not have made it retirable.
+  if (decided) return `not due until ${e.until} - the decision on the record allows an early death`
   return `early death needs --decision (due ${e.until})`
 }
 
@@ -847,7 +857,7 @@ function plan(reg) {
     const now = reg.untilScheme === 'date' ? TODAY : version
     const beforeBirth = (reg.untilScheme === 'date' || versionKnown) && e.since && inScheme(reg.untilScheme, e.since) && (order(reg.untilScheme, now, e.since) ?? 0) < 0
     if (beforeBirth) blockers.push(`the tree is at ${now}, before since ${e.since} - nothing can be retired before it was carried`)
-    else if (!due && !e.decision) blockers.push(notDueReason(reg, e, version, versionKnown))
+    else if (!due) blockers.push(notDueReason(reg, e, version, versionKnown, Boolean(e.decision)))
     rows.push({ id: e.id, kind: e.kind, until: e.until, due, proofLive, blocked: blockers.length ? blockers.join('; ') : null })
   }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: true, findings, entries: rows }, null, 2)); return }
@@ -1525,6 +1535,9 @@ function release() {
     const top = cl.match(new RegExp(`^##\\s*\\[?${SEMVER_SRC}\\]?\\s*-\\s*(\\d{4}-\\d{2}-\\d{2})`, 'm'))
     if (!top) add('release-changelog', clRel, 'no dated version heading (## [x.y.z] - YYYY-MM-DD)')
     else if (version && top[1] !== version) add('release-changelog', clRel, `top heading is ${top[1]}, ${which}`)
+    // A heading is "dated" when the date exists: `2026-13-01` matched the shape
+    // and the verb reported a dated entry for a day that never happened.
+    else if (!isDate(top[2])) add('release-changelog', clRel, `the heading for ${top[1]} is dated ${top[2]}, which is not a date on the calendar - the date is what makes the entry dated`)
     const un = cl.match(/^##\s*\[?Unreleased\]?\s*$/m)
     if (un) {
       const rest = cl.slice(un.index + un[0].length)
@@ -1551,6 +1564,9 @@ function release() {
       const said = (body.match(new RegExp(`^version:\\s*["'\`]?v?${SEMVER_SRC}["'\`]?\\s*(?:#.*)?$`, 'm')) || [])[1]
       if (!said) add('release-post', `${discRel}/${hit}`, 'the post names no version in its frontmatter - a post that does not claim a version cannot be the announcement for one')
       else if (said !== version) add('release-post', `${discRel}/${hit}`, `the post says ${said}, ${which}`)
+      // A post that is frontmatter and nothing else announces nothing: the file
+      // existed, so the version was called announced with no text in it.
+      else if (!body.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim()) add('release-post', `${discRel}/${hit}`, 'the post is frontmatter only - an announcement with no text announces nothing')
     }
   }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings }, null, 2)); return findings }
@@ -1637,6 +1653,11 @@ function run() {
   // exists, and 2026-02-30 would move the anti-graveyard boundary by a day.
   const today = flag('--today')
   if (today && !isDate(today)) usage(`--today "${today}" is not a date on the calendar`)
+  // A --dir that points out of the tree is refused whether or not the tree has a
+  // fixture to put in it: the resolver used to run only on the first receipt, so
+  // `check --dir /tmp/out` on a tree with no fixtures accepted a value it would
+  // have refused the moment one appeared.
+  if (has('--dir')) FIXTURE_DIR()
   switch (verb) {
   case 'check': {
     const reg = loadRegistry()

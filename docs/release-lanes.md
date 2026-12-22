@@ -26,7 +26,7 @@ The tag is the last step, not the first. A bump is six edits, and the gates name
 
 1. `package.json` `version` - the packaged version, and the one the tag must equal.
 2. `CHANGELOG.md` - a dated `## [X.Y.Z] - YYYY-MM-DD` section. `backstruct release` refuses entries left under `## [Unreleased]` while a dated version exists, because notes nobody moved are notes nobody shipped.
-3. `docs/discussions/announcing-vX.Y.Z.md` - the post, with `version: X.Y.Z` in its frontmatter. A post that names no version cannot be the announcement for one.
+3. `docs/discussions/announcing-vX.Y.Z.md` - the post, with `version: X.Y.Z` in its frontmatter. A post that names no version cannot be the announcement for one, and a post with no text under its frontmatter announces nothing.
 4. `docs/discussions/index.md` - a row for the post. The discussion gate refuses an unindexed post: a release nobody can browse is not announced.
 5. every docs page whose frontmatter carries `version:` - the frontmatter gate lists them by name when they lag the tree, because a page that claims an old release describes a tree that is gone.
 6. `npm run sync` - the derived surfaces (`docs/_config.yml`, `web/ssr.config.js`, `robots.txt`, `site.webmanifest`) follow the manifest, and `sync --check` refuses drift.

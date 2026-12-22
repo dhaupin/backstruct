@@ -545,3 +545,17 @@ CI (both `test` runs, on `main` and `staging`) failed at **Derived surfaces are 
    - `npm run gates` = `coreforge check --all && coreforge sync --check && node bin/backstruct.mjs check && node bin/backstruct.mjs release` (47 gates, 2 skipped).
    - `npm test` now runs `npm run lint:packs` too - the pack manifest lint was a CI-only lane.
    - `content.test.cjs` reads `test.yml`, resolves each `run:` through the scripts (and through nested `npm run`), and requires the lanes the battery could run to be in `npm test` or `npm run gates`. Network/toolchain lanes (crashtest, eyestruct, web build, jekyll) are named and exempt. Proved by cutting `gates` back to `coreforge check`.
+
+## Round 28: the pass that walked the edges, the dates and the reasons
+
+Five defects, each proved by a probe before the fix and a test after it.
+
+1. **`id undefined` as a message.** `JSON.stringify(undefined)` returns undefined, and the id check templated it into the message for an entry or a tombstone with no id. Split into "no id" and "not the shape", each naming the reason.
+2. **`.backstruct/` was the directory the unread guard forgot.** `code` on a materialized fixture said "no BACKSTRUCT: ... annotation in ..." about a file that carried one. The guard now names all three directories the scan refuses.
+3. **`--dir` was validated lazily.** `FIXTURE_DIR()` ran on the first receipt, so a tree with no fixtures accepted `--dir /tmp/out`. Validated at parse time now.
+4. **`release` counted a day that does not exist and an empty post.** `2026-13-01` matched the date shape; a post that was frontmatter and nothing else matched as an announcement. Both are findings now (`isDate`, and a body check after the frontmatter). The tool's own release fixtures were frontmatter-only, so they carry a body - the shape every post in this repo has.
+5. **`plan` printed `proof still runs` for a row whose date had not arrived.** The not-due reason was skipped when a `decision` was recorded, so the only visible blocker was the proof. The row says `not due until X - the decision on the record allows an early death` now.
+
+Considered and declined, with the reason: `drift` ignores the state doc's `date:` (its documented contract is the `commit:` and `version:` lines), and `check` does not require `retiredBy` on a tombstone (no SPEC statement requires it, `retire` always writes it, and 17 test fixtures would change for a preference rather than a rule).
+
+Probes that came back clean, recorded so they are not walked twice: 2000 entries over 5000 files (`check` 385ms, `plan` 392ms, `trace` 272ms, `page` 145ms); 6000 files under `.git`/`node_modules` skipped in 40ms; CRLF annotations and CRLF state docs; 15 malformed registry shapes, all refused by name with exit 2 and no stack trace; every `page --html`/`--md` value escaped (a `<script>` in `what` renders as text, a `|` as `\|`, a newline as a space); `verify` catching a laundered report by digest, by arithmetic and by the second run; the tombstone ordering cases (early death, before `since`, missing or malformed `died`).

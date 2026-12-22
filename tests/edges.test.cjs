@@ -613,7 +613,10 @@ test('plan lists every reason retire would refuse, not just the first it notices
   assert.match(out2.entries[0].blocked, /early death needs --decision/)
   const decided = repo({ entries: [entry({ until: '9.9.9', decision: 'ADR-1', proof: 'lib/gone.test.cjs' })] })
   const out3 = JSON.parse(run(decided, 'plan', '--json', '--version', '2.0.0').stdout)
-  assert.equal(out3.entries[0].blocked, null, 'a recorded decision is the record an early death needs')
+  // The decision answers the early-death question; the date still holds the row,
+  // and a null here said nothing was in the way of a retirement that is.
+  assert.match(out3.entries[0].blocked, /not due until 9\.9\.9 - the decision on the record allows an early death/)
+  assert.doesNotMatch(out3.entries[0].blocked, /early death needs --decision/)
 })
 
 test('retire keeps the decision the entry already recorded', () => {
@@ -671,7 +674,7 @@ test('a row says RETIRE only when the date has passed and nothing blocks it', ()
   assert.match(r.stdout, /^backstruct plan: 0 retirable now, 1 carried \(the registry has \d+ finding\(s\) - run backstruct check\)$/m)
   assert.match(r.stdout, /^ {2}carried +legacy-thing/m)
   assert.doesNotMatch(r.stdout, /RETIRE/)
-  assert.match(r.stdout, /not due yet/)
+  assert.match(r.stdout, /not due until 9\.9\.9 - the decision on the record allows an early death/)
 })
 
 test('a due entry with no proof left is listed as retirable, and counted', () => {
@@ -826,6 +829,47 @@ test('a glob that can never match a file is refused', () => {
   const doubled = run(repo({ scan: [{ glob: 'lib//a.mjs', comment: '//' }] }), 'check')
   assert.equal(doubled.status, 2)
   assert.match(doubled.stderr, /cannot match a file/)
+})
+
+test('a --dir outside the tree is refused on a tree with no fixture in it', () => {
+  // The resolver ran on the first receipt, so a tree with no fixtures accepted
+  // a value the next fixture would have refused.
+  const root = repo({ entries: [entry()] })
+  for (const dir of ['../out', path.join(os.tmpdir(), 'backstruct-out')]) {
+    const r = raw('check', '--root', root, '--dir', dir)
+    assert.equal(r.status, 2, `--dir ${dir}: ${r.stderr}`)
+    assert.match(r.stderr, /is outside the tree - fixtures are materialized into the repo that declares them/)
+  }
+  assert.equal(run(root, 'check', '--dir', '.backstruct/fixtures').status, 0)
+})
+
+test('a record with no id says so, instead of printing undefined', () => {
+  // `JSON.stringify(undefined)` is undefined, and the message read
+  // `id undefined must match ...` - the reason, not the value, is the message.
+  const noId = repo({ entries: [{ kind: 'surface', what: '--a', since: '1.0.0', deprecatedIn: '1.0.0', until: '2.0.0', why: 'w', proof: 'lib/a.mjs', owner: '@x' }] })
+  const entry = raw('check', '--root', noId)
+  assert.equal(entry.status, 2)
+  assert.match(entry.stderr, /entries\[0\]: no id - an entry with no id cannot be annotated, traced or retired/)
+  assert.doesNotMatch(entry.stderr, /undefined/)
+  const nullId = repo({ entries: [{ id: null, kind: 'surface', what: '--a', since: '1.0.0', deprecatedIn: '1.0.0', until: '2.0.0', why: 'w', proof: 'lib/a.mjs', owner: '@x' }] })
+  assert.match(raw('check', '--root', nullId).stderr, /entries\[0\]: no id/)
+  const stone = repo({ tombstones: [{ kind: 'surface' }] })
+  const tomb = raw('check', '--root', stone)
+  assert.equal(tomb.status, 2)
+  assert.match(tomb.stderr, /tombstones\[0\]: no id - a tombstone with no id records that something died, not what/)
+})
+
+test('a code claim inside the tool cache says the scan does not enter it', () => {
+  // The file may carry the annotation; the scanner refuses the directory, so
+  // "no annotation here" pointed at a line the reader could see.
+  const root = repo({}, { '.backstruct/fx/a.mjs': '// BACKSTRUCT: legacy-thing - old\nexport {}\n' })
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8'))
+  reg.entries.push({ ...entry(), proof: '.backstruct/fx/a.mjs', code: ['.backstruct/fx/a.mjs'] })
+  fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg))
+  const r = run(root, 'check')
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /code location \.backstruct\/fx\/a\.mjs is under \.backstruct\/ - the scan does not enter it/)
+  assert.doesNotMatch(r.stdout, /no BACKSTRUCT: legacy-thing annotation in \.backstruct/)
 })
 
 test('findings in one file come out in line order', () => {

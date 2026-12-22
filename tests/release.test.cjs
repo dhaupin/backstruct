@@ -18,7 +18,7 @@ function repo({ version = '1.10.0', changelog, post = true } = {}) {
   if (changelog !== null) fs.writeFileSync(path.join(root, 'CHANGELOG.md'), changelog ?? `# Changelog\n\n## [Unreleased]\n\n## [${version}] - 2026-12-19\n\n### Fixed\n\n- a thing (#1)\n`)
   if (post) {
     fs.mkdirSync(path.join(root, 'docs', 'discussions'), { recursive: true })
-    fs.writeFileSync(path.join(root, 'docs', 'discussions', `2026-12-19-v${version}.md`), `---\ntitle: v\nversion: ${version}\n---\n`)
+    fs.writeFileSync(path.join(root, 'docs', 'discussions', `2026-12-19-v${version}.md`), `---\ntitle: v\nversion: ${version}\n---\n\nWhat changed, and why it matters.\n`)
   }
   return root
 }
@@ -69,7 +69,7 @@ test('entries left in Unreleased fail once a dated version exists', () => {
 test('a post that quotes its version, or comments it, still names the version', () => {
   for (const line of ['version: "1.10.0"', "version: '1.10.0'", 'version: 1.10.0  # the release', 'version: v1.10.0']) {
     const root = repo()
-    fs.writeFileSync(path.join(root, 'docs', 'discussions', '2026-12-19-v1.10.0.md'), `---\ntitle: v\n${line}\n---\n`)
+    fs.writeFileSync(path.join(root, 'docs', 'discussions', '2026-12-19-v1.10.0.md'), `---\ntitle: v\n${line}\n---\n\nWhat changed.\n`)
     assert.deepEqual(gates(root), { ok: true, findings: [] }, line)
   }
 })
@@ -137,4 +137,23 @@ test('a prerelease post does not stand in for the release', () => {
   fs.writeFileSync(path.join(disc, '2026-12-19-v1.10.0-rc.1.md'), '---\ntitle: rc\nversion: 1.10.0-rc.1\n---\n')
   const out = JSON.parse(run(root).stdout)
   assert.match(JSON.stringify(out), /no post for v1\.10\.0/)
+})
+
+test('a heading dated on a day that never happened is not a dated entry', () => {
+  // The shape matched, so `2026-13-01` read as a dated release and the verb
+  // reported notes for a day that does not exist.
+  const root = repo({ changelog: '# Changelog\n\n## [1.10.0] - 2026-13-01\n\n### Fixed\n\n- a thing\n' })
+  const { ok, findings } = gates(root)
+  assert.equal(ok, false)
+  assert.match(findings[0].msg, /dated 2026-13-01, which is not a date on the calendar/)
+})
+
+test('a post that is frontmatter and nothing else announces nothing', () => {
+  const root = repo()
+  fs.writeFileSync(path.join(root, 'docs', 'discussions', '2026-12-19-v1.10.0.md'), '---\ntitle: v\nversion: 1.10.0\n---\n')
+  const { ok, findings } = gates(root)
+  assert.equal(ok, false)
+  assert.match(findings[0].msg, /the post is frontmatter only - an announcement with no text announces nothing/)
+  fs.writeFileSync(path.join(root, 'docs', 'discussions', '2026-12-19-v1.10.0.md'), '---\ntitle: v\nversion: 1.10.0\n---\n\n## What changed\n\n- a thing\n')
+  assert.deepEqual(gates(root), { ok: true, findings: [] })
 })
