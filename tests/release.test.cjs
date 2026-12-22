@@ -25,6 +25,24 @@ function repo({ version = '1.10.0', changelog, post = true } = {}) {
 const run = (root, ...a) => spawnSync(process.execPath, [BIN, 'release', '--root', root, '--json', ...a], { encoding: 'utf8' })
 const gates = (root) => JSON.parse(run(root).stdout)
 
+test('a directory where a post or the notes belong is a finding, not an internal error', () => {
+  // `readdirSync` matched the directory's name and `readFileSync` then threw
+  // EISDIR, which the top-level handler reported as a bug in the tool.
+  const postDir = repo({ post: false })
+  fs.mkdirSync(path.join(postDir, 'docs', 'discussions', '2026-12-19-v1.10.0.md'), { recursive: true })
+  const r = run(postDir)
+  assert.equal(r.status, 1, r.stdout)
+  assert.match(r.stdout, /is not a regular file - an announcement is a file with frontmatter, and a directory cannot stand in for one/)
+  assert.doesNotMatch(r.stdout, /internal error/)
+  // A directory named CHANGELOG.md is not "no changelog".
+  const clDir = repo({ changelog: null })
+  fs.mkdirSync(path.join(clDir, 'CHANGELOG.md'))
+  const c = run(clDir)
+  assert.equal(c.status, 1, c.stdout)
+  assert.match(c.stdout, /cannot read the changelog \(EISDIR\) - a release is a version with notes/)
+  assert.doesNotMatch(c.stdout, /no changelog/)
+})
+
 test('a version with dated notes and a post passes', () => {
   assert.deepEqual(gates(repo()), { ok: true, findings: [] })
 })

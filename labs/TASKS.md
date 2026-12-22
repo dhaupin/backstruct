@@ -412,3 +412,10 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `"why": " "` and `"owner": "  "` passed the loader and every gate: the checks are `if (!e.why)`, and a space is truthy. The record said nothing, the gate said the record had a reason, and `/back` rendered a blank cell. Same class as `--why ""`, which the parser already refuses.
 - Any string field that is present and blank is refused at load now (`what`, `why`, `owner`, `replace`, `decision`, `approver`, `retiredBy`, and the tombstone's). `null` still means "nothing here", and the key-move `replace: null` case is asserted to stay legal.
 - One test over four fields plus the null control; mutation bites.
+
+## Round 7: the directory where a post belongs
+
+- `release` finds the announcement with `readdirSync(...).find(token)` and then `readFileSync` it. A directory named `announcing-v1.2.0/` matched and the read threw EISDIR - exit 2, "this is a bug in backstruct", for a stray directory in the tree.
+- Now `release-post: docs/discussions/announcing-v1.2.0: is not a regular file - an announcement is a file with frontmatter, and a directory cannot stand in for one`.
+- Same probe on the notes: a directory named `CHANGELOG.md` was reported as "no changelog", sending the reader to write notes that exist. The catch distinguishes ENOENT from everything else and prints the errno.
+- One test, both shapes, no internal error.

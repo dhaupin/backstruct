@@ -70,7 +70,7 @@ The fixture checks are part of `back-proof`, and they are what make a compatibil
 | `release-pkg` | no `package.json` version to check against, or a `--version` that disagrees with the manifest |
 | `release-changelog` | no changelog, no dated version heading, or a top heading that names another version |
 | `release-unreleased` | entries left in `Unreleased` while a dated version exists |
-| `release-post` | a version with no announcement post in `docs/discussions/` |
+| `release-post` | a version with no announcement post in `docs/discussions/`, or a directory standing where the post belongs |
 
 `verify` judges a bundle rather than a tree, and its codes are named for the part of the bundle that did not hold.
 

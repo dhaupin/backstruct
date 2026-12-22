@@ -1440,7 +1440,13 @@ function release() {
   const version = fromFlag ?? manifest
   const which = manifest === version ? `the package is ${version}` : `the version is ${version}`
   let cl = ''
-  try { cl = readFileSync(join(ROOT, clRel), 'utf8') } catch { add('release-changelog', clRel, 'no changelog - a published version with no notes is a version nobody can trust or find') }
+  try { cl = readFileSync(join(ROOT, clRel), 'utf8') } catch (e) {
+    // A directory named CHANGELOG.md is not "no changelog": saying so sends the
+    // reader to write notes that are already there.
+    add('release-changelog', clRel, e.code === 'ENOENT'
+      ? 'no changelog - a published version with no notes is a version nobody can trust or find'
+      : `cannot read the changelog (${e.code ?? e.message}) - a release is a version with notes`)
+  }
   if (cl) {
     const top = cl.match(new RegExp(`^##\\s*\\[?${SEMVER_SRC}\\]?\\s*-\\s*(\\d{4}-\\d{2}-\\d{2})`, 'm'))
     if (!top) add('release-changelog', clRel, 'no dated version heading (## [x.y.z] - YYYY-MM-DD)')
@@ -1461,6 +1467,7 @@ function release() {
     let hit = null
     try { hit = readdirSync(resolve(ROOT, discRel)).find((f) => token.test(f)) } catch { /* no dir */ }
     if (!hit) add('release-post', discRel, `no post for v${version} - every version gets an announcement`)
+    else if (!isRegularFile(join(resolve(ROOT, discRel), hit))) add('release-post', `${discRel}/${hit}`, 'is not a regular file - an announcement is a file with frontmatter, and a directory cannot stand in for one')
     else {
       const body = readFileSync(join(resolve(ROOT, discRel), hit), 'utf8')
       const said = (body.match(new RegExp(`^version:\\s*["'\`]?v?${SEMVER_SRC}["'\`]?\\s*(?:#.*)?$`, 'm')) || [])[1]
