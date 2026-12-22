@@ -69,6 +69,22 @@ test('a state doc with no provenance is not checkable, and says so', () => {
   assert.match(r.stdout, /names no commit/)
   assert.match(r.stdout, /names no version/)
 })
+test('a version longer than a version is not compared as its prefix', () => {
+  // The version was the longest version-shaped prefix of the line, so a stone
+  // saying `1.2.0.1` was compared as `1.2.0` and agreed with a tree at 1.2.0.
+  const root = repoWithHistory(1)
+  fs.writeFileSync(path.join(root, 'STATE.md'), `commit: ${sha(root, 'HEAD')}\nversion: 1.2.0.1\n`)
+  const r = run(root, '--state', 'STATE.md')
+  assert.equal(r.status, 1, r.stdout)
+  assert.match(r.stdout, /version "1\.2\.0\.1" is not a version - a stone names one x\.y\.z/)
+  // A trailing parenthetical and a leading v are still read as the version.
+  for (const line of ['version: 1.2.0 (2026-01-01)', 'version: v1.2.0']) {
+    fs.writeFileSync(path.join(root, 'STATE.md'), `commit: ${sha(root, 'HEAD')}\n${line}\n`)
+    const ok = run(root, '--state', 'STATE.md', '--version', '1.2.0')
+    assert.equal(ok.status, 0, `${line}: ${ok.stdout}`)
+  }
+})
+
 test('drift does not need a registry - a repo with no back.json can still drift', () => {
   const root = repoWithHistory(2)
   fs.rmSync(path.join(root, 'back.json'))

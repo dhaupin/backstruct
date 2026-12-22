@@ -1495,9 +1495,16 @@ function drift() {
   const findings = []
   const add = (gate, msg) => findings.push({ gate, where: statePath, msg })
   const commit = (doc.match(/^\s*(?:stone\s+)?commit:?\s*["'`]?([0-9a-f]{7,40})["'`]?/mi) || [])[1]
-  const version = (doc.match(new RegExp(`^\\s*version:?\\s*["'\`]?v?${SEMVER_SRC}`, 'mi')) || [])[1]
+  // The version is the whole token, not its longest version-shaped prefix:
+  // `version: 1.2.0.1` was read as `1.2.0`, so a stone that named a version the
+  // tree never had agreed with the tree. A trailing parenthetical is still fine.
+  const versionRaw = (doc.match(/^\s*version:?\s*["'`]?([^\s"'`]+)/mi) || [])[1] ?? null
+  const versionToken = versionRaw === null ? null : versionRaw.replace(/^v/, '')
+  const version = versionToken && semver(versionToken) ? versionToken : null
   if (!commit) add('drift-provenance', 'the state doc names no commit - a stone that cannot be compared cannot be trusted')
-  if (!version) add('drift-provenance', 'the state doc names no version')
+  if (!version) add('drift-provenance', versionRaw
+    ? `the state doc's version ${JSON.stringify(versionRaw)} is not a version - a stone names one x.y.z, and a longer string would be compared as a shorter one`
+    : 'the state doc names no version')
   if (commit) {
     const r = spawnSync('git', ['-C', ROOT, 'rev-list', '--count', `${commit}..HEAD`], { encoding: 'utf8' })
     if (r.error) die('drift needs git on PATH to count the commits since a stone - a stone cannot be compared without a history')

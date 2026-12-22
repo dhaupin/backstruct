@@ -419,3 +419,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - Now `release-post: docs/discussions/announcing-v1.2.0: is not a regular file - an announcement is a file with frontmatter, and a directory cannot stand in for one`.
 - Same probe on the notes: a directory named `CHANGELOG.md` was reported as "no changelog", sending the reader to write notes that exist. The catch distinguishes ENOENT from everything else and prints the errno.
 - One test, both shapes, no internal error.
+
+## Round 8: the version that was only a prefix
+
+- `drift` matched the state doc's `version:` line with `v?${SEMVER_SRC}` and took group 1, so `version: 1.2.0.1` was read as `1.2.0`. A stone naming a version the tree never had agreed with the tree - the gate compared a prefix of the claim.
+- The whole token is the version now; one that is not `x.y.z` is refused by name with the reason. `version: 1.2.0 (2026-01-01)` and `version: v1.2.0` still read as `1.2.0` (asserted).
+- One test, three lines, mutation by reverting the token match.
