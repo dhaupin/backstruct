@@ -2,7 +2,7 @@
 permalink: recipes/
 layout: default
 title: Recipes
-description: The seven things a project actually does with a registry - retire a flag, move a path, move a key, alias a value, prove a code claim, watch the calendar, and answer who still uses a name.
+description: The eight things a project actually does with a registry - retire a flag, move a path, move a key, alias a value, prove a code claim, watch the calendar, answer who still uses a name, and judge an evidence bundle somebody sent you.
 ---
 
 # Recipes
@@ -198,6 +198,39 @@ flag. The bracketed list is which fields the name matched: `[what]` means only
 the old name; `[id, what, replace, why]` means the name appears in four places in
 the record.
 
+## 8. Judge an evidence bundle somebody sent you
+
+A CI run hands you `out/audit` - or a colleague does, from a branch you have never checked out. The bundle documents itself: `cd out/audit && sha256sum -c SHA256SUMS` proves the files are the ones `manifest.json` names.
+
+That is all it proves. A digest binds bytes to bytes, so a report edited to `ok: true` with its digests recomputed passes clean:
+
+```text
+$ cd out/audit && sha256sum -c SHA256SUMS
+back.json: OK
+report.json: OK
+manifest.json: OK
+```
+
+`verify` judges the claim instead of the bytes. It re-runs `check` in a fresh process, dated to the bundle's own day, and compares finding for finding:
+
+```text
+$ backstruct verify out/audit
+bundle-rerun: report.json: the second run found 1 finding(s), the bundle records 0
+bundle-rerun: report.json: the second run says ok=false, the bundle says ok=true
+backstruct verify: 2 finding(s)
+```
+
+On a bundle the tool just wrote, the same command says what it can support - *reproduced*, never *authentic*:
+
+```text
+$ backstruct verify out/audit
+backstruct verify: out/audit - 3 file(s), digests agree, report reproduced (1 finding(s), dated 2026-12-22)
+```
+
+The bundle's own date is the date it is re-judged with, because dueness moves with the clock: a bundle from yesterday re-judged today would differ for a reason that is not a defect. It also refuses a bundle whose registry or fixture receipt no longer matches the tree (`bundle-drift` - cut a fresh one), a file the bundle holds but does not list (`bundle-stray`), and a report with no readable date. A tree whose receipts live in a custom `--dir` must be verified with the same `--dir`.
+
+What `verify` cannot do is authenticate. There is no signature and no trust anchor in the loop, so a bundle carried to a machine that does not hold the tree is refused rather than pronounced clean, and a bundle that agrees with this tool's run is a bundle that agrees with this tool's run. If the question is *who* produced it, the answer is a signature, and backstruct does not have one.
+
 ## The registry refuses what it cannot scan
 
 `scan` is declared, not inferred, and it takes exactly two fields:
@@ -230,3 +263,4 @@ cannot read is a glob nobody scans, and a tree nobody scans reports clean.
 | Publish the registry as a page | `page` |
 | Compare a state document with this tree | `drift` |
 | Check a version against its notes and announcement | `release` |
+| Judge an evidence bundle somebody sent you | `verify` |
