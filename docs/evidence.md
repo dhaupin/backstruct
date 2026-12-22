@@ -90,6 +90,8 @@ backstruct verify evidence/
 
 A bundle whose report carries no readable date is refused rather than re-judged on today's: the difference would be the clock's, not the tree's. A bundle cut by a different backstruct version still verifies, and both the success line and any divergence name the two versions - a grammar that moved is a difference that is not the bundle's fault. A tree whose receipts live in a custom `--dir` must be verified with the same `--dir`, or the second run judges a different fixture set - and `verify` reads no `--today`, because the bundle's own date is the one it re-judges with.
 
+Under `--json`, `verify` answers with the same facts the human line prints: `{ ok, bundle, files, date, reproduced, registry, cutBy, judgedBy, findings }`. `date` is the day the bundle was cut (the day the second run is dated to), `reproduced` is the finding count the report records, and `cutBy`/`judgedBy` are the versions - a bundle cut by one grammar and re-judged by another is a difference that is not the bundle's fault, so the object names both instead of leaving a consumer to parse the sentence.
+
 `verify` says *reproduced*, never *authentic*. There is no signature and no trust anchor in the loop: it binds a bundle to a run of this tool, which is exactly what it can prove.
 
 ## Tombstones

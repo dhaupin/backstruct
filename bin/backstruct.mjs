@@ -1498,7 +1498,22 @@ function verify() {
   }
 
   if (JSON_OUT) {
-    console.log(JSON.stringify({ ok: findings.length === 0, bundle: relOf(dir), files: [...listed.keys()], findings }, null, 2))
+    // The human line says how many findings the bundle records, which day it was
+    // cut on, and which version judged it. A consumer reading only the object
+    // could not tell a bundle reproduced by its own grammar from one re-judged by
+    // another, so the object carries the same facts - SPEC 1 says `--json` is the
+    // same data the human output renders, no less.
+    console.log(JSON.stringify({
+      ok: findings.length === 0,
+      bundle: relOf(dir),
+      files: [...listed.keys()],
+      date: report?.at ?? null,
+      reproduced: report?.findings?.length ?? 0,
+      registry: report?.registry ?? null,
+      cutBy: manifest?.tool?.version ?? null,
+      judgedBy: TOOL_VERSION,
+      findings,
+    }, null, 2))
     process.exit(findings.length ? 1 : 0)
   }
   if (!findings.length) {
