@@ -658,3 +658,11 @@ The existing parity test could not see it: it asserts CI's lanes are a subset of
 
 CI runs `--all` now: 50 gates, 2 skipped (the two that only mean something in the shell's own repo).
 
+### `verify` blamed the tree for the directory you stood in, and `--pkg` ate absolute paths
+
+The evidence bundle records the registry's *name* (`report.registry`), not the tree's path. `verify` therefore judges the tree at `--root`, default the current directory. Run it from another tree and the digest differs - and the finding said "the tree moved since the bundle was cut, so the report is about a different registry; cut a fresh bundle". The registry had not moved. The reader is told to cut a bundle when the fix is one flag.
+
+The report already carries `project`, and so does the tree's registry, so the finding can tell the two causes apart: `the tree at /workspace/project/backstruct is project "backstruct", this bundle audits "fixture": verify is reading another tree, so pass --root <the tree the bundle audited>`. The stale-bundle sentence stays for the case it describes.
+
+The same walk found `--pkg` joining its value onto the root: `--registry`, `--state`, `--changelog`, `--dir`, `--evidence` all `resolve(ROOT, ...)`, which honors an absolute path; `--pkg` used `join`, so `/tmp/pkg.json` became `<root>/tmp/pkg.json` and the run refused with "is not a regular file" about a file that was right there. It resolves like the others now, and the test reads the flag both ways (agreeing version passes, disagreeing version is a finding).
+
