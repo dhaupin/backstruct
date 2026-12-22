@@ -437,3 +437,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `check --evidence` unlinks the five names it owns before writing them. A directory at `report.json` (or `SHA256SUMS`) made `unlinkSync` throw EISDIR: exit 2, "this is a bug in backstruct", for a stray directory.
 - It is a named usage refusal now, before anything is unlinked. Same probe on the fixture staging: the artifact search only considers regular files, so a directory named `x.tgz` cannot be read as a tarball.
 - One test: refusal, no internal error, and the clean path still writes a bundle that verifies.
+
+## Round 11: the tombstone that died before it was born
+
+- `retire --version 1.0.0` on an entry with `since: 1.2.0` wrote the tombstone, printed "tombstone written", and exited 0. The next `check` redded it: `back-tombstone: died 1.0.0 is before since 1.2.0`. The write verb wrote a ledger its own gate refuses and called it success.
+- `retire` refuses that death before writing now: "old-thing was carried from 1.2.0; dying at 1.0.0 is before it existed - a tombstone cannot die before its entry was born". The registry is untouched.
+- Test: the refusal, the unchanged registry, then the same retire at 1.5.0 writes a ledger `check` accepts.

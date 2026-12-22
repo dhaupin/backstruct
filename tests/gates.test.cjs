@@ -53,6 +53,22 @@ test('retire refuses while the proof exists, then takes a decision', () => {
   assert.equal(after.entries.length, 0)
   assert.equal(after.tombstones[0].died, '1.10.0')
 })
+test('retire refuses a death before the entry was carried', () => {
+  // `check` refuses a tombstone that died before its entry's `since`, so `retire`
+  // wrote a ledger its own gate redded and printed "tombstone written".
+  const root = repo({ entries: [entry({ proof: 'lib/missing.test.cjs', code: undefined, since: '1.2.0' })] }, { 'lib/a.mjs': 'export {}\n' })
+  const before = spawnSync(process.execPath, [BIN, 'retire', 'legacy-thing', '--root', root, '--version', '1.0.0', '--by', '@y', '--json'], { encoding: 'utf8' })
+  assert.equal(before.status, 1)
+  assert.match(errorOf(before), /was carried from 1\.2\.0; dying at 1\.0\.0 is before it existed/)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8')).entries.length, 1, 'the registry is unchanged')
+  // A death after the birth, with the decision an early death needs, writes a ledger check accepts.
+  const after = spawnSync(process.execPath, [BIN, 'retire', 'legacy-thing', '--root', root, '--version', '1.5.0', '--by', '@y', '--decision', 'x#3', '--json'], { encoding: 'utf8' })
+  assert.equal(after.status, 0, after.stdout + after.stderr)
+  const checked = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--version', '1.5.0', '--json'], { encoding: 'utf8' })
+  assert.equal(checked.status, 0, checked.stdout)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8')).tombstones[0].died, '1.5.0')
+})
+
 test('page and retire answer in JSON like every other verb', () => {
   const root = repo({ entries: [entry({ proof: 'lib/missing.test.cjs' })] }, tree)
   const page = JSON.parse(run(root, 'page').stdout)

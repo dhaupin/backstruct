@@ -892,6 +892,10 @@ function retire(reg, id) {
   // The entry may already record why it is carried past its date; that record is
   // the one the tombstone keeps, so it is not asked for twice and not lost.
   const decision = flag('--decision', e.decision ?? null)
+  // `check` refuses a tombstone that died before its entry was carried, so the
+  // verb that writes the tombstone refuses it too: `retire --version 1.0.0` on an
+  // entry with `since: 1.2.0` wrote a ledger its own gate redded, and said success.
+  if (e.since && inScheme(reg.untilScheme, e.since) && (order(reg.untilScheme, version, e.since) ?? 0) < 0) refuse(`${id} was carried from ${e.since}; dying at ${version} is before it existed - a tombstone cannot die before its entry was born`)
   const early = e.until && inScheme(reg.untilScheme, e.until) && (order(reg.untilScheme, version, e.until) ?? 0) < 0
   if (early && !decision) refuse(`${id} is due at ${e.until}; dying at ${version} is early, and an early death needs --decision <ref> - the record is why the date moved`)
   reg.tombstones.push({ id: e.id, kind: e.kind, what: e.what, replace: e.replace ?? null, since: e.since ?? null, until: e.until ?? null, died: version, decision, retiredBy: flag('--by', e.owner ?? null), approver: approver || undefined, proof: e.proof ?? null, why: flag('--why', e.why ?? null) })
