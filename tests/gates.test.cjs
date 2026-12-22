@@ -317,3 +317,109 @@ test('a proof that is a URL is refused by the loader, not skipped by the gate', 
   assert.equal(r.status, 2, r.stdout + r.stderr)
   assert.match(r.stdout, /is a URL, not a path inside the tree/)
 })
+
+test('a proof that is a symlink out of the tree is refused, not read', () => {
+  // The lexical containment test cannot see a link: `evidence/x.json` is inside
+  // the tree, and the file it lands on is anywhere on the machine. The gate
+  // passed a proof the tree does not carry.
+  const root = repo({ entries: [entry({ proof: './evidence/x.json' })] }, tree)
+  const outside = path.join(tmp(), 'outside.json')
+  fs.writeFileSync(outside, '{"ok":true}\n')
+  fs.mkdirSync(path.join(root, 'evidence'), { recursive: true })
+  fs.symlinkSync(outside, path.join(root, 'evidence', 'x.json'))
+  const r = run(root, 'check')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stdout, /is a link out of the tree/)
+})
+
+test('a symlink that stays inside the tree is still a proof', () => {
+  const root = repo({ entries: [entry({ proof: './evidence/alias.mjs' })] }, { ...tree, 'evidence/real.mjs': 'export {}\n' })
+  fs.symlinkSync(path.join(root, 'evidence', 'real.mjs'), path.join(root, 'evidence', 'alias.mjs'))
+  assert.deepEqual(gates(root), { ok: true, findings: [] })
+})
+
+test('page refuses to write through a symlink out of the tree', () => {
+  const root = repo({ entries: [] }, {})
+  const outside = path.join(tmp(), 'target.md')
+  fs.writeFileSync(outside, 'untouched\n')
+  fs.mkdirSync(path.join(root, 'docs'), { recursive: true })
+  fs.symlinkSync(outside, path.join(root, 'docs', 'back.md'))
+  const r = spawnSync(process.execPath, [BIN, 'page', '--md', 'docs/back.md', '--root', root, '--version', '1.10.0'], { encoding: 'utf8' })
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stdout + r.stderr, /is a link out of the tree/)
+  assert.equal(fs.readFileSync(outside, 'utf8'), 'untouched\n')
+})
+
+test('page refuses to write through a dangling symlink, which would create its target', () => {
+  const root = repo({ entries: [] }, {})
+  const target = path.join(tmp(), 'created.md')
+  fs.mkdirSync(path.join(root, 'docs'), { recursive: true })
+  fs.symlinkSync(target, path.join(root, 'docs', 'back.md'))
+  const r = spawnSync(process.execPath, [BIN, 'page', '--md', 'docs/back.md', '--root', root, '--version', '1.10.0'], { encoding: 'utf8' })
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.equal(fs.existsSync(target), false, 'the dangling target was created')
+})
+
+test('--evidence cannot be a directory link out of the tree', () => {
+  const root = repo({ entries: [entry()] }, tree)
+  const outside = tmp()
+  fs.symlinkSync(outside, path.join(root, 'bundle'))
+  const r = run(root, 'check', '--evidence', 'bundle')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stdout, /is a link out of the tree/)
+  assert.deepEqual(fs.readdirSync(outside), [])
+})
+
+const hasFifo = process.platform !== 'win32'
+const mkfifo = (p) => require('node:child_process').execFileSync('mkfifo', [p])
+
+test('a FIFO where the registry belongs is refused, not read', { skip: !hasFifo && 'no mkfifo on this platform' }, () => {
+  // `readFileSync` on a FIFO blocks until a writer appears: `check` printed nothing
+  // and never returned, so CI hung with no failing line to read.
+  const root = tmp()
+  mkfifo(path.join(root, 'back.json'))
+  const r = spawnSync(process.execPath, [BIN, 'check', '--root', root], { encoding: 'utf8', timeout: 20000 })
+  assert.equal(r.signal, null, 'the run was killed - it blocked on the FIFO')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stdout + r.stderr, /is not a regular file/)
+})
+
+test('a FIFO where a drift state belongs is refused, not read', { skip: !hasFifo && 'no mkfifo on this platform' }, () => {
+  const root = repo({ entries: [] }, {})
+  mkfifo(path.join(root, 'state.json'))
+  const r = spawnSync(process.execPath, [BIN, 'drift', '--state', 'state.json', '--root', root], { encoding: 'utf8', timeout: 20000 })
+  assert.equal(r.signal, null, 'the run was killed - it blocked on the FIFO')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stdout + r.stderr, /is not a regular file/)
+})
+
+test('a FIFO under a scan glob is a finding, not a hang', { skip: !hasFifo && 'no mkfifo on this platform' }, () => {
+  const root = repo({ entries: [entry()] }, tree)
+  mkfifo(path.join(root, 'lib', 'pipe.mjs'))
+  const r = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--version', '1.10.0', '--json'], { encoding: 'utf8', timeout: 20000 })
+  assert.equal(r.signal, null, 'the run was killed - it blocked on the FIFO')
+  const out = JSON.parse(r.stdout)
+  assert.match(JSON.stringify(out.findings), /is not a regular file, so its annotations cannot be checked/)
+})
+
+test('a globstar chain cannot make the scan exponential', () => {
+  // Forty `**` segments compiled to forty nested repeats: `check` never returned.
+  // The matcher settles each pair once, so the run is bounded by the two lengths.
+  const deep = Array.from({ length: 30 }, () => 'a').join('/')
+  const root = repo({ scan: [{ glob: `${Array.from({ length: 40 }, () => '**').join('/')}/x`, comment: '//' }] }, { [`${deep}/f.mjs`]: '// x\n' })
+  const started = Date.now()
+  const r = run(root, 'check')
+  const took = Date.now() - started
+  assert.ok(took < 15000, `the scan took ${took}ms - it is back to backtracking`)
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout, /matched no file/)
+})
+
+test('a trailing globstar still names a file, and one globstar is any depth', () => {
+  const nested = { 'lib/a/b/c.mjs': '// BACKSTRUCT: legacy-thing - old flag\n' }
+  const deepEntry = entry({ code: ['lib/a/b/c.mjs'], proof: 'lib/a/b/c.mjs' })
+  assert.equal(gates(repo({ scan: [{ glob: 'lib/**', comment: '//' }], entries: [deepEntry] }, nested)).ok, true)
+  assert.equal(gates(repo({ scan: [{ glob: 'lib/**/*.mjs', comment: '//' }], entries: [deepEntry] }, nested)).ok, true)
+  const shallow = gates(repo({ scan: [{ glob: 'lib/*.mjs', comment: '//' }], entries: [entry()] }, nested))
+  assert.match(JSON.stringify(shallow), /matched no file/)
+})
