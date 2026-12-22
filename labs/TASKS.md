@@ -293,3 +293,13 @@ The rolling work log for backstruct. Every session appends a dated entry; the lo
 
 - The announcement said "eight runs" and listed eight; rounds 5 and 6 made it ten. The post now names the flag a verb never took and the empty value read as the default, and the changelog intro counts ten.
 - Checked the post against `backstruct release` (it reads the section and the post together): PASS. `check`: PASS. Battery: 194.
+
+## Session close - seven rounds, seven PRs, nothing tagged
+
+Standing directive honoured: walk every feature of both tools, hunting the green check that never judges the tree. Nothing was tagged (on hold by instruction).
+
+backstruct: #33 a flag the verb does not take is refused (`check --state`, `plan --evidence`, `trace --md` were no-ops); #34 an empty value is an unset variable, not a request (`--root ""` judged the cwd); #35 the 1.0.1 post counts ten runs, not eight.
+
+tresridge: #101 an extension module that arms nothing no longer reads as a green run; #102 an empty flag value is refused, and `--decl=x` is no longer "unknown flag"; #103 the refusals a call earns - sixteen codes documented, each earned by a live probe, with a check that compares the table against `bin/cli.mjs` in both directions; #104 a packs root is descended through, so `--packs ./packs` and `lint-packs ./packs` work on the layout both hosts ship.
+
+Still open, deliberately: tresridge's `web/src/shared/{why,what,how}.md` and `How.jsx` are unseeded shell seams - tresridge's landing carries Start/Status/Packs/About instead, which is a shape choice, not a gap. `coreforge update --check` is clean on 1.10.3 in both repos.
