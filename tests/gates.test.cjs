@@ -199,6 +199,25 @@ test('retire refuses an approver who is also the owner', () => {
   assert.equal(r.status, 1)
   assert.match(errorOf(r), /separation of duties/)
 })
+test('a handle is one person in any case, with or without the @', () => {
+  // `approver === owner` compared strings, so `@Dhaupin` approved `@dhaupin`'s
+  // own retirement - one person, two spellings, and the rule meant to stop it.
+  for (const approver of ['@X', 'x', ' @x ', 'X']) {
+    const root = repo({ entries: [entry({ owner: '@x' })] }, tree)
+    const r = run(root, 'retire', 'legacy-thing', '--force', '--approver', approver)
+    assert.equal(r.status, 1, `${approver} approved the owner's retirement`)
+    assert.match(errorOf(r), /separation of duties/)
+  }
+  // A different handle still approves, and the tombstone records both names.
+  const root = repo({ entries: [entry({ owner: '@x' })] }, tree)
+  assert.equal(run(root, 'retire', 'legacy-thing', '--force', '--approver', '@y', '--by', '@z', '--decision', 'x#1').status, 0)
+  const t = JSON.parse(fs.readFileSync(path.join(root, 'back.json'), 'utf8')).tombstones[0]
+  assert.equal(t.approver, '@y')
+  assert.equal(t.retiredBy, '@z')
+  // The tombstone records who retired and who approved, not the old owner: the
+  // loader refuses `owner` on a tombstone for exactly that reason.
+  assert.equal(t.owner, undefined)
+})
 test('check --evidence writes a bundle whose digests match the files', () => {
   const root = repo({ entries: [entry()] }, tree)
   const out = path.join(root, 'evidence')

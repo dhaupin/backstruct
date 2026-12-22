@@ -886,7 +886,11 @@ function retire(reg, id) {
   if (!reg.entries[i].replace) refuse(`${id} has no replace - a tombstone must say what took its place; add one to the entry first`)
   const e = reg.entries[i]
   const approver = flag('--approver')
-  if (approver && e.owner && approver === e.owner) refuse(`${id}: the approver must differ from the owner (${approver}) - separation of duties, SPEC 1 section 7.5`)
+  // An identity is the handle, and a handle has one spelling: `@Dhaupin`,
+  // `@dhaupin` and `dhaupin` are one person on GitHub, and a capital letter used
+  // to sign your own retirement past this refusal.
+  const samePerson = (a, b) => String(a ?? '').trim().replace(/^@/, '').toLowerCase() === String(b ?? '').trim().replace(/^@/, '').toLowerCase()
+  if (approver && e.owner && samePerson(approver, e.owner)) refuse(`${id}: the approver must differ from the owner (${e.owner}) - separation of duties, SPEC 1 section 7.5, and a handle is the same person in any case or with or without the @`)
   const proofPath = e.proof ? e.proof.split('#')[0] : null
   if (proofPath && existsSync(join(ROOT, proofPath)) && !has('--force')) refuse(`proof ${proofPath} still exists - the old path is still exercised; delete the proof first, or --force`)
   // The entry may already record why it is carried past its date; that record is

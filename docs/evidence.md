@@ -53,7 +53,7 @@ A solo repo is lean by default: `retire` records the owner as `retiredBy` and mo
 backstruct retire profile-flag --version 2.0.0 --decision your-org/your-repo#412 --approver @reviewer
 ```
 
-The verb refuses when the approver and the owner are the same person, and the tombstone records both names. That is the check an auditor actually looks for: the person who decided to remove something is not the only person who agreed.
+The verb refuses when the approver and the owner are the same person - compared as handles, so `@Dhaupin`, `@dhaupin` and `dhaupin` are one identity and a capital letter does not sign your own retirement - and the tombstone records both names. That is the check an auditor actually looks for: the person who decided to remove something is not the only person who agreed.
 
 ## The evidence bundle
 

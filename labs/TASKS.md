@@ -443,3 +443,10 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `retire --version 1.0.0` on an entry with `since: 1.2.0` wrote the tombstone, printed "tombstone written", and exited 0. The next `check` redded it: `back-tombstone: died 1.0.0 is before since 1.2.0`. The write verb wrote a ledger its own gate refuses and called it success.
 - `retire` refuses that death before writing now: "old-thing was carried from 1.2.0; dying at 1.0.0 is before it existed - a tombstone cannot die before its entry was born". The registry is untouched.
 - Test: the refusal, the unchanged registry, then the same retire at 1.5.0 writes a ledger `check` accepts.
+
+## Round 12: one person, two spellings
+
+- `retire` compared `approver === owner` as strings. `--approver @Dhaupin` on an entry owned by `@dhaupin` was accepted, and so were `dhaupin` and `DHAUPIN`: one GitHub account, three spellings, and separation of duties - the rule that says the person who decided is not the only person who agreed - was off.
+- Both sides are handles now: trimmed, `@` stripped, lowercased. `@Dhaupin`, `@dhaupin`, `dhaupin`, ` @Dhaupin ` and `DHAUPIN` all refuse; `@someone` still approves.
+- SPEC 7.5 said `approver === owner`; it says "the same person, compared as handles" now, and so do `docs/evidence.md` and the help text.
+- Test: four spellings refuse, a different handle approves, and the tombstone records `approver` and `retiredBy` (and no `owner`, which the loader refuses on a tombstone).
