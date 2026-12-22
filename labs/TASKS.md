@@ -648,3 +648,13 @@ tresridge: `unknown-command` was reachable only when the typo carried a valid tr
 
 The table in `docs/cli.md` had also gone stale behind #44: it still listed `verify` as `{ ok, bundle, files[], findings[] }` after the object grew `date`, `reproduced`, `registry`, `cutBy` and `judgedBy`. A JSON table that a host is meant to build against is a contract, and a contract that lists five of ten fields is wrong in the direction that costs a caller the most. Both rows are current now.
 
+### CI ran 39 of 50 gates, and the one it skipped refuses a moving tag
+
+The workflow's tree lane called `npx --no-install coreforge check`. The battery (`npm run gates`) calls `coreforge check --all`. Diffing the two runs by gate name: 11 gates only the battery ran - ACTION PINS, CHANGELOG, DISCUSSION, PACK, OWNERSHIP, TEST REACH, BIRTH-GATE, PRESTRUCT PINS among them.
+
+ACTION PINS is the one that matters. It walks every `uses:` in `.github/workflows/` and refuses a ref that is not a full SHA. That gate never ran on a pull request. A contributor could add `uses: actions/checkout@v4` - a mutable tag any upstream compromise can retarget - and the battery would merge it green, in a repo whose workflow header says "Pins are EXACT (a moving `latest` is a supply-chain hole)".
+
+The existing parity test could not see it: it asserts CI's lanes are a subset of the battery's, and `"coreforge check --all".includes("coreforge check")` is true. The subset is satisfied by running less. The new assertion reads the tier itself, and it was proved by cutting `--all` back out and watching it fail.
+
+CI runs `--all` now: 50 gates, 2 skipped (the two that only mean something in the shell's own repo).
+

@@ -151,6 +151,13 @@ test('every lane CI runs is one the local battery runs', () => {
   for (const lane of lanes) {
     assert.ok(local.includes(lane), `CI runs ${JSON.stringify(lane)}, the local battery does not: ${JSON.stringify(scripts.gates)}`)
   }
+  // The other direction, which the substring check above cannot see: the local
+  // battery runs `coreforge check --all` and CI ran the default tier, so 11
+  // gates - ACTION PINS among them, the one that refuses an action pinned to a
+  // moving tag - were judged on a laptop and never in the lane that merges.
+  const checkLane = lanes.find((l) => /coreforge check/.test(l))
+  assert.ok(checkLane, 'CI runs no coreforge check lane')
+  assert.ok(/--all/.test(checkLane), `CI runs ${JSON.stringify(checkLane)} without --all, so the opt-in tier is unjudged there`)
 })
 
 test('the README status names the version the manifest has', () => {
