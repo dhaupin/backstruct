@@ -5,7 +5,9 @@
 
 const test = require('node:test')
 const assert = require('node:assert')
-const { readFileSync, readdirSync, statSync, rmSync } = require('node:fs')
+const { readFileSync, readdirSync, statSync, rmSync, mkdtempSync, writeFileSync, mkdirSync } = require('node:fs')
+const { spawnSync } = require('node:child_process')
+const { tmpdir } = require('node:os')
 const { join, dirname } = require('node:path')
 const { execFileSync } = require('node:child_process')
 
@@ -39,6 +41,65 @@ test('every finding code is documented, and the gates page names the whole set',
   const gates = read('docs/gates.md')
   const absent = codes.filter((c) => !gates.includes(c))
   assert.deepEqual(absent, [], `codes the gates page does not name: ${absent.join(', ')}`)
+})
+
+test('a JSON example in the docs is the shape the tool prints', () => {
+  // A fenced JSON block is a claim about `--json` output, and nothing read them:
+  // docs/gates.md could say `"message"` where the tool prints `"msg"` and all 285
+  // tests stayed green. Each published shape is compared with a run of this build.
+  const flat = (o, at = '', out = []) => {
+    out.push(at || '.')
+    if (Array.isArray(o)) for (const v of o) flat(v, at + '[]', out)
+    else if (o && typeof o === 'object') for (const k of Object.keys(o)) flat(o[k], at ? `${at}.${k}` : k, out)
+    return out
+  }
+  const shape = (o) => [...new Set(flat(o))].sort().join(', ')
+
+  const scratch = mkdtempSync(join(tmpdir(), 'backstruct-docs-'))
+  mkdirSync(join(scratch, 'tests'))
+  writeFileSync(join(scratch, 'package.json'), '{ "name": "scratch", "version": "2.0.0" }\n')
+  writeFileSync(join(scratch, 'tests', 'gone.test.cjs'), '// the old path\n')
+  writeFileSync(join(scratch, 'back.json'), JSON.stringify({
+    spec: 1, project: 'scratch', untilScheme: 'semver', scan: [{ glob: 'bin/**/*.mjs', comment: '//' }],
+    entries: [{ id: 'gone-flag', kind: 'surface', what: '--gone', owner: '@a', since: '1.0.0', until: '1.9.0', proof: 'tests/gone.test.cjs', replace: '--new', why: 'replaced' }],
+  }, null, 2))
+
+  const run = (...args) => {
+    const r = spawnSync(process.execPath, [join(ROOT, 'bin', 'backstruct.mjs'), ...args, '--json'], { encoding: 'utf8' })
+    return { status: r.status, body: JSON.parse(r.stdout) }
+  }
+  const report = run('check', '--root', scratch)
+  // Two classes of refusal are published in the docs - a usage refusal (exit 2) and a
+  // refusal the tree caused (exit 1) - so both are reproduced rather than assumed.
+  const usage = run('check', '--root', join(scratch, 'nowhere'))
+  const tree = run('retire', 'gone-flag', '--version', '2.0.0', '--root', scratch)
+  rmSync(scratch, { recursive: true, force: true })
+  const refusals = [usage, tree]
+  assert.deepEqual(refusals.map((r) => r.status).sort(), [1, 2], 'the two refusal classes were meant to exit 1 and 2')
+  assert.equal(report.body.ok, false, 'the scratch tree was meant to produce one finding')
+  assert.ok(report.body.findings.length >= 1, 'the scratch tree was meant to produce findings')
+
+  let saidReport = 0
+  let saidRefusal = 0
+  for (const { file, text } of docs) {
+    for (const [, body] of text.matchAll(/```json\n([\s\S]*?)\n```/g)) {
+      let said
+      try { said = JSON.parse(body) } catch { continue } // a fragment, not a shape claim
+      if (said && said.findings) {
+        assert.equal(shape(said), shape(report.body), `${file} publishes a check shape the tool does not print`)
+        for (const f of said.findings) assert.ok(codes.includes(f.gate), `${file} publishes a finding from gate \`${f.gate}\`, which the tool cannot emit`)
+        saidReport++
+      }
+      if (said && said.ok === false && said.error) {
+        for (const r of refusals) assert.equal(shape(said), shape(r.body), `${file} publishes a refusal shape the tool does not print`)
+        assert.ok(refusals.some((r) => r.status === said.error.code), `${file} publishes error.code ${said.error.code}, and no refusal class of this build exits ${said.error.code}`)
+        assert.equal(typeof said.error.message, 'string', `${file} publishes a refusal with no message`)
+        saidRefusal++
+      }
+    }
+  }
+  assert.ok(saidReport, 'no docs page publishes the check report shape')
+  assert.ok(saidRefusal, 'no docs page publishes the refusal shape')
 })
 
 test('every file under tests/ is one the runner picks up', () => {
