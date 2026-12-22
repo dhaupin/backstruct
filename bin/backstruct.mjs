@@ -852,7 +852,11 @@ function plan(reg) {
 // the file an annotation sits in, or the person who owns it are all ways to
 // arrive at the same record. `fold` is identity for the search and lowercase for
 // the hint a case-mismatched query earns.
-const TRACE_FIELDS = ['id', 'what', 'replace', 'why', 'owner', 'retiredBy', 'approver', 'migration']
+// A decision reference and the dates are records too: "which decision retired
+// this" and "what dies at 2.0.0" are questions the tool answers in its output,
+// so `trace` has to be able to find them - it said "nobody wrote it down" about
+// a decision the tombstone carried in its own text.
+const TRACE_FIELDS = ['id', 'what', 'replace', 'why', 'owner', 'retiredBy', 'approver', 'migration', 'decision', 'died', 'since', 'until']
 function traceReasons(h, needle, annotations, fold = String) {
   const n = fold(needle)
   const hit = (v) => v != null && fold(v).includes(n)

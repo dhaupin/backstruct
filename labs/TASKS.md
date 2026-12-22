@@ -480,3 +480,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - A `SHA256SUMS` rewritten with CRLF endings (a Windows checkout, an editor) made every line malformed: `verify` reported three malformed lines, three "stray" files, and three manifest disagreements - nine findings, none of them naming the line endings, all of them blaming a bundle whose digests were fine.
 - One finding now: "uses CRLF line endings - the digests still agree, but `sha256sum -c` reads every line as malformed; the bundle is written with \n". The lines are still parsed, so the digests and the manifest are still judged.
 - One test: the finding, and the absence of the three cascades.
+
+## Round 18: the decision it prints itself
+
+- `trace` searched the id, `what`, `replace`, `why`, owner, `retiredBy`, `approver`, `migration`, code, proof, fixtures and annotations. Not `decision`, `since`, `until` or `died` - so `trace acme/repo#412`, the ref the tombstone prints in its own line, answered "nothing knows \"acme/repo#412\" - ... nobody wrote it down". The ref was right there in the record.
+- The four fields are searched now: `trace 2.0.0` finds what dies there, `trace <decision>` finds the retirement that decision made, and the reasons name `decision`/`until`/`since`/`died`.
+- One test: a decision, an `until`, and a `since`.

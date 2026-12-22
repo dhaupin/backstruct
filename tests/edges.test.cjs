@@ -786,6 +786,23 @@ test('trace finds a record by the person who owns it, and a tombstone by its app
   assert.ok(byApprover[0].matched.includes('approver'))
 })
 
+test('trace finds a record by its decision and by its dates', () => {
+  // "Which decision retired this" and "what dies at 2.0.0" are questions the
+  // output answers, and `trace` said "nobody wrote it down" about both.
+  const root = repo({
+    entries: [entry({ since: '1.0.0', until: '2.0.0' })],
+    tombstones: [{ id: 'dead-thing', kind: 'surface', what: '--dead', replace: '--live', since: '0.1.0', until: '1.0.0', died: '1.0.0', decision: 'acme/repo#412', why: 'gone' }],
+  })
+  const byDecision = JSON.parse(jrun(root, 'trace', 'acme/repo#412').stdout).matches
+  assert.deepEqual(byDecision.map((m) => m.id), ['dead-thing'])
+  assert.ok(byDecision[0].matched.includes('decision'))
+  const byDate = JSON.parse(jrun(root, 'trace', '2.0.0').stdout).matches
+  assert.deepEqual(byDate.map((m) => m.id), ['legacy-thing'])
+  assert.ok(byDate[0].matched.includes('until'))
+  const byBirth = JSON.parse(jrun(root, 'trace', '0.1.0').stdout).matches
+  assert.deepEqual(byBirth.map((m) => m.id), ['dead-thing'])
+})
+
 test('a trace that only misses on case says so, and names what it would have found', () => {
   const root = repo({ entries: [entry()] })
   const r = run(root, 'trace', 'LEGACY-THING')
