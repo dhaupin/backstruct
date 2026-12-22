@@ -330,3 +330,10 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 
 - Walking `--evidence` on a fixture with no `package.json` surfaced a reading worth writing down: an unknown version is `0.0.0` internally, so every `until` sits in the future, `check` is green, and nothing in that run can tell you a deadline passed. `plan` already says `not due - the tree names no version to compare`; `docs/cli.md` now says the wider version, under "Where the version comes from".
 - The evidence bundle verifies independently: `cd out/audit && sha256sum -c SHA256SUMS` returns OK for all four files, and `manifest.json` records `version: null` rather than inventing one.
+
+## Session: the bundle gets a second judge, and the release lane gets walked
+
+- `verify <bundle>` (1.0.3): a digest binds bytes to bytes, not a verdict to a run. A `report.json` edited to `ok: true` with every digest recomputed passed `sha256sum -c` clean; `verify` re-runs the audit in a fresh process dated to the bundle's own day and compares finding for finding, so that bundle now fails `bundle-rerun`. It also checks the bundle's arithmetic, its subject (registry + receipt must still be the tree's), and refuses a file the bundle holds but does not list.
+- The edges of `verify` were walked the same session: `--today` is refused (the bundle's own date is the one it re-judges with - accepting it silently would have been a flag that judges nothing), a custom `--dir` is carried into the second run (without it the second run judged a different fixture set and reported a difference the bundle never had), and a report with no readable date is refused rather than compared against today's clock.
+- CI went red on the release lane for a reason worth keeping: adding an entry under `## [Unreleased]` while a dated version exists is `release-unreleased`. The fix is the release, not a note - 1.0.3 is dated, posted, and indexed.
+- Three shell-owned docs pages stamped `version: 1.0.2` in frontmatter, a claim that goes stale on every release. The frontmatter gate offered dropping the field; the field is gone rather than bumped, so the next release has nothing to chase.
