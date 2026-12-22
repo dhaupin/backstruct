@@ -3,7 +3,7 @@ permalink: release-lanes/
 layout: default
 title: Publish and release, two lanes
 description: publish.yml publishes to the registries and mirrors what it shipped; the mirror can be re-run without touching the publish chain.
-version: 1.0.1
+version: 1.0.2
 ---
 
 # Publish and release, two lanes
@@ -20,6 +20,19 @@ The split exists because the two halves fail differently. A publish is irreversi
 - Every probe reads the registry's status code, not the tool's exit status: `200` means this version is already served (skip), `404` means it is new (publish), and anything else - `403`, `429`, a `5xx` - stops the job with the code. A refusal read as "not served" is how a re-cut publishes over a version that is already there, and it is the same class of bug in both directions: crates.io refuses a client it does not recognise, so the crates probe and `verify-release` both name their client in a `User-Agent` and both treat a refusal as a refusal.
 - Every artifact is uploaded under a stable name, so the mirror needs no registry poll.
 - Its verify half is registry truth: the bytes the registry serves, compared against the registry's own published digest, plus completeness of the version's file set.
+
+### Cutting a version: the five places one number lives
+
+The tag is the last step, not the first. A bump is six edits, and the gates name every one of them after the fact if you miss it - `npm run check` is the walk:
+
+1. `package.json` `version` - the packaged version, and the one the tag must equal.
+2. `CHANGELOG.md` - a dated `## [X.Y.Z] - YYYY-MM-DD` section. `backstruct release` refuses entries left under `## [Unreleased]` while a dated version exists, because notes nobody moved are notes nobody shipped.
+3. `docs/discussions/announcing-vX.Y.Z.md` - the post, with `version: X.Y.Z` in its frontmatter. A post that names no version cannot be the announcement for one.
+4. `docs/discussions/index.md` - a row for the post. The discussion gate refuses an unindexed post: a release nobody can browse is not announced.
+5. every docs page whose frontmatter carries `version:` - the frontmatter gate lists them by name when they lag the tree, because a page that claims an old release describes a tree that is gone.
+6. `npm run sync` - the derived surfaces (`docs/_config.yml`, `web/ssr.config.js`, `robots.txt`, `site.webmanifest`) follow the manifest, and `sync --check` refuses drift.
+
+Nothing here is a version of the version. `backstruct release` reads the same three statements - manifest, notes, post - and the frontmatter and discussion gates read the other two, so a bump that updates four of the five fails with the fifth named.
 
 ### What the verify leg demands of the package
 

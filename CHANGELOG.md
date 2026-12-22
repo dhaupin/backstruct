@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-20
+
+The verbs were the last surface nothing walked. The content tests judge the docs and the gates judge this repo's registry, so `check`, `plan`, `trace`, `fixtures`, `retire`, `page`, `drift` and `release` were exercised by hand and never by CI - which is the shape of a silent pass: a refusal that stops refusing still exits 0.
+
+### Added
+
+- **The tool battery.** No test walked the verbs: `check`, `plan`, `trace`, `fixtures`, `retire`, `page`, `drift` and `release` were only ever exercised by hand. `tests/tool.test.cjs` (14 cases, run by `npm test`) builds a tree for each one and asserts the exit code *and* the message: a clean pass with `--json` `ok`, a missing `since` as a finding, a proof that does not exist, an unknown flag as a usage error rather than a quiet `check`, `--root ""` refused instead of judging the working directory, every `retire` refusal in order (no `--version` -> 2, approver is the owner -> 1, proof still runs -> 1) and the tombstone it writes when nothing blocks, a fixture materialized then tampered with then deleted (digest mismatch, then "is gone"), `page --md back.json` refused with the ledger byte-identical, `drift` on a missing stone, a stone with no commit and an unknown revision, and `release` refusing unreleased entries, a missing post and a `--version` that disagrees with the manifest. Mutation-tested: disabling the digest comparison fails the fixture case, and weakening the `--version` guard fails the retire case because the assertion names the flag, not just the exit code.
+
 ## [1.0.1] - 2026-12-21
 
 The first patch, and every fix in it came from walking the tool's own surfaces instead of reading them. Ten runs came back clean without judging the tree, or wrote something the caller never named: a proof that was a link, a scan rule that reached no file, a plan printed over a registry the gates had just refused, a fixture spec that named a path on the machine, a JSON key stated twice, a page written outside the repo, a project name that rewrote the frontmatter, a tilde fence read as a claim, a flag the verb never took, an empty value read as the default, a symlink that walked a path out of the tree, a pipe where a file belongs, a glob that took the scan with it, and a message that named a native function. Nothing in SPEC 1's grammar changes; what changes is that the loader and the gates refuse the shapes that let a claim go unread.

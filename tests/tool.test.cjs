@@ -1,0 +1,234 @@
+// The tool battery: every verb, its exit code, and the message a caller
+// branches on. The content tests judge the docs; these judge the behaviour the
+// docs describe. A verb whose refusal stopped refusing still exits 0, so the
+// only way to know is to walk it on a tree built to fail.
+
+const test = require('node:test')
+const assert = require('node:assert')
+const { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync } = require('node:fs')
+const { join, dirname } = require('node:path')
+const { tmpdir } = require('node:os')
+const { spawnSync, execFileSync } = require('node:child_process')
+
+const ROOT = join(dirname(__filename), '..')
+const BIN = join(ROOT, 'bin', 'backstruct.mjs')
+
+/** Run a verb in a tree and hand back its exit code and both streams. */
+const run = (cwd, args) => {
+  const r = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: 'utf8' })
+  return { code: r.status, out: r.stdout, err: r.stderr, both: `${r.stdout}${r.stderr}` }
+}
+
+/** A tree with one live alias and everything the gates want from it. */
+const tree = (entries, extra = {}) => {
+  const dir = mkdtempSync(join(tmpdir(), 'backstruct-tool-'))
+  mkdirSync(join(dir, 'lib'))
+  mkdirSync(join(dir, 'proofs'))
+  writeFileSync(join(dir, 'lib', 'api.js'), 'export const oldName = 1\n')
+  writeFileSync(join(dir, 'proofs', 'old.md'), 'the proof\n')
+  writeFileSync(
+    join(dir, 'back.json'),
+    JSON.stringify({ spec: 1, project: 'fixture', untilScheme: 'semver', scan: [{ glob: 'lib/**', comment: '//' }], entries, ...extra }, null, 2),
+  )
+  return dir
+}
+
+const alias = (over = {}) => ({
+  id: 'old-name', kind: 'alias', what: 'oldName', why: 'renamed', owner: 'ana',
+  proof: 'proofs/old.md', since: '1.0.0', until: '2.0.0', resolves: false, replace: 'new-name',
+  ...over,
+})
+
+test('the help names every verb and exits 0 without reading a tree', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'backstruct-help-'))
+  const r = run(dir, ['--help'])
+  assert.equal(r.code, 0)
+  for (const verb of ['check', 'plan', 'trace', 'fixtures', 'retire', 'page', 'drift', 'release']) {
+    assert.match(r.out, new RegExp(`^ {2}${verb}\\b`, 'm'), `the help does not list ${verb}`)
+  }
+})
+
+test('a flag the tool does not know is a usage error, not a quiet check', () => {
+  const dir = tree([alias()])
+  const r = run(dir, ['--evidance', 'out'])
+  assert.equal(r.code, 2)
+  assert.match(r.both, /evidance|unknown|unrecognized/i)
+})
+
+test('an empty flag value is a usage error, never the working directory', () => {
+  const dir = tree([alias()])
+  const r = run(dir, ['check', '--root', ''])
+  assert.equal(r.code, 2)
+})
+
+test('check: a clean tree passes, and --json says ok', () => {
+  const dir = tree([alias()])
+  const plain = run(dir, ['check'])
+  assert.equal(plain.code, 0, plain.both)
+  assert.match(plain.out, /check: PASS/)
+  const json = run(dir, ['check', '--json'])
+  assert.equal(json.code, 0)
+  const data = JSON.parse(json.out)
+  assert.equal(data.ok, true)
+  assert.deepEqual(data.findings, [])
+})
+
+test('check: a deprecation with no since is a finding, and --json carries it', () => {
+  const dir = tree([alias({ since: undefined })])
+  const r = run(dir, ['check', '--json'])
+  assert.equal(r.code, 1)
+  const data = JSON.parse(r.out)
+  assert.equal(data.ok, false)
+  assert.ok(data.findings.some((f) => f.gate === 'back-dates'), JSON.stringify(data.findings))
+})
+
+test('check: a proof that does not exist is a finding', () => {
+  const dir = tree([alias({ proof: 'proofs/gone.md' })])
+  const r = run(dir, ['check'])
+  assert.equal(r.code, 1)
+  assert.match(r.both, /back-proof/)
+})
+
+test('plan: a clean tree lists the entry as carried, not retirable', () => {
+  const dir = tree([alias()])
+  const r = run(dir, ['plan', '--json'])
+  assert.equal(r.code, 0, r.both)
+  const data = JSON.parse(r.out)
+  assert.equal(data.entries.length, 1)
+  assert.equal(data.entries[0].id, 'old-name')
+  assert.ok(data.entries[0].blocked, 'a live proof and an unreachable version both block')
+})
+
+test('trace: a live entry, a tombstone, and a name nobody wrote down', () => {
+  const dir = tree([alias()])
+  const live = run(dir, ['trace', 'oldName', '--json'])
+  assert.equal(live.code, 0)
+  assert.equal(JSON.parse(live.out).matches[0].state, 'live')
+
+  const missing = run(dir, ['trace', 'nobody-wrote-this', '--json'])
+  assert.equal(missing.code, 0)
+  assert.deepEqual(JSON.parse(missing.out).matches, [])
+})
+
+test('retire: every refusal, and the tombstone it writes when nothing blocks', () => {
+  const dir = tree([alias()])
+
+  const noVersion = run(dir, ['retire', 'old-name', '--decision', 'ADR-1', '--why', 'gone'])
+  assert.equal(noVersion.code, 2, 'a missing --version is the call\'s fault')
+  assert.match(noVersion.both, /needs --version/, 'the refusal names the flag, not just the exit code')
+
+  const selfApproved = run(dir, ['retire', 'old-name', '--approver', 'ana', '--decision', 'ADR-1', '--why', 'gone', '--version', '2.0.0'])
+  assert.equal(selfApproved.code, 1)
+  assert.match(selfApproved.both, /approver must differ/)
+
+  const liveProof = run(dir, ['retire', 'old-name', '--approver', 'bo', '--decision', 'ADR-1', '--why', 'gone', '--version', '2.0.0'])
+  assert.equal(liveProof.code, 1)
+  assert.match(liveProof.both, /still exists/)
+
+  rmSync(join(dir, 'proofs', 'old.md'))
+  const ok = run(dir, ['retire', 'old-name', '--approver', 'bo', '--decision', 'ADR-1', '--why', 'gone', '--version', '2.0.0', '--json'])
+  assert.equal(ok.code, 0, ok.both)
+  const written = JSON.parse(readFileSync(join(dir, 'back.json'), 'utf8'))
+  assert.equal(written.entries.length, 0)
+  assert.equal(written.tombstones[0].died, '2.0.0')
+  assert.equal(written.tombstones[0].approver, 'bo')
+  assert.equal(run(dir, ['check']).code, 0, 'a tree with a tombstone still passes')
+
+  const again = run(dir, ['trace', 'oldName', '--json'])
+  assert.equal(JSON.parse(again.out).matches[0].state, 'retired')
+})
+
+test('fixtures: materializes, records a digest, and refuses tampered or missing bytes', () => {
+  const dir = tree([alias({ fixtures: [{ registry: 'npm', spec: './vendor/oldpkg-1.0.0.tgz' }] })])
+  mkdirSync(join(dir, 'vendor'))
+  const pkg = mkdtempSync(join(tmpdir(), 'backstruct-pkg-'))
+  mkdirSync(join(pkg, 'package'))
+  writeFileSync(join(pkg, 'package', 'package.json'), JSON.stringify({ name: 'oldpkg', version: '1.0.0' }))
+  writeFileSync(join(pkg, 'package', 'index.js'), 'module.exports = 1\n')
+  execFileSync('tar', ['-czf', join(dir, 'vendor', 'oldpkg-1.0.0.tgz'), '-C', pkg, 'package'])
+
+  assert.equal(run(dir, ['check']).code, 1, 'no receipt yet')
+  const made = run(dir, ['fixtures', '--json'])
+  assert.equal(made.code, 0, made.both)
+  assert.equal(JSON.parse(made.out).materialized.length, 1)
+  assert.equal(run(dir, ['check']).code, 0, 'the receipt makes the claim checkable')
+
+  const materialized = join(dir, '.backstruct', 'fixtures', 'old-name--npm--.-vendor-oldpkg-1.0.0.tgz', 'oldpkg-1.0.0.tgz')
+  assert.ok(existsSync(materialized), 'the fixture landed where the receipt says')
+  writeFileSync(materialized, 'tampered\n')
+  const tampered = run(dir, ['check'])
+  assert.equal(tampered.code, 1)
+  assert.match(tampered.both, /does not match its receipt/)
+
+  rmSync(materialized)
+  const gone = run(dir, ['check'])
+  assert.equal(gone.code, 1)
+  assert.match(gone.both, /is gone/)
+})
+
+test('page: writes the registry page and refuses to overwrite the ledger', () => {
+  const dir = tree([alias()])
+  const ok = run(dir, ['page', '--json'])
+  assert.equal(ok.code, 0, ok.both)
+  assert.ok(existsSync(join(dir, 'back', 'index.md')))
+  const before = readFileSync(join(dir, 'back.json'), 'utf8')
+  const refused = run(dir, ['page', '--md', 'back.json'])
+  assert.notEqual(refused.code, 0, 'page --md back.json used to overwrite the registry')
+  assert.equal(readFileSync(join(dir, 'back.json'), 'utf8'), before, 'the ledger is untouched')
+})
+
+test('drift: refuses a missing stone, a stone with no commit, and an unknown revision', () => {
+  const dir = tree([alias()])
+  execFileSync('git', ['init', '-q', '.'], { cwd: dir })
+  execFileSync('git', ['add', '-A'], { cwd: dir })
+  execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@b.c', 'commit', '-qm', 'one'], { cwd: dir })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.0.0' }))
+
+  assert.equal(run(dir, ['drift', '--state', 'nope.md']).code, 2)
+
+  writeFileSync(join(dir, 'no-commit.md'), 'version: 1.0.0\n')
+  const noCommit = run(dir, ['drift', '--state', 'no-commit.md'])
+  assert.equal(noCommit.code, 1)
+  assert.match(noCommit.both, /drift-provenance/)
+
+  writeFileSync(join(dir, 'unknown.md'), 'commit: deadbeef\nversion: 1.0.0\n')
+  const unknown = run(dir, ['drift', '--state', 'unknown.md'])
+  assert.equal(unknown.code, 1)
+  assert.match(unknown.both, /drift-commit/)
+
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim()
+  writeFileSync(join(dir, 'STATE.md'), `commit: ${head}\nversion: 1.0.0\n`)
+  const clean = run(dir, ['drift', '--state', 'STATE.md'])
+  assert.equal(clean.code, 0, clean.both)
+})
+
+test('release: the manifest, the notes and the post are one version', () => {
+  const dir = tree([alias()])
+  mkdirSync(join(dir, 'docs', 'discussions'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.2.0' }))
+  writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n- a thing\n\n## [1.2.0] - 2026-01-01\n\n- shipped\n')
+  const unreleased = run(dir, ['release'])
+  assert.equal(unreleased.code, 1)
+  assert.match(unreleased.both, /release-unreleased/)
+  assert.match(unreleased.both, /release-post/)
+
+  writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [1.2.0] - 2026-01-01\n\n- shipped\n')
+  writeFileSync(join(dir, 'docs', 'discussions', 'announcing-v1.2.0.md'), '---\ntitle: announcing v1.2.0\nversion: 1.2.0\n---\n\nshipped\n')
+  const clean = run(dir, ['release', '--json'])
+  assert.equal(clean.code, 0, clean.both)
+  assert.equal(JSON.parse(clean.out).ok, true)
+
+  const mismatch = run(dir, ['release', '--version', '1.3.0'])
+  assert.equal(mismatch.code, 1)
+  assert.match(mismatch.both, /release-pkg/)
+})
+
+test('the registry loader refuses a grammar it cannot trust, as a usage error', () => {
+  const dir = tree([alias(), alias({ why: 'second copy' })])
+  const r = run(dir, ['check'])
+  assert.equal(r.code, 2, 'a duplicate id is the registry\'s fault, not a finding')
+  assert.match(r.both, /old-name/)
+
+  const outside = tree([alias({ proof: '../etc/passwd' })])
+  assert.equal(run(outside, ['check']).code, 2, 'a proof outside the tree is refused at load')
+})
