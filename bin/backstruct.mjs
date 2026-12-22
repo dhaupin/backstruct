@@ -315,6 +315,10 @@ function shape(reg) {
     if (!e.why) bad(`${where}: no why - a record with no reason is a rule nobody can evaluate`)
     // null is the schema's way of saying "nothing here" (a key move's replace), and every gate reads it that way
     for (const k of STRING_FIELDS) if (e[k] !== undefined && e[k] !== null && typeof e[k] !== 'string') bad(`${where}: ${k} must be a string, not ${JSON.stringify(e[k])}`)
+    // A string of spaces is an unset variable, not a record: `"why": " "` met
+    // "a record with no reason is a rule nobody can evaluate" while saying
+    // nothing, and the page rendered a blank cell. Same law as an empty flag.
+    for (const k of STRING_FIELDS) if (typeof e[k] === 'string' && !e[k].trim()) bad(`${where}: ${k} is blank - a string of spaces is an unset variable, not a record`)
     if (e.resolves !== undefined && typeof e.resolves !== 'boolean') bad(`${where}: resolves must be true or false, not ${JSON.stringify(e.resolves)}`)
     if (e.userFacing !== undefined && typeof e.userFacing !== 'boolean') bad(`${where}: userFacing must be true or false, not ${JSON.stringify(e.userFacing)}`)
     if (e.code !== undefined && (!Array.isArray(e.code) || e.code.some((c) => typeof c !== 'string' || !c))) bad(`${where}: code must be an array of locations`)
@@ -363,6 +367,7 @@ function shape(reg) {
     fields(where, t, TOMB_FIELDS, { owner: 'belongs to an entry - a tombstone records retiredBy', code: 'belongs to an entry - a tombstone names the thing, not the code that carried it' })
     if (typeof t.id !== 'string' || !ID_RE.test(t.id)) bad(`${where}: id ${JSON.stringify(t.id)} must match [a-z][a-z0-9-]{2,40}`)
     for (const k of STRING_FIELDS) if (t[k] !== undefined && t[k] !== null && typeof t[k] !== 'string') bad(`${where}: ${k} must be a string, not ${JSON.stringify(t[k])}`)
+    for (const k of STRING_FIELDS) if (typeof t[k] === 'string' && !t[k].trim()) bad(`${where}: ${k} is blank - a string of spaces is an unset variable, not a record`)
     if (dead.has(t.id)) bad(`${where}: duplicate tombstone - a tombstone is written once, never re-added`)
     dead.add(t.id)
     if (t.kind !== undefined && !KINDS.includes(t.kind)) bad(`${where}: kind ${JSON.stringify(t.kind)} is not one of ${KINDS.join(', ')}`)

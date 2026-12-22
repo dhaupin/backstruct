@@ -243,6 +243,20 @@ test('the registry loader refuses a grammar it cannot trust, as a usage error', 
   assert.equal(run(outside, ['check']).code, 2, 'a proof outside the tree is refused at load')
 })
 
+test('a required field of spaces is an unset variable, not a record', () => {
+  // `"why": " "` met "a record with no reason is a rule nobody can evaluate"
+  // while saying nothing, and the generated page rendered a blank cell.
+  for (const patch of [{ why: ' ' }, { owner: '  ' }, { what: '\t' }, { replace: ' ' }]) {
+    const dir = tree([alias(patch)])
+    const r = run(dir, ['check'])
+    assert.equal(r.code, 2, `${JSON.stringify(patch)} was accepted: ${r.both}`)
+    assert.match(r.both, /is blank - a string of spaces is an unset variable, not a record/)
+  }
+  // null is still the schema's "nothing here": a key move's replace.
+  const keyMove = tree([{ ...alias(), kind: 'key', replace: null, migration: 'docs/migrate.md' }])
+  assert.notEqual(run(keyMove, ['check']).code, 2)
+})
+
 // The evidence bundle is a verdict with a receipt. sha256sum proves the files
 // are the ones the manifest names; it cannot prove the verdict is the tool's,
 // because a report edited to `ok: true` with its digests recomputed passes every

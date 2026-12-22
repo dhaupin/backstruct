@@ -406,3 +406,9 @@ Nothing tagged, by instruction. Next walks worth doing: tresridge's `status` con
 - `fixtureReceipt()` did `Object.entries(parsed?.fixtures ?? {})`, so `receipt.json` holding `5` or `null` reached `Object.hasOwn(undefined, key)` and exited 2 as "internal error: this is a bug in backstruct" - a bug report for a file the tree broke. `[]` and `{}` were read as an empty receipt, which is the shape whose prune deletes the artifacts beside them.
 - All four shapes are refused by name now, with the receipt's shape and the reason guessing is unsafe. A well-formed empty receipt still means "no receipt yet".
 - One test over five bodies plus the well-formed control; mutation bites.
+
+## Round 6: the field that was only spaces
+
+- `"why": " "` and `"owner": "  "` passed the loader and every gate: the checks are `if (!e.why)`, and a space is truthy. The record said nothing, the gate said the record had a reason, and `/back` rendered a blank cell. Same class as `--why ""`, which the parser already refuses.
+- Any string field that is present and blank is refused at load now (`what`, `why`, `owner`, `replace`, `decision`, `approver`, `retiredBy`, and the tombstone's). `null` still means "nothing here", and the key-move `replace: null` case is asserted to stay legal.
+- One test over four fields plus the null control; mutation bites.
