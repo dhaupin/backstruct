@@ -68,7 +68,7 @@ The fixture checks are part of `back-proof`, and they are what make a compatibil
 | `drift-commit` | a revision that is not in the tree's history, or a document more than `--max-behind` commits behind HEAD |
 | `drift-version` | a document whose version disagrees with the packaged version |
 | `release-pkg` | no `package.json` version to check against, or a `--version` that disagrees with the manifest |
-| `release-changelog` | no changelog, no dated version heading, or a top heading that names another version |
+| `release-changelog` | no changelog, no dated version heading, a top heading that names another version, or a dated heading with no entries under it |
 | `release-unreleased` | entries left in `Unreleased` while a dated version exists |
 | `release-post` | a version with no announcement post in `docs/discussions/`, or a directory standing where the post belongs |
 
