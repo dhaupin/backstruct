@@ -324,6 +324,25 @@ test('every flag and verb in the help has a row in the CLI table', () => {
   assert.deepEqual(ghostVerbs, [], `rows for verbs the CLI does not know: ${ghostVerbs.join(', ')}`)
 })
 
+test('every page the router renders is a route the build knows', () => {
+  // `routes.jsx` renders the SPA and `site.config.js` routes feed the sitemap,
+  // the prerender list and the per-page meta. Adding a page to one and not the
+  // other shipped a route with no HTML, no sitemap row and no description, and
+  // every gate stayed green: nothing compared the two lists.
+  const router = [...read('web/src/pages/routes.jsx').matchAll(/\{ path: '([^']+)'/g)].map((m) => m[1]).sort()
+  const configFile = read('site.config.js')
+  const routesBlock = configFile.slice(configFile.indexOf('\n  routes: ['), configFile.indexOf('\n  notFound:'))
+  const config = [...routesBlock.matchAll(/^\s+path: '([^']+)'/gm)].map((m) => m[1]).sort()
+  assert.ok(router.length >= 5, `read ${router.length} router path(s) - the scan found almost nothing`)
+  assert.deepEqual(router, config, 'routes.jsx and site.config.js routes disagree - a page with no route is prerendered nowhere, a route with no page is a 404 in the sitemap')
+  for (const path of config) {
+    const at = routesBlock.indexOf(`path: '${path}'`)
+    const block = routesBlock.slice(at, routesBlock.indexOf('},', at))
+    assert.match(block, /title: '[^']+'/, `${path} carries no title`)
+    assert.match(block, /description:\s*\n?\s*'[^']+'/, `${path} carries no description`)
+  }
+})
+
 test('every docs page is reachable from the nav', () => {
   const nav = read('docs/_data/nav.yml')
   const orphans = docs

@@ -721,3 +721,7 @@ Mutation-probed both halves: a typo'd page (`/backstruct/whyy/`) and a moved per
 
 The docs and the code agree on the gate ids, so every documented gate is emitted. Nothing asked whether one can fire: four (`bundle-agree`, `bundle-json`, `drift-version`, `release-changelog`) were exercised only through message text, and each could have gone silent with the suite green. The content suite now reads the ids out of the tool and requires a test to name each; the four have fixtures. Renaming `drift-version` in the tool reds the census by name. 292 tests, gates green.
 
+## Round 51 - the page the build never heard of
+
+`routes.jsx` renders the router; `site.config.js` `routes` drives the sitemap, the prerender list and the meta. Nothing compared the two, so a page in one list and not the other shipped without HTML, a sitemap row or a description, and every gate stayed green. Both lists are read and compared now, and each route must carry a title and a description. Probed both ways: a ghost `/ghost` in `routes.jsx` fails, an empty `/kit` description fails by path. 293 tests, gates green.
+
