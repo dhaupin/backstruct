@@ -309,6 +309,19 @@ test('every flag and verb in the help has a row in the CLI table', () => {
   assert.ok(flags.length >= 15, `the help listed ${flags.length} flags - the parser read nothing`)
   for (const f of flags) assert.ok(cli.includes(`| \`${f}`), `${f} has no row in docs/cli.md`)
   for (const v of verbs) assert.ok(cli.includes(`| \`${v}\``), `${v} has no row in docs/cli.md`)
+  // The other direction, which nothing judged: a row for a flag the parser does not
+  // know is a documented surface that does not exist. A reader who trusts the table
+  // types it and gets a usage error, and the help->table direction cannot see it -
+  // `--ghost-flag` sat in the table with every test green.
+  const known = new Set(flags)
+  const rows = [...new Set([...cli.matchAll(/^\| `(--[a-z-]+)[^`]*`/gm)].map((m) => m[1]))]
+  assert.ok(rows.length >= 15, `the table carries ${rows.length} flag rows - the scan read nothing`)
+  const ghosts = rows.filter((f) => !known.has(f))
+  assert.deepEqual(ghosts, [], `rows for flags the CLI does not know: ${ghosts.join(', ')}`)
+  const verbRows = [...new Set([...cli.matchAll(/^\| `([a-z-]+)` \|/gm)].map((m) => m[1]))]
+    .filter((v) => !/^(verb|flag)$/.test(v))
+  const ghostVerbs = verbRows.filter((v) => !verbs.includes(v) && !known.has(v))
+  assert.deepEqual(ghostVerbs, [], `rows for verbs the CLI does not know: ${ghostVerbs.join(', ')}`)
 })
 
 test('every docs page is reachable from the nav', () => {

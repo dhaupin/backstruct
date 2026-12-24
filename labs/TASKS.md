@@ -709,3 +709,7 @@ Mutation-probed both halves: a typo'd page (`/backstruct/whyy/`) and a moved per
 
 `back-dates` judged `deprecatedIn` after `until` and not `deprecatedIn` before `since`: a record could be born in 2.0.0 and deprecated in 1.0.0 and `check` said PASS. The mirror is refused now; born-deprecated (`deprecatedIn == since`) stays legal. Mutation-probed: the new case fails with the check removed and passes with it. 288 tests, gates green.
 
+## Round 47 - the CLI table, one direction
+
+`docs/cli.md`'s table was judged help -> table only. A ghost flag row and a ghost verb row both passed all 18 content tests. Both are refused now, by name; suite stays 288 pass.
+
