@@ -187,6 +187,52 @@ test('no shipped link points at a host the deploy does not serve', () => {
   assert.deepEqual(bad, [], `links to a 404 host: ${bad.join(', ')}`)
 })
 
+test('every internal link lands on a page this site publishes', () => {
+  // A root-relative link is the site's own: if no page carries that permalink the
+  // reader gets a 404, and neither the Jekyll build nor any gate noticed. An
+  // anchor is the same claim about a heading, on this page or on another.
+  const base = /^baseurl:\s*(\S+)/m.exec(read('docs/_config.yml'))?.[1]
+  assert.ok(base, 'docs/_config.yml declares no baseurl')
+  const slug = (h) => h.trim().toLowerCase()
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/[^\w\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  const permalink = (file, text) => {
+    const declared = /^permalink:\s*(\S+)/m.exec(text)?.[1]
+    const stem = declared ?? file.replace(/^docs\//, '').replace(/\.md$/, '')
+    return `/${stem.replace(/^\/+|\/+$/g, '')}/`
+  }
+  const headings = (text) => new Set([...text.matchAll(/^#{1,6}\s+(.*)$/gm)].map((m) => slug(m[1])))
+  const pages = new Map(docs.map((d) => [permalink(d.file, d.text), d]))
+  const broken = []
+  let checked = 0
+  let anchored = 0
+  for (const { file, text } of docs) {
+    const own = permalink(file, text)
+    for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const href = m[1]
+      if (/^https?:|^mailto:/.test(href)) continue
+      const [raw, anchor] = href.split('#')
+      const path = raw.startsWith('{{') ? /'([^']+)'/.exec(raw)?.[1] : raw
+      if (path && !path.startsWith('/')) continue
+      checked++
+      const target = path
+        ? (path.startsWith(base) ? (path.slice(base.length) || '/') : path)
+        : own
+      const key = target.endsWith('/') ? target : `${target}/`
+      const page = pages.get(key)
+      if (!page) { broken.push(`${file}: ${href} is not a page`); continue }
+      if (!anchor) continue
+      anchored++
+      if (!headings(page.text).has(anchor)) broken.push(`${file}: ${href} names no heading`)
+    }
+  }
+  assert.ok(checked >= 20, `read ${checked} internal links - the parser matched almost nothing`)
+  assert.ok(anchored >= 1, 'no link carries an anchor - the heading half of this test judged nothing')
+  assert.deepEqual(broken, [], `links that land nowhere: ${broken.join(', ')}`)
+})
+
 test('every command the docs show is one the CLI parses', () => {
   // The docs carry commands as the reader will type them, and nothing ran them:
   // a typo'd flag and a bundle written into the tool's own cache both shipped.
