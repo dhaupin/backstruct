@@ -38,6 +38,15 @@ test('since is required, and it is a version in the project scheme', () => {
   assert.match(messages(garbage), /since "soon" is not a semver/)
 })
 
+test('a warning that starts before the surface exists is refused', () => {
+  // The mirror of `deprecatedIn` after `until`, which was refused while this
+  // direction passed: a record could say the warning began in 1.0.0 with the
+  // surface born in 2.0.0, and `check` reported nothing.
+  assert.match(messages(repo({ entries: [entry({ since: '2.0.0', until: '3.0.0', deprecatedIn: '1.0.0' })] })), /deprecatedIn 1\.0\.0 is before since 2\.0\.0/)
+  // Born deprecated is a real thing, so the two dates may be the same.
+  assert.doesNotMatch(messages(repo({ entries: [entry({ since: '1.5.0', until: '3.0.0', deprecatedIn: '1.5.0' })] })), /before since/)
+})
+
 test('an entry that dies in the version it was born is not a deprecation', () => {
   assert.match(messages(repo({ entries: [entry({ since: '2.0.0' })] })), /not before until/)
   assert.match(messages(repo({ entries: [entry({ since: '3.0.0' })] })), /not before until/)
