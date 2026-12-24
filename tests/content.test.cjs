@@ -324,6 +324,37 @@ test('every flag and verb in the help has a row in the CLI table', () => {
   assert.deepEqual(ghostVerbs, [], `rows for verbs the CLI does not know: ${ghostVerbs.join(', ')}`)
 })
 
+test('the receipts the docs quote are the lines the tool prints', () => {
+  // `docs/start.md`, `docs/how.md` and `docs/cli.md` quote the PASS line, and
+  // `docs/start.md` quotes the finding line. Nothing compared them to a run, so a
+  // reworded receipt left every page showing a sentence the tool no longer says.
+  const dir = mkdtempSync(join(tmpdir(), 'backstruct-receipt-'))
+  try {
+    mkdirSync(join(dir, 'lib'))
+    writeFileSync(join(dir, 'lib', 'a.js'), 'export const x = 1\n')
+    writeFileSync(join(dir, 'package.json'), '{"name":"x","version":"1.0.0"}\n')
+    const registry = (entries) => JSON.stringify({
+      spec: 1, project: 'x', untilScheme: 'semver', scan: [{ glob: 'lib/**', comment: '//' }], entries, tombstones: [],
+    })
+    const receipt = (entries) => {
+      writeFileSync(join(dir, 'back.json'), registry(entries))
+      const r = spawnSync(process.execPath, [join(ROOT, 'bin', 'backstruct.mjs'), 'check'], { cwd: dir, encoding: 'utf8' })
+      return { code: r.status, last: r.stdout.trim().split('\n').pop() }
+    }
+    const clean = receipt([])
+    assert.equal(clean.code, 0, clean.last)
+    assert.match(clean.last, /^backstruct check: PASS \(.+\)$/)
+    const failing = receipt([{ id: 'old-name', kind: 'alias', what: 'oldName', why: 'renamed', owner: 'ana', proof: 'proofs/old.md', since: '1.0.0', until: '2.0.0', resolves: false, replace: 'new-name' }])
+    assert.equal(failing.code, 1, failing.last)
+    assert.equal(failing.last, 'backstruct check: 1 finding(s) across 1 gate(s)')
+    const docs = ['docs/start.md', 'docs/how.md', 'docs/cli.md', 'docs/recipes.md'].map(read).join('\n')
+    assert.ok(docs.includes(clean.last), `no page quotes the PASS receipt the tool prints: ${clean.last}`)
+    assert.ok(docs.includes(failing.last), `no page quotes the finding receipt the tool prints: ${failing.last}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('every page the router renders is a route the build knows', () => {
   // `routes.jsx` renders the SPA and `site.config.js` routes feed the sitemap,
   // the prerender list and the per-page meta. Adding a page to one and not the
