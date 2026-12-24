@@ -1584,6 +1584,14 @@ function release() {
     // A heading is "dated" when the date exists: `2026-13-01` matched the shape
     // and the verb reported a dated entry for a day that never happened.
     else if (!isDate(top[2])) add('release-changelog', clRel, `the heading for ${top[1]} is dated ${top[2]}, which is not a date on the calendar - the date is what makes the entry dated`)
+    // A dated heading with nothing under it is the post's "frontmatter only" in
+    // the other document: the version was called released with no notes to read.
+    const after = cl.slice(top.index + top[0].length)
+    const stop = after.search(/^##\s/m)
+    const section = stop < 0 ? after : after.slice(0, stop)
+    if (!section.split('\n').some((l) => l.trim() && !/^#{1,6}\s/.test(l.trim()))) {
+      add('release-changelog', clRel, `the section for ${top[1]} is dated ${top[2]} but carries no entries - a dated heading with no notes announces nothing`)
+    }
     const un = cl.match(/^##\s*\[?Unreleased\]?\s*$/m)
     if (un) {
       const rest = cl.slice(un.index + un[0].length)

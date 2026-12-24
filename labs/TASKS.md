@@ -713,3 +713,7 @@ Mutation-probed both halves: a typo'd page (`/backstruct/whyy/`) and a moved per
 
 `docs/cli.md`'s table was judged help -> table only. A ghost flag row and a ghost verb row both passed all 18 content tests. Both are refused now, by name; suite stays 288 pass.
 
+## Round 48 - the release notes that said nothing
+
+`release` refuses a post that is frontmatter only, and accepted `## [1.0.3] - 2026-12-20` with an empty body - "has a dated changelog entry and an announcement", rc 0. The section must now carry a line that is neither blank nor a sub-heading. Tested three ways: empty body, sub-heading only, and the shipped shape. 289 tests, gates green.
+

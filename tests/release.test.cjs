@@ -52,6 +52,18 @@ test('a changelog heading that disagrees with the package fails', () => {
   assert.match(JSON.stringify(gates(root)), /top heading is 1\.10\.0, the package is 1\.11\.0/)
 })
 
+test('a dated heading with no entries under it fails', () => {
+  // The heading existed, so the version was called released with no notes to read.
+  // The post already refused this shape ("frontmatter only"); the changelog did not.
+  const empty = repo({ changelog: '# Changelog\n\n## [Unreleased]\n\n## [1.10.0] - 2026-12-19\n\n## [1.9.0] - 2026-12-01\n\n- an older thing\n' })
+  assert.match(JSON.stringify(gates(empty)), /the section for 1\.10\.0 is dated 2026-12-19 but carries no entries/)
+  // Sub-headings alone are still no notes.
+  const headed = repo({ changelog: '# Changelog\n\n## [Unreleased]\n\n## [1.10.0] - 2026-12-19\n\n### Fixed\n\n## [1.9.0] - 2026-12-01\n\n- an older thing\n' })
+  assert.match(JSON.stringify(gates(headed)), /carries no entries/)
+  // The shipped shape, a heading with a bullet, still passes.
+  assert.deepEqual(gates(repo()), { ok: true, findings: [] })
+})
+
 test('a version with no announcement post fails', () => {
   const root = repo({ post: false })
   assert.match(JSON.stringify(gates(root)), /no post for v1\.10\.0/)
