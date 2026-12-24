@@ -725,3 +725,7 @@ The docs and the code agree on the gate ids, so every documented gate is emitted
 
 `routes.jsx` renders the router; `site.config.js` `routes` drives the sitemap, the prerender list and the meta. Nothing compared the two, so a page in one list and not the other shipped without HTML, a sitemap row or a description, and every gate stayed green. Both lists are read and compared now, and each route must carry a title and a description. Probed both ways: a ghost `/ghost` in `routes.jsx` fails, an empty `/kit` description fails by path. 293 tests, gates green.
 
+## Round 52 - the receipt the docs quote
+
+Four pages quote the tool's own receipt lines and nothing compared them to a run. The content suite now runs `check` on a clean fixture and on one with a finding, and requires a page to carry both lines verbatim. Probed: rewording the PASS line fails with the new sentence named. 294 tests, gates green.
+
