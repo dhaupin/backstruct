@@ -58,6 +58,7 @@ test('a version that disagrees with the tree fails', () => {
   fs.writeFileSync(path.join(root, 'STATE.md'), `commit: ${sha(root, 'HEAD')}\nversion: 1.9.0\n`)
   const r = run(root, '--state', 'STATE.md')
   assert.equal(r.status, 1)
+  assert.match(r.stdout, /drift-version: STATE\.md/)
   assert.match(r.stdout, /says 1\.9\.0, the tree is at 1\.10\.0/)
 })
 

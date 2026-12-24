@@ -70,7 +70,7 @@ test('a version with no announcement post fails', () => {
 })
 
 test('a missing changelog fails', () => {
-  assert.match(JSON.stringify(gates(repo({ changelog: null }))), /no changelog/)
+  assert.match(JSON.stringify(gates(repo({ changelog: null }))), /"gate":"release-changelog","where":"CHANGELOG\.md","msg":"no changelog/)
 })
 
 test('--pkg takes an absolute path, like every other file flag', () => {

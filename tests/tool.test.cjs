@@ -421,6 +421,42 @@ test('verify: a digest that does not match the bytes is named', () => {
   assert.match(v.both, /bundle-digest: report\.json/)
 })
 
+// A bundle's manifest and report are two statements of one run, and a file that
+// does not parse is not a file whose contents agree. Neither gate had a test that
+// names it, so either could have stopped firing without a red.
+const resign = (dir, name, text) => {
+  const at = join(dir, 'out', 'audit')
+  writeFileSync(join(at, name), text)
+  const { createHash } = require('node:crypto')
+  const digest = createHash('sha256').update(text).digest('hex')
+  const sums = readFileSync(join(at, 'SHA256SUMS'), 'utf8')
+    .split('\n')
+    .map((l) => (l.endsWith(`  ${name}`) ? `${digest}  ${name}` : l))
+    .join('\n')
+  writeFileSync(join(at, 'SHA256SUMS'), sums)
+}
+
+test('verify: a manifest that disagrees with the report is named by gate', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  const at = join(dir, 'out', 'audit', 'manifest.json')
+  const manifest = JSON.parse(readFileSync(at, 'utf8'))
+  manifest.project = 'somewhere-else'
+  resign(dir, 'manifest.json', JSON.stringify(manifest, null, 2) + '\n')
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 1)
+  assert.match(v.both, /bundle-agree: project: manifest says "somewhere-else", the report says "fixture"/)
+})
+
+test('verify: a report that does not parse is named by gate', () => {
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  resign(dir, 'report.json', '{"ok": true, "findings": [}')
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 1)
+  assert.match(v.both, /bundle-json: report\.json: is not JSON/)
+})
+
 test('verify: a SHA256SUMS with CRLF endings is one finding, not nine', () => {
   // A checkout or an editor that rewrote the file made every line malformed, and
   // the cascade read as the sums, the stray files and the manifest: nine defects

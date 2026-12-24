@@ -349,6 +349,21 @@ test('the web landing names every verb it can be asked about', () => {
   assert.deepEqual(missing, [], `verbs the landing never mentions: ${missing.join(', ')}`)
 })
 
+test('every gate the tool can emit is named by a test', () => {
+  // The docs name the gate ids and the code emits them, so the two agree - but a
+  // gate nothing ever makes fire is a green check that judges nothing, and the
+  // four that were only exercised through their message text could have stopped
+  // firing with the suite still green.
+  const emitted = [...new Set([...read('bin/backstruct.mjs').matchAll(/add\('([a-z-]+)'/g)].map((m) => m[1]))]
+  assert.ok(emitted.length >= 20, `read ${emitted.length} gate id(s) from the tool - the scan found almost nothing`)
+  const named = new Set()
+  for (const f of readdirSync(join(ROOT, 'tests')).filter((n) => n.endsWith('.test.cjs'))) {
+    for (const m of read(join('tests', f)).matchAll(/\b(back|bundle|drift|release)-[a-z-]+\b/g)) named.add(m[0])
+  }
+  const unnamed = emitted.filter((g) => !named.has(g))
+  assert.deepEqual(unnamed, [], `gates no test names: ${unnamed.join(', ')}`)
+})
+
 test('the /back page is what the registry renders today', () => {
   // `docs/back.md` and `back/index.md` are published and generated, and nothing
   // else re-reads them: an entry added to `back.json` left the public page
