@@ -717,3 +717,7 @@ Mutation-probed both halves: a typo'd page (`/backstruct/whyy/`) and a moved per
 
 `release` refuses a post that is frontmatter only, and accepted `## [1.0.3] - 2026-12-20` with an empty body - "has a dated changelog entry and an announcement", rc 0. The section must now carry a line that is neither blank nor a sub-heading. Tested three ways: empty body, sub-heading only, and the shipped shape. 289 tests, gates green.
 
+## Round 49 - the gates nothing made fire
+
+The docs and the code agree on the gate ids, so every documented gate is emitted. Nothing asked whether one can fire: four (`bundle-agree`, `bundle-json`, `drift-version`, `release-changelog`) were exercised only through message text, and each could have gone silent with the suite green. The content suite now reads the ids out of the tool and requires a test to name each; the four have fixtures. Renaming `drift-version` in the tool reds the census by name. 292 tests, gates green.
+
