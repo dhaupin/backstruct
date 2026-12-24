@@ -675,6 +675,13 @@ function gates(reg) {
       const c = order(scheme, e.deprecatedIn, e.until)
       if (c !== null && c > 0) add('back-dates', at, `deprecatedIn ${e.deprecatedIn} is after until ${e.until} - the warning cannot start after the thing is gone`)
     }
+    // The mirror of the row above: a warning cannot start before the surface exists
+    // either, and only one direction was judged. Born deprecated is legal, so the
+    // two dates may be the same.
+    if (e.since && e.deprecatedIn && inScheme(scheme, e.since) && inScheme(scheme, e.deprecatedIn)) {
+      const c = order(scheme, e.since, e.deprecatedIn)
+      if (c !== null && c > 0) add('back-dates', at, `deprecatedIn ${e.deprecatedIn} is before since ${e.since} - the warning cannot start before the thing exists`)
+    }
     // back-code: both directions
     for (const loc of e.code || []) {
       const rel = loc.split(':')[0]

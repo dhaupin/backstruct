@@ -705,3 +705,7 @@ The docs are the shipped surface and every internal link in them is a claim abou
 
 Mutation-probed both halves: a typo'd page (`/backstruct/whyy/`) and a moved permalink each fail by name, and a typo'd anchor (`#the-tombstoene`) fails too. 287 tests.
 
+## Round 45 - the warning that started before the surface
+
+`back-dates` judged `deprecatedIn` after `until` and not `deprecatedIn` before `since`: a record could be born in 2.0.0 and deprecated in 1.0.0 and `check` said PASS. The mirror is refused now; born-deprecated (`deprecatedIn == since`) stays legal. Mutation-probed: the new case fails with the check removed and passes with it. 288 tests, gates green.
+
