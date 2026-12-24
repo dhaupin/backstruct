@@ -699,3 +699,9 @@ The changelog entry for this landed under `[Unreleased]` and CI refused it: `rel
 
 `content.test.cjs` builds a scratch registry in a temp directory and runs this build against it: one `check` report, a usage refusal (exit 2), and a tree-caused refusal (exit 1, `retire` with a live proof). Every fenced JSON block in `docs/` that claims one of those shapes is held to the real one - key paths at every depth, `error.code` equal to an exit this build returns, and every gate named in the snippet one the tool can emit. Four mutations, four refusals; the honest tree is 286 pass.
 
+## Round 44 - the link that lands nowhere
+
+The docs are the shipped surface and every internal link in them is a claim about a page the site publishes. Nothing compared the two. The content battery now resolves all internal links against the permalink set and every anchor against the headings of the page it names; the `retire` paragraph links to the tombstone section, which exercises the anchor half.
+
+Mutation-probed both halves: a typo'd page (`/backstruct/whyy/`) and a moved permalink each fail by name, and a typo'd anchor (`#the-tombstoene`) fails too. 287 tests.
+
