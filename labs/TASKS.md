@@ -731,5 +731,5 @@ Four pages quote the tool's own receipt lines and nothing compared them to a run
 
 ## Round 53 - a button that points at no page
 
-The landing links into the docs by slug (`\${site.docs.url}/how/`) and nothing read those links; the docs link test only walks `docs/*.md`. The content suite now reads every docs `permalink:` and every docs-url link in `web/src/pages/`, refusing a slug with no page. Probed: `/bak/` in `Home.jsx` fails by file. 295 tests, gates green.
+The landing links into the docs by slug (`${site.docs.url}/how/`) and nothing read those links; the docs link test only walks `docs/*.md`. The content suite now reads every docs `permalink:` and every docs-url link in `web/src/pages/`, refusing a slug with no page. Probed: `/bak/` in `Home.jsx` fails by file. 295 tests, gates green.
 
