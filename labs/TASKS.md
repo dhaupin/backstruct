@@ -744,4 +744,7 @@ Prefixed `web/src/shared/why.md` with a BOM and ran `npm run sync`: the frontmat
 ## Round 56 - the /back page called itself two things
 
 Emptied `docs/theme.md`: no gate noticed - the link walk needs an inbound anchor and theme.md has none (emptying `docs/registry.md` only failed because docs/cli.md anchors into it). Added a page test (title, description, H1 == title, >= 100 words) and it immediately found a real split: docs/back.md's H1 and frontmatter title were two different names for one page. `backstruct page` now derives both from one string. 298 pass, gates rc=0, sync:check rc=0, build rc=0.
+## Round 57 - a pack code could cite a section nobody wrote
+
+`packs/public/backstruct-relations/refusals.json` gives every code a `section`; nothing read it. Set to `no-such-profile` and to `15`: 298 tests passed and `lint:relations` reported 0 problems. `lint.mjs` now reads `SPEC.md`'s `## N.` headings and refuses any section that is neither a heading nor the literal `profile`, with floors on both scans. Probed both bad values by hand (named file and code), restored clean. The same hole was fixed in tresridge's packs in its own PR.
 
