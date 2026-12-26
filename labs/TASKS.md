@@ -763,3 +763,13 @@ Truncated `packs/public/backstruct-relations/refusals.json`: the relation lint d
 
 Added `--ghost` to `SWITCH_FLAGS` only: 300 tests passed. Every flag case reads `--help`, so the parser's own tables (`VALUE_FLAGS`, `SWITCH_FLAGS`, `GLOBAL_FLAGS`, `VERB_FLAGS`) were never in front of a check - an accepted flag that is documented nowhere, and quietly a no-op for every verb that does not read it. New case: both directions parser<->help, plus VERB_FLAGS verbs and flags. Also folded the help's `check   the seven gates` line into the count test. tresridge already had this check (`every flag a verb accepts is shown in the docs`, 367 CLI checks); probed it with `--ghost` there and it refused by name.
 
+## Round 63 - the tamper claim, the retire flow, and the reach of a page
+
+Confirmed the flagship claim holds, and found no defect in three walks:
+
+- **`verify` on a tampered bundle.** Cut a bundle from a failing tree (`ok:false`, 2 findings, rc 1), rewrote `report.json` to `ok:true`/no findings, recomputed every digest in `manifest.json`, and rebuilt `SHA256SUMS` from the new bytes: `bundle-rerun: report.json: the second run found 2 finding(s), the bundle records 0` and `the second run says ok=false, the bundle says ok=true`, rc 1. An honest bundle whose report says failure and matches the re-run is rc 0. So `verify` re-runs `check` against the bundled registry and does not trust the stored report.
+- **`retire` end to end.** Refused while the proof file still existed (naming it), refused an approver equal to the owner (SPEC 7.5, with or without `@`), refused `--today` with the flags it does take; on a clean run it wrote the tombstone with `died`/`decision`/`retiredBy`/`approver`, dropped the entry, and `check` then passed with `trace` printing `died profile-flag`.
+- **An orphan docs page.** A new `docs/probe.md` was refused three ways: the frontmatter gate by file and field, and two tests - the page's own title/description/H1/body, and `every docs page is reachable from the nav`. It was not a silent pass.
+
+The live surfaces were read too, not assumed: `docs.creadev.org/backstruct/` 200, `pagefind/pagefind.js` 200 (the Cmd+K search has an index), `/backstruct/back/` 200 with one H1 name and the same name in `<title>`, and the landing's `/kit` 200 with a title, a description and a real H1.
+
