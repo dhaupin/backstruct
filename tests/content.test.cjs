@@ -324,6 +324,30 @@ test('every flag and verb in the help has a row in the CLI table', () => {
   assert.deepEqual(ghostVerbs, [], `rows for verbs the CLI does not know: ${ghostVerbs.join(', ')}`)
 })
 
+test('every announcement is a release the changelog carries', () => {
+  // A well-formed post for a version nobody released passed every gate: the
+  // discussion check verifies frontmatter, the index row, the row's shape and
+  // the newest-first order, and never asks whether the version exists. So
+  // `announcing-v9.9.9.md` plus a `staged` row read as a real announcement.
+  const released = new Set([...read('CHANGELOG.md').matchAll(/^## \[([0-9.]+)\]/gm)].map((m) => m[1]))
+  assert.ok(released.size >= 10, `read ${released.size} released version(s) - the scan found almost nothing`)
+  const dir = readdirSync(join(ROOT, 'docs/discussions')).filter((f) => /^announcing-.*\.md$/.test(f))
+  assert.ok(dir.length >= 10, `read ${dir.length} announcement(s) - the scan found almost nothing`)
+  const version = (text) => /^version:\s*"?([0-9.]+)/m.exec(text)?.[1]
+
+  const phantom = dir.filter((f) => !released.has(version(read(`docs/discussions/${f}`)) ?? ''))
+  assert.deepEqual(phantom, [], `announcements for versions the changelog does not carry: ${phantom.join(', ')}`)
+
+  const index = read('docs/discussions/index.md')
+  const rows = [...index.matchAll(/^\| \[[^\]]+\]\([^)]+\) \| ([0-9.]+) \|/gm)].map((m) => m[1])
+  assert.deepEqual(rows.filter((v) => !released.has(v)), [], 'index rows name a version the changelog does not carry')
+
+  // One release has no post on purpose: 0.1.0 is the schema before the site
+  // existed, and it predates the discussion series.
+  const unannounced = [...released].filter((v) => v !== '0.1.0' && !rows.includes(v))
+  assert.deepEqual(unannounced, [], `releases with no announcement: ${unannounced.join(', ')}`)
+})
+
 test('every docs link the landing prints is a docs permalink', () => {
   // The landing's calls to action point at the docs site by slug:
   // `${site.docs.url}/how/`. A docs page renamed under it leaves a 404 behind a
