@@ -26,7 +26,13 @@ const tree = mkdtempSync(join(tmpdir(), 'backstruct-relations-'))
 const checkVocabulary = () => {
   const headings = [...readFileSync(join(repo, 'SPEC.md'), 'utf8').matchAll(/^## (\d+)\./gm)].map((m) => m[1])
   if (headings.length < 5) die(`SPEC.md carries ${headings.length} numbered heading(s) - the section scan found almost nothing`)
-  const codes = JSON.parse(readFileSync(join(here, 'refusals.json'), 'utf8')).codes
+  const vocabFile = join(here, 'refusals.json')
+  let codes
+  try {
+    codes = JSON.parse(readFileSync(vocabFile, 'utf8')).codes
+  } catch (e) {
+    die(`packs/public/backstruct-relations/refusals.json: ${e instanceof SyntaxError ? `is not JSON (${e.message})` : `cannot be read (${e.code ?? e.message})`} - the section scan would judge nothing`)
+  }
   if (!codes.length) die('refusals.json carries no codes - the vocabulary scan found nothing')
   const problems = []
   for (const { code, section } of codes) {
