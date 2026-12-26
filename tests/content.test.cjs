@@ -127,15 +127,31 @@ test('a shape the docs quote is the shape the code enforces', () => {
   assert.deepEqual(unenforced, [], `the docs quote shapes the code does not enforce: ${unenforced.join(', ')}`)
 })
 
+const CLAIM = /(\w+) gates(?:,| and) (\w+) verbs/g
+
 test('the tagline counts the gates and the verbs it has', () => {
   // "seven gates, eight verbs" was true before `verify` landed and stayed on the
   // landing page and the README: a count nobody computed.
   const words = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
   const gateCount = codes.filter((c) => c.startsWith('back-')).length
   const num = (w) => words[w] ?? (/^\d+$/.test(w) ? Number(w) : null)
-  const claims = [...prose.matchAll(/(\w+) gates, (\w+) verbs/g), ...read('README.md').matchAll(/(\w+) gates, (\w+) verbs/g)]
-    .filter(([, g, v]) => num(g) !== null && num(v) !== null)
-  assert.ok(claims.length >= 2, `found ${claims.length} taglines to check`)
+  // The identity and the shared prose carry the same two numbers, and neither is
+  // in front of the count above: the description is the meta description of every
+  // page, so "seven gates" outlived the eighth gate there while the docs were
+  // corrected. Both spellings are claims - `seven gates, nine verbs` and
+  // `seven gates and nine verbs` - and the docs are generated from
+  // `web/src/shared/`, so both copies are read.
+  const counted = [
+    ...prose.matchAll(CLAIM),
+    ...read('README.md').matchAll(CLAIM),
+    ...read('site.config.js').matchAll(CLAIM),
+    ...read('web/src/site.config.js').matchAll(CLAIM),
+    ...readdirSync(join(ROOT, 'web', 'src', 'shared'))
+      .filter((f) => f.endsWith('.md'))
+      .flatMap((f) => [...read(`web/src/shared/${f}`).matchAll(CLAIM)]),
+  ]
+  const claims = counted.filter(([, g, v]) => num(g) !== null && num(v) !== null)
+  assert.ok(claims.length >= 6, `found ${claims.length} taglines to check`)
   for (const [whole, g, v] of claims) {
     assert.equal(num(g), gateCount, `${JSON.stringify(whole)}: the tool runs ${gateCount} gates`)
     assert.equal(num(v), verbs.length, `${JSON.stringify(whole)}: the help lists ${verbs.length} verbs`)
