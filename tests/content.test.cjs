@@ -127,19 +127,41 @@ test('a shape the docs quote is the shape the code enforces', () => {
   assert.deepEqual(unenforced, [], `the docs quote shapes the code does not enforce: ${unenforced.join(', ')}`)
 })
 
+const CLAIM = /(\w+) gates(?:,| and) (\w+) verbs/g
+
 test('the tagline counts the gates and the verbs it has', () => {
   // "seven gates, eight verbs" was true before `verify` landed and stayed on the
   // landing page and the README: a count nobody computed.
   const words = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
   const gateCount = codes.filter((c) => c.startsWith('back-')).length
   const num = (w) => words[w] ?? (/^\d+$/.test(w) ? Number(w) : null)
-  const claims = [...prose.matchAll(/(\w+) gates, (\w+) verbs/g), ...read('README.md').matchAll(/(\w+) gates, (\w+) verbs/g)]
-    .filter(([, g, v]) => num(g) !== null && num(v) !== null)
-  assert.ok(claims.length >= 2, `found ${claims.length} taglines to check`)
+  // The identity and the shared prose carry the same two numbers, and neither is
+  // in front of the count above: the description is the meta description of every
+  // page, so "seven gates" outlived the eighth gate there while the docs were
+  // corrected. Both spellings are claims - `seven gates, nine verbs` and
+  // `seven gates and nine verbs` - and the docs are generated from
+  // `web/src/shared/`, so both copies are read.
+  const counted = [
+    ...prose.matchAll(CLAIM),
+    ...read('README.md').matchAll(CLAIM),
+    ...read('site.config.js').matchAll(CLAIM),
+    ...read('web/src/site.config.js').matchAll(CLAIM),
+    ...readdirSync(join(ROOT, 'web', 'src', 'shared'))
+      .filter((f) => f.endsWith('.md'))
+      .flatMap((f) => [...read(`web/src/shared/${f}`).matchAll(CLAIM)]),
+  ]
+  const claims = counted.filter(([, g, v]) => num(g) !== null && num(v) !== null)
+  assert.ok(claims.length >= 6, `found ${claims.length} taglines to check`)
   for (const [whole, g, v] of claims) {
     assert.equal(num(g), gateCount, `${JSON.stringify(whole)}: the tool runs ${gateCount} gates`)
     assert.equal(num(v), verbs.length, `${JSON.stringify(whole)}: the help lists ${verbs.length} verbs`)
   }
+  // The help says it too: `check   the seven gates; exit 1 on findings` is the
+  // first line a reader sees, and the eighth gate would have left it naming seven.
+  const helpCount = /check {2,}the (\w+) gates/.exec(help)
+  assert.ok(helpCount, 'the help does not say how many gates `check` runs')
+  assert.equal(num(helpCount[1]), gateCount, `the help says "the ${helpCount[1]} gates", the tool runs ${gateCount}`)
+
   // The landing states the same two numbers as chips.
   const word = (n) => Object.keys(words).find((w) => words[w] === n)
   const home = read('web/src/pages/Home.jsx')
@@ -534,4 +556,41 @@ test('the /back page is what the registry renders today', () => {
     assert.equal(read('docs/back.md'), rendered, 'docs/back.md is stale - run npm run page')
     assert.equal(read('back/index.md'), body, 'back/index.md is stale - run npm run page')
   } finally { rmSync(out, { force: true }) }
+})
+
+test('the flags the parser accepts are the flags the help lists', () => {
+  // Every flag test above reads the help, so the parser's own tables were never
+  // in front of a check: a flag added to VALUE_FLAGS or SWITCH_FLAGS and to
+  // nothing else was accepted, undocumented, and 300 tests stayed green.
+  const source = [read('bin/backstruct.mjs')].join('')
+  const longNames = (label, open = 'new Set([') => {
+    const at = source.indexOf(`const ${label} = ${open}`)
+    assert.ok(at >= 0, `the parser has no ${label}`)
+    const block = source.slice(at, source.indexOf('])', at))
+    return [...block.matchAll(/'(-{1,2}[a-z-]+)'/g)].map((m) => m[1])
+  }
+  const accepted = new Set([...longNames('VALUE_FLAGS'), ...longNames('SWITCH_FLAGS')].filter((f) => f.startsWith('--')))
+  assert.ok(accepted.size >= 15, `the parser read ${accepted.size} flag(s) - the scan found almost nothing`)
+  const listed = new Set([...help.matchAll(/^ {2}(--[a-z-]+)/gm)].map((m) => m[1]))
+  assert.deepEqual([...accepted].filter((f) => !listed.has(f)).sort(), [],
+    'flags the parser accepts and the help never lists')
+  assert.deepEqual([...listed].filter((f) => !accepted.has(f)).sort(), [],
+    'flags the help lists and the parser refuses')
+
+  // Every flag a verb claims must be a flag the parser takes, and the verbs
+  // claiming them must be the verbs the help lists.
+  const at = source.indexOf('const VERB_FLAGS = {')
+  const block = source.slice(at, source.indexOf('\n}', at))
+  for (const [, verb, flags] of block.matchAll(/^ {2}([a-z]+): \[([^\]]*)\]/gm)) {
+    assert.ok(verbs.includes(verb), `VERB_FLAGS names ${verb}, the help lists ${verbs.join(', ')}`)
+    for (const f of [...flags.matchAll(/'([^']+)'/g)].map((m) => m[1])) {
+      assert.ok(accepted.has(f), `${verb} claims ${f}, the parser has no such flag`)
+      assert.ok(listed.has(f), `${verb} claims ${f}, the help never lists it`)
+    }
+  }
+  // GLOBAL_FLAGS is what "every verb reads" means; a name there that the parser
+  // refuses is a flag the usage line promises and nothing accepts.
+  for (const f of longNames('GLOBAL_FLAGS').filter((f) => f.startsWith('--'))) {
+    assert.ok(accepted.has(f), `GLOBAL_FLAGS names ${f}, the parser has no such flag`)
+  }
 })
