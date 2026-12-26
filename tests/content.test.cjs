@@ -362,6 +362,30 @@ test('no docs source carries a BOM or CRLF, and no page leaks its frontmatter in
   assert.deepEqual(leaked, [], `frontmatter leaked into the body: ${leaked.join(', ')}`)
 })
 
+test('every docs page publishes a title, a description and a body under its own H1', () => {
+  // An emptied page is invisible to the link walk when nothing anchors into it:
+  // docs/back.md carries 182 words and no inbound anchor, so it could publish
+  // blank with every gate green. The nav gates prove a page exists, never that
+  // it says anything.
+  const pages = readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md'))
+  assert.ok(pages.length >= 15, `read ${pages.length} page(s) - the walk found almost nothing`)
+
+  const problems = []
+  for (const file of pages) {
+    const text = read(`docs/${file}`)
+    const [, meta = '', ...rest] = text.split(/^---$/m)
+    const body = rest.join('---')
+    const title = (meta.match(/^title: (.+)$/m) || [])[1]
+    if (!title) problems.push(`docs/${file}: no title`)
+    if (!/^description: /m.test(meta)) problems.push(`docs/${file}: no description`)
+    const h1 = [...body.matchAll(/^# (.+)$/gm)].map((m) => m[1].trim())
+    if (h1[0] !== title) problems.push(`docs/${file}: H1 ${JSON.stringify(h1[0])} is not the title ${JSON.stringify(title)}`)
+    const words = body.split(/\s+/).filter(Boolean).length
+    if (words < 100) problems.push(`docs/${file}: ${words} word(s) after the frontmatter`)
+  }
+  assert.deepEqual(problems, [], problems.join('\n  '))
+})
+
 test('every announcement is a release the changelog carries', () => {
   // A well-formed post for a version nobody released passed every gate: the
   // discussion check verifies frontmatter, the index row, the row's shape and
