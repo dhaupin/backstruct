@@ -397,7 +397,11 @@ test('every docs page publishes a title, a description and a body under its own 
     const text = read(`docs/${file}`)
     const [, meta = '', ...rest] = text.split(/^---$/m)
     const body = rest.join('---')
-    const title = (meta.match(/^title: (.+)$/m) || [])[1]
+    // The generated page quotes every frontmatter value, so a project name that
+    // is not a plain YAML scalar still round-trips: the reader follows the quote
+    // instead of comparing it to the H1.
+    const scalar = (v) => (v && v.startsWith('"') ? JSON.parse(v) : v)
+    const title = scalar((meta.match(/^title: (.+)$/m) || [])[1])
     if (!title) problems.push(`docs/${file}: no title`)
     if (!/^description: /m.test(meta)) problems.push(`docs/${file}: no description`)
     const h1 = [...body.matchAll(/^# (.+)$/gm)].map((m) => m[1].trim())

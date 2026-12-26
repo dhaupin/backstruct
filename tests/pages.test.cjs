@@ -86,3 +86,33 @@ test('every font and asset a stylesheet loads by absolute path exists in web/pub
   }
   assert.deepEqual(missing, [], `stylesheets load files the build does not copy: ${missing.join(', ')}`)
 })
+
+// The frontmatter is YAML, and a plain scalar cannot carry ": ": a project named
+// `a: b` wrote `title: /back - what a: b still carries...`, which no YAML parser
+// reads, from a `page` that exited 0. Quoting every value is what makes a name a
+// name - and the fields stay on one line each.
+test('a project name that is not a plain YAML scalar still writes a page that parses', () => {
+  const os = require('node:os')
+  const { spawnSync } = require('node:child_process')
+  for (const project of ['a: b', 'a #b', 'a "b" c', '- a', '[a]', '*a']) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-page-yaml-'))
+    try {
+      const reg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'back.json'), 'utf8'))
+      reg.project = project
+      fs.writeFileSync(path.join(root, 'back.json'), JSON.stringify(reg, null, 2))
+      const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'backstruct.mjs'), 'page', '--root', root, '--md', 'docs/back.md'], { encoding: 'utf8' })
+      assert.equal(r.status, 0, r.stderr)
+      const md = fs.readFileSync(path.join(root, 'docs', 'back.md'), 'utf8')
+      const front = md.split('---\n')[1]
+      const lines = front.trimEnd().split('\n')
+      assert.equal(lines.length, 5, `${JSON.stringify(project)} rewrote the frontmatter: ${front}`)
+      const title = lines.find((l) => l.startsWith('title: '))
+      assert.ok(title, 'the page has no title')
+      const quoted = title.slice('title: '.length)
+      assert.equal(quoted[0], '"', `${JSON.stringify(project)} is not a quoted scalar: ${title}`)
+      assert.equal(JSON.parse(quoted), `/back - what ${project} still carries, and what it has retired`)
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  }
+})

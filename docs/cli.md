@@ -18,7 +18,7 @@ Every verb takes `--root <dir>` (default `.`) and `--json`. Exit codes are part 
 
 ## Refusals, and what a machine sees
 
-A flag takes its value as `--flag value` or `--flag=value`, an empty value is a usage error (`--root ""` is an unset variable, not a request - it used to resolve to the working directory and judge a tree nobody named), the verb may sit anywhere among the flags, and a flag the tool does not know is a usage error rather than something to ignore: `--evidance out` exits 2 instead of quietly running `check` and reporting a clean tree nobody audited. A name that begins with `--` is a flag to the parser, so a registry whose old name is one goes after the separator: `backstruct trace -- --preset`.
+A flag takes its value as `--flag value` or `--flag=value`, a value flag is stated once (`--root a --root b` is a usage error naming both, because a run that took the second judged only that one, at exit 0), an empty value is a usage error (`--root ""` is an unset variable, not a request - it used to resolve to the working directory and judge a tree nobody named), the verb may sit anywhere among the flags, and a flag the tool does not know is a usage error rather than something to ignore: `--evidance out` exits 2 instead of quietly running `check` and reporting a clean tree nobody audited. A name that begins with `--` is a flag to the parser, so a registry whose old name is one goes after the separator: `backstruct trace -- --preset`.
 
 With `--json`, a refusal is data on stdout and nothing on stderr:
 

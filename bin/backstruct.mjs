@@ -31,6 +31,14 @@ const refuse = (msg) => fail(msg, 1)
 function parseArgv(tokens) {
   const flags = new Map()
   const positional = []
+  // One flag carries one value. `--root /tmp/a --root .` judged the last tree
+  // and said nothing about the first: the duplicate key the loader refuses in
+  // the registry, spelled on the command line, where the run that reads as
+  // "both" is "only the last one, at exit 0".
+  const once = (name, value) => {
+    if (flags.has(name)) usage(`${name} is given twice (${JSON.stringify(flags.get(name))} and ${JSON.stringify(value)}) - one flag carries one value, and a run that took the second judged only that one`)
+    flags.set(name, value)
+  }
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i]
     if (token === '--') { positional.push(...tokens.slice(i + 1)); break }
@@ -54,13 +62,13 @@ function parseArgv(tokens) {
     if (eq > 0) {
       const inline = token.slice(eq + 1)
       if (!inline) usage(`${name} needs a value, and "" is not one - an empty value is an unset variable, not a request`)
-      flags.set(name, inline)
+      once(name, inline)
       continue
     }
     const value = tokens[i + 1]
     if (value === undefined || value.startsWith('--')) usage(`${name} needs a value`)
     if (value === '') usage(`${name} needs a value, and "" is not one - an empty value is an unset variable, not a request`)
-    flags.set(name, value)
+    once(name, value)
     i += 1
   }
   return { flags, positional }
@@ -292,8 +300,15 @@ function shape(reg) {
   if (typeof reg.project !== 'string' || !reg.project.trim()) bad('no project - the registry does not say whose compatibility this is')
   // The project name is rendered into the generated page's frontmatter, where a
   // newline ends one key and starts another: a registry carrying one is writing
-  // markup into a name.
-  if (/[\u0000-\u001f\u007f]/.test(reg.project)) bad(`project ${JSON.stringify(reg.project)} carries a control character - a project name is one line, and the page renders it into frontmatter`)
+  // markup into a name. U+0085, U+2028 and U+2029 are line breaks to a YAML 1.1
+  // parser too, and they split the block just as a \n did - the tab was refused
+  // while these three were not, so the title lost everything after them.
+  if (/[\u0000-\u001f\u007f\u0085\u2028\u2029]/.test(reg.project)) {
+    // The message shows the name, and the name carries the separator the check
+    // refused: printed raw, the refusal itself would break across two lines.
+    const shown = JSON.stringify(reg.project).replace(/[\u0085\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+    bad(`project ${shown} carries a control or line-separator character - a project name is one line, and the page renders it into frontmatter`)
+  }
   if (!Array.isArray(reg.scan)) bad('scan must be an array of { glob, comment }')
   if (reg.untilScheme === undefined) bad('no untilScheme - the registry has to say whether its dates are semver or calendar dates')
   else if (!['semver', 'date'].includes(reg.untilScheme)) bad(`untilScheme ${JSON.stringify(reg.untilScheme)} is not semver or date`)
@@ -729,10 +744,15 @@ function gates(reg) {
         else if (!hit) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation under ${rel}/`)
         continue
       }
-      const here = annotations.filter((a) => a.id === e.id && !a.tomb && a.where.startsWith(`${rel}:`))
+      // The scan keys an annotation by the walk's spelling (`lib/a.mjs`); a
+      // registry may name the same file `./lib/a.mjs` or `lib//a.mjs`, all of
+      // them inside the tree and accepted by the loader. Compare in the scan's
+      // spelling, or an annotation sitting in the file reads as absent.
+      const canon = relOf(join(ROOT, rel))
+      const here = annotations.filter((a) => a.id === e.id && !a.tomb && a.where.startsWith(`${canon}:`))
       const line = loc.split(':')[1]
       if (!here.length) add('back-code', at, `no BACKSTRUCT: ${e.id} annotation in ${loc}`)
-      else if (line && !here.some((a) => a.where === `${rel}:${line}`)) add('back-code', at, `code location ${loc} - the annotation is at ${here[0].where}`)
+      else if (line && !here.some((a) => a.where === `${canon}:${line}`)) add('back-code', at, `code location ${loc} - the annotation is at ${here[0].where}`)
     }
     // back-proof
     if (!e.proof) add('back-proof', at, 'no proof - a legacy path nobody can run is a rumour')
@@ -1000,6 +1020,13 @@ function retire(reg, id) {
 // text to render, never markup to run: one pipe would break a markdown cell and
 // one tag would run on the page.
 const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+// A registry value is text to render, never markup to run. The table cells were
+// escaped; the frontmatter was not, and a plain YAML scalar cannot carry ": "
+// at all - `project: "a: b"` wrote `title: /back - what a: b still carries...`,
+// which is a ScannerError the page build refuses, from a page command that
+// exited 0. Quoting makes every value a scalar; the three separators a YAML 1.1
+// parser reads as line breaks are escaped rather than left to fold.
+const yamlStr = (v) => JSON.stringify(String(v)).replace(/[\u0085\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 // A markdown cell: the pipes keep the table's shape, and the brackets keep a
 // `why` from turning into a link (or an image) on the rendered page. The HTML
 // renderer escapes for HTML and needs neither.
@@ -1099,7 +1126,7 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
   const wrote = [relOf(mdDefault)]
   writePage(mdDefault, body)
   if (mdPath) {
-    const front = `---\npermalink: back/\nlayout: default\ntitle: ${title}\ndescription: What ${reg.project} still carries for compatibility, and what it has retired. Generated from back.json by backstruct page - do not edit.\nnav_order: 3\n---\n\n`
+    const front = `---\npermalink: back/\nlayout: default\ntitle: ${yamlStr(title)}\ndescription: ${yamlStr(`What ${reg.project} still carries for compatibility, and what it has retired. Generated from back.json by backstruct page - do not edit.`)}\nnav_order: 3\n---\n\n`
     mkdirOr(dirname(mdPath), 'the markdown page')
     writePage(mdPath, front + body)
     wrote.push(relOf(mdPath))

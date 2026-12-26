@@ -530,3 +530,23 @@ test('a pack vocabulary that will not parse is refused by name, not swallowed', 
     fs.writeFileSync(vocab, original)
   }
 })
+
+// A registry may spell one file four ways - the loader resolves all of them
+// inside the tree - and the scan keys an annotation by the walk's own spelling.
+// Compared verbatim, `./lib/a.mjs` read "no annotation here" about a file whose
+// annotation was on line 1, and the exit code said the entry was unproven.
+test('a code location is matched to its annotation in every spelling of the path', () => {
+  for (const spelled of ['lib/a.mjs', './lib/a.mjs', 'lib//a.mjs', 'lib/./a.mjs', './lib/a.mjs:1', 'lib/a.mjs:1']) {
+    const report = gates(repo({ entries: [entry({ code: [spelled] })] }, tree))
+    assert.deepEqual(report.findings, [], `${spelled} lost its annotation`)
+  }
+  // The same spellings still fail on a file with no annotation: the fix is a
+  // normalisation, not a blanket accept.
+  for (const spelled of ['lib/a.mjs', './lib/a.mjs', 'lib//a.mjs']) {
+    const report = gates(repo({ entries: [entry({ code: [spelled] })] }, { 'lib/a.mjs': 'export {}\n' }))
+    assert.match(JSON.stringify(report.findings), /no BACKSTRUCT: legacy-thing annotation/, `${spelled} passed with no annotation`)
+  }
+  // And a line number is still judged against the annotation's own line.
+  const wrong = gates(repo({ entries: [entry({ code: ['./lib/a.mjs:9'] })] }, { 'lib/a.mjs': 'export {}\n// BACKSTRUCT: legacy-thing\n' }))
+  assert.match(JSON.stringify(wrong.findings), /lib\/a\.mjs:9 - the annotation is at lib\/a\.mjs:2/)
+})

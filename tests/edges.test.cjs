@@ -1048,7 +1048,7 @@ test('a project name that carries a newline cannot rewrite the page frontmatter'
   const root = repo({ project: 'acme\n---\ntitle: pwned' })
   const r = run(root, 'check')
   assert.equal(r.status, 2, r.stdout + r.stderr)
-  assert.match(r.stderr, /carries a control character - a project name is one line/)
+  assert.match(r.stderr, /carries a control or line-separator character - a project name is one line/)
   const page = run(root, 'page', '--md', 'docs/back.md')
   assert.equal(page.status, 2)
   assert.equal(fs.existsSync(path.join(root, 'docs', 'back.md')), false)
@@ -1066,4 +1066,33 @@ test('plan reports the findings the gates it ran already found', () => {
   assert.match(JSON.stringify(j.findings), /proof lib\/gone\.test\.cjs not found/)
   const clean = repo({ entries: [entry()] })
   assert.deepEqual(JSON.parse(raw('plan', '--root', clean, '--version', '1.10.0', '--json').stdout).findings, [])
+})
+
+// The project name is rendered into the generated page's frontmatter, and a
+// YAML 1.1 parser reads U+0085, U+2028 and U+2029 as line breaks: the value
+// split the block and the title silently lost everything after the character.
+// The tab was refused, these three were not.
+test('a project name carrying a YAML line separator is refused, not published', () => {
+  for (const sep of ['\u0085', '\u2028', '\u2029']) {
+    const r = jrun(repo({ project: `a${sep}b` }), 'check')
+    assert.equal(r.status, 2)
+    assert.match(errorOf(r), /control or line-separator character/)
+    assert.match(errorOf(r), /\\u(0085|2028|2029)/, 'the refusal spells the separator it refused')
+  }
+  assert.equal(jrun(repo({ project: 'a\u0000b' }), 'check').status, 2, 'a control character is still refused')
+})
+
+// One flag carries one value. The second `--root` used to win in silence, so a
+// run that named two trees judged the last one at exit 0 - the duplicate-key
+// defect the loader refuses in the registry, on the command line.
+test('a flag given twice with a value is a usage error naming both values', () => {
+  const root = repo({ entries: [entry()] })
+  const r = raw('check', '--root', root, '--root', root, '--json')
+  assert.equal(r.status, 2)
+  assert.match(errorOf(r), /--root is given twice .*and/)
+  const eq = raw('check', `--root=${root}`, '--root', '/tmp', '--json')
+  assert.equal(eq.status, 2)
+  assert.match(errorOf(r), /--root is given twice .*and/)
+  // A switch carries no value, so repeating it says nothing twice.
+  assert.equal(raw('check', '--root', root, '--json', '--json').status, 0)
 })
