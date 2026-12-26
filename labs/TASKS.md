@@ -815,3 +815,18 @@ Answered the standing question "does or could backstruct support A/B" with a PRD
 Two probes paid for the PRD's receipts. **The loader refuses an unknown top-level key** (`unknown field "experiments" - the fields are the ones in SPEC 1 section 2`, exit 2), so a typo'd experiment block cannot sit in a registry looking checked - which is why the feature is a deliberate surface change and not a key that quietly starts being read. **The pypi fixture path works end to end**: `six==1.16.0` with no receipt is a `back-proof` finding, `fixtures` writes `six-1.16.0-py2.py3-none-any.whl` with a digest, and the next `check` is green - the receipt an arm would carry.
 
 dhaupin/synmergia is now in the audit fleet (a Godot MMORPG that declares its content graph through tresridge). Its first touch found three undeclared `_id` fields in `game/data/relations.json` (`undeclared-edge` at 1.3.0), one dead `npc_offerings.dialogue_id` edge, and 13 curated rows carrying a `note` key the next tresridge refuses - a generated declaration drifting with no lane running its `--check`. Fixed in synmergia#380 (regenerated: 58 families, 1298 records, 2525 edges, 0 violations at 1.2.0 and 1.3.0); the missing lane is named as still open. The game is also the PRD's first real consumer: its labs already call `SYN_SKIN_MERGE=1/0` "a native A/B override" and record no hypothesis, metric, deadline or winner anywhere - the exact artefact `labs/prd-ab.md` describes, and the reason `split: switched` exists.
+
+## Round 69 - the shell's own check names a write it never performs
+
+The pinned shell is 1.10.5. `npx coreforge update --check` on this tree exits 1 and prints:
+
+```
+coreforge update: 1.10.5 -> 1.10.5 (check: nothing is written)
+conflicts: docs/connectors.md, docs/release-lanes.md, docs/theme.md
+would change: CHANGELOG.md
+next: run coreforge update to write those
+```
+
+Ran the write in a scratch copy (`/tmp/bsupd`, never this tree): it printed `siteChanged: CHANGELOG.md` and changed no byte of the file, staged the three conflicts into `.coreforge/updates/`, and exited 0. So the read-only line names a write that does not happen - the same defect class this repo exists to catch, one level down in the shell. It is already known upstream as coreforge#491 and fixed on `coreforge` main (`label` now reads `site-owned drift (kept)` in both modes, and the advice says the bytes are left alone; `--check` still exits 1 because the receipt is stale, which is a real write to the receipt). The pinned 1.10.5 predates the fix, so this site shows the old wording until the next shell release lands - nothing to change here.
+
+Two facts recorded for the upgrade round rather than fixed in a docs PR: this site has three shell-owned docs whose bytes differ from the shell's (they stage as conflicts, which is the never-clobber rule working), and its receipt is stale against them, which is what the exit 1 actually means. Neither is a finding against this repo; both are work for the round that runs `coreforge update` for real. Also noted: no lane in this repo runs `update --check`, so the "fleet/CI probe" in AGENTS.md is external to these workflows - true by documentation, invisible in CI.
