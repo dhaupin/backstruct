@@ -737,3 +737,7 @@ The landing links into the docs by slug (`${site.docs.url}/how/`) and nothing re
 
 Walked the discussions lane with a hand-written post: frontmatter, index row, `staged - not on npm yet` cell, newest-first position. Doctor PASS, 295 tests pass, gates rc=0 - and the version did not exist. The discussion check judges the *shape* of an announcement and never the *claim*. Added a content test: every announced version is a CHANGELOG `## [...]` entry, every index row names one, and every release but `0.1.0` (pre-site) has a post. Probed: `announcing-v9.9.9.md` fails by filename. 296 tests, gates green.
 
+## Round 55 - a byte-order mark that published the YAML
+
+Prefixed `web/src/shared/why.md` with a BOM and ran `npm run sync`: the frontmatter parse missed, so `docs/why.md` got `title:` and `nav_order:` rendered as body text under a rule, lost its title and its nav order - and `sync:check` passed, because it compares the tree against the same broken derivation. 297 tests and `gates` were green through all of it. Added a content test: no BOM and no CRLF in any docs source, and no sync-generated page carries a frontmatter line in its body. Both halves probed (BOM prefix fails by file; a planted `title:` line fails by file). 297 pass, gates rc=0, build rc=0.
+
