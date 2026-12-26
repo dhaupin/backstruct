@@ -729,3 +729,7 @@ The docs and the code agree on the gate ids, so every documented gate is emitted
 
 Four pages quote the tool's own receipt lines and nothing compared them to a run. The content suite now runs `check` on a clean fixture and on one with a finding, and requires a page to carry both lines verbatim. Probed: rewording the PASS line fails with the new sentence named. 294 tests, gates green.
 
+## Round 53 - a button that points at no page
+
+The landing links into the docs by slug (`\${site.docs.url}/how/`) and nothing read those links; the docs link test only walks `docs/*.md`. The content suite now reads every docs `permalink:` and every docs-url link in `web/src/pages/`, refusing a slug with no page. Probed: `/bak/` in `Home.jsx` fails by file. 295 tests, gates green.
+

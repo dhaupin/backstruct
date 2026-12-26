@@ -324,6 +324,26 @@ test('every flag and verb in the help has a row in the CLI table', () => {
   assert.deepEqual(ghostVerbs, [], `rows for verbs the CLI does not know: ${ghostVerbs.join(', ')}`)
 })
 
+test('every docs link the landing prints is a docs permalink', () => {
+  // The landing's calls to action point at the docs site by slug:
+  // `${site.docs.url}/how/`. A docs page renamed under it leaves a 404 behind a
+  // button, and nothing read the landing's links at all - the docs link test
+  // only walks docs/*.md.
+  const permalinks = new Set(docs.map((d) => (/^permalink:\s*(\S+)/m.exec(d.text)?.[1] ?? '').replace(/\/$/, '')).filter(Boolean))
+  assert.ok(permalinks.size >= 14, `read ${permalinks.size} docs permalink(s) - the scan found almost nothing`)
+  const pages = readdirSync(join(ROOT, 'web/src/pages')).filter((f) => f.endsWith('.jsx'))
+  const broken = []
+  let links = 0
+  for (const file of pages) {
+    for (const m of read(`web/src/pages/${file}`).matchAll(/\$\{site\.docs\.url\}\/([a-z-]*)\/?/g)) {
+      links += 1
+      if (!permalinks.has(m[1])) broken.push(`web/src/pages/${file}: docs url /${m[1]}/ is no page`)
+    }
+  }
+  assert.ok(links >= 2, `found ${links} docs link(s) on the landing - the scan found almost nothing`)
+  assert.deepEqual(broken, [], broken.join('; '))
+})
+
 test('the receipts the docs quote are the lines the tool prints', () => {
   // `docs/start.md`, `docs/how.md` and `docs/cli.md` quote the PASS line, and
   // `docs/start.md` quotes the finding line. Nothing compared them to a run, so a
