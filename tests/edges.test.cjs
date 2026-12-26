@@ -1089,10 +1089,13 @@ test('a flag given twice with a value is a usage error naming both values', () =
   const root = repo({ entries: [entry()] })
   const r = raw('check', '--root', root, '--root', root, '--json')
   assert.equal(r.status, 2)
-  assert.match(errorOf(r), /--root is given twice .*and/)
+  assert.match(errorOf(r), /--root is given twice \(".*" and ".*"\) - one flag carries one value/)
+  // The `--flag=value` spelling is the same statement, so the second spelling
+  // has to be refused the same way - and this assertion used to read the first
+  // run's error, so it passed whatever the `=` case said.
   const eq = raw('check', `--root=${root}`, '--root', '/tmp', '--json')
   assert.equal(eq.status, 2)
-  assert.match(errorOf(r), /--root is given twice .*and/)
+  assert.match(errorOf(eq), new RegExp(`--root is given twice \\("${root}" and "/tmp"\\)`))
   // A switch carries no value, so repeating it says nothing twice.
   assert.equal(raw('check', '--root', root, '--json', '--json').status, 0)
 })
