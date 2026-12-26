@@ -80,7 +80,25 @@ const TODAY = (() => {
 const JSON_OUT = has('--json')
 // The tool's own version comes from the installed package, not from the tree it
 // is pointed at: `backstruct --version` in someone else's repo is still 0.2.2.
-const TOOL_VERSION = (() => { try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version } catch { return '0.0.0' } })()
+// A manifest that cannot be read is not a version of 0.0.0 to print and to write
+// into an audit bundle; it is a tool that cannot say what it is, so it says so.
+const TOOL_VERSION = (() => {
+  const manifest = new URL('../package.json', import.meta.url)
+  let raw
+  try {
+    raw = readFileSync(manifest, 'utf8')
+  } catch (e) {
+    die(`cannot read package.json beside the tool (${e.code ?? e.message}) - the tool cannot say what version it is, and an audit bundle it wrote would name a version nobody shipped`)
+  }
+  let version
+  try {
+    version = JSON.parse(raw).version
+  } catch (e) {
+    die(`package.json beside the tool is not JSON (${e.message}) - the tool cannot say what version it is`)
+  }
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+/.test(version)) die(`package.json beside the tool carries ${JSON.stringify(version)} as its version - a version is X.Y.Z, and every surface that prints one prints this`)
+  return version
+})()
 
 if (flag('--version') === true && positional.length === 0) {
   console.log(TOOL_VERSION)

@@ -512,3 +512,21 @@ test('a shim or an artifact that names a replacement fails back-target', () => {
     assert.deepEqual(nulled, { ok: true, findings: [] }, kind)
   }
 })
+
+test('a pack vocabulary that will not parse is refused by name, not swallowed', () => {
+  const lint = path.join(__dirname, '..', 'packs', 'public', 'backstruct-relations', 'lint.mjs')
+  const vocab = path.join(__dirname, '..', 'packs', 'public', 'backstruct-relations', 'refusals.json')
+  const original = fs.readFileSync(vocab, 'utf8')
+  try {
+    fs.writeFileSync(vocab, '{ "codes": [ ')
+    const broken = spawnSync(process.execPath, [lint], { encoding: 'utf8' })
+    assert.equal(broken.status, 1, 'a vocabulary that cannot be read judges nothing, so it is not a clean run')
+    assert.match(broken.stderr, /refusals\.json: is not JSON/)
+    fs.writeFileSync(vocab, '{"codes":[{"code":"x","section":"no-such-profile"}]}')
+    const misaimed = spawnSync(process.execPath, [lint], { encoding: 'utf8' })
+    assert.equal(misaimed.status, 1)
+    assert.match(misaimed.stderr, /not a heading in SPEC\.md|not a heading/)
+  } finally {
+    fs.writeFileSync(vocab, original)
+  }
+})

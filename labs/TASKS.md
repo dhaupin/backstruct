@@ -748,3 +748,10 @@ Emptied `docs/theme.md`: no gate noticed - the link walk needs an inbound anchor
 
 `packs/public/backstruct-relations/refusals.json` gives every code a `section`; nothing read it. Set to `no-such-profile` and to `15`: 298 tests passed and `lint:relations` reported 0 problems. `lint.mjs` now reads `SPEC.md`'s `## N.` headings and refuses any section that is neither a heading nor the literal `profile`, with floors on both scans. Probed both bad values by hand (named file and code), restored clean. The same hole was fixed in tresridge's packs in its own PR.
 
+## Round 58 - a tool that could not say what version it was
+
+`backstruct --version` in a tree with no `package.json` beside the bin printed `0.0.0` and exited 0; so did a manifest that would not parse, and one carrying `"version": "banana"`. The audit bundle written from there recorded `tool.version: "0.0.0"`, and `verify` compares bundle versions to decide whether a grammar moved. The `try`/`catch` that swallowed this is gone: an unreadable manifest is exit 2 naming the path, a non-`X.Y.Z` version is refused by name, and a test pins `--version` to the manifest. Probed all three by hand in a lone copy of the bin.
+## Round 59 - a vocabulary that would not parse, judged as one that said nothing
+
+Truncated `packs/public/backstruct-relations/refusals.json`: the relation lint died on a raw `SyntaxError` and never reached the section gate. The same shape in tresridge's `check-vocabulary.mjs` was a silent pass - `try { ... } catch { /* declares nothing */ }` around the parse meant a second pack satisfied the count floor while the broken one went unjudged (probed: planted `packs/public/probe-pack/refusals.json` = `{ "codes": [ `, gate printed `vocabulary consistent` with 15 codes, exit 0). Both now refuse by name; tresridge's case is a hardening check that copies the real tree, plants the pack, and requires exit 1 naming the file - and it fails when the catch is restored. 300 pass in backstruct, 40 hardening checks in tresridge.
+

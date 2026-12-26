@@ -460,6 +460,20 @@ test('--version prints the tool, not the tree, and check --version is a usage er
   assert.match(ambiguous.stderr, /needs a value here/)
 })
 
+test('the tool version is the manifest beside it, and a manifest it cannot read is refused', () => {
+  assert.equal(raw('--version').stdout.trim(), require('../package.json').version, 'the tool prints the version it ships as')
+  const lone = tmp()
+  fs.mkdirSync(path.join(lone, 'bin'))
+  fs.copyFileSync(BIN, path.join(lone, 'bin', 'backstruct.mjs'))
+  const bare = spawnSync(process.execPath, [path.join(lone, 'bin', 'backstruct.mjs'), '--version'], { encoding: 'utf8' })
+  assert.equal(bare.status, 2, 'a tool with no manifest cannot print a version')
+  assert.match(bare.stderr, /package\.json beside the tool/)
+  fs.writeFileSync(path.join(lone, 'package.json'), '{"name":"x","version":"banana"}')
+  const banana = spawnSync(process.execPath, [path.join(lone, 'bin', 'backstruct.mjs'), '--version'], { encoding: 'utf8' })
+  assert.equal(banana.status, 2)
+  assert.match(banana.stderr, /"banana" as its version/)
+})
+
 test('the audit bundle names the tool that wrote it', () => {
   const root = repo({ entries: [entry()] })
   const out = path.join(root, 'evidence')
