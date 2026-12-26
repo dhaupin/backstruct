@@ -343,6 +343,14 @@ test('no docs source carries a BOM or CRLF, and no page leaks its frontmatter in
   const crlf = sources.filter((rel) => readFileSync(join(ROOT, rel), 'latin1').includes('\r\n'))
   assert.deepEqual(crlf, [], `carries CRLF line endings: ${crlf.join(', ')}`)
 
+  // A latin-1 byte pasted into a UTF-8 page is published as U+FFFD and no
+  // editor shows it: the round trip through a string is how you see it.
+  const mojibake = sources.filter((rel) => {
+    const b = readFileSync(join(ROOT, rel))
+    return !Buffer.from(b.toString('utf8'), 'utf8').equals(b)
+  })
+  assert.deepEqual(mojibake, [], `is not valid UTF-8: ${mojibake.join(', ')}`)
+
   // The second half: a page sync generated must have consumed its frontmatter.
   const generated = [...readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md'))]
     .map((f) => [`docs/${f}`, read(`docs/${f}`)])
