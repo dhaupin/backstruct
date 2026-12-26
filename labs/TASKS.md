@@ -799,3 +799,11 @@ End-to-end on a scratch tree instead of a read of the code: `check` -> `check --
 - Two asymmetries, checked and left alone: `--registry ../othertree/back.json` is accepted and the bundle copies it (`4 file(s)`), which is consistent - the registry's own paths resolve against `--root`, and `verify` re-runs against the copy - and `--state` may name a document outside the tree, which is what a state doc is for. Neither is a claim about evidence inside the tree, which is what `proof`, `code` and `replace` are.
 
 No defect found in this walk; the three from round 65 were the round's findings.
+
+## Round 67 - the assertion that read the wrong run
+
+The duplicate-flag test probed two spellings (`--root a --root b` and `--root=a --root b`) and compared `errorOf(r)` twice, so the `=` half was judged only by its exit code: the message check passed on the first run's text whatever the second said. It reads its own run now and names both values (`--root is given twice ("/tmp/bs-edge-..." and "/tmp")`). Found by reviewing the assertions I had just written, which is where this class of defect lives: a copy-paste in a test is a gate that judges the neighbouring case.
+
+Also probed and left alone: an id annotated twice in one file (`BACKSTRUCT: legacy-thing` on two lines) passes - the different-notes case is cosmetic, and the retired-id half is covered, because the live/tombstone comparison iterates every annotation rather than the first. And an id that prefixes another (`legacy-thing-2` for `legacy-thing`) is refused in both directions: no false match, and the unknown annotation is reported.
+
+305 tests, `coreforge check --all` 50 gates / 2 skipped, `sync:check` PASS, `release` PASS.
