@@ -733,3 +733,7 @@ Four pages quote the tool's own receipt lines and nothing compared them to a run
 
 The landing links into the docs by slug (`${site.docs.url}/how/`) and nothing read those links; the docs link test only walks `docs/*.md`. The content suite now reads every docs `permalink:` and every docs-url link in `web/src/pages/`, refusing a slug with no page. Probed: `/bak/` in `Home.jsx` fails by file. 295 tests, gates green.
 
+## Round 54 - an announcement for a version nobody released
+
+Walked the discussions lane with a hand-written post: frontmatter, index row, `staged - not on npm yet` cell, newest-first position. Doctor PASS, 295 tests pass, gates rc=0 - and the version did not exist. The discussion check judges the *shape* of an announcement and never the *claim*. Added a content test: every announced version is a CHANGELOG `## [...]` entry, every index row names one, and every release but `0.1.0` (pre-site) has a post. Probed: `announcing-v9.9.9.md` fails by filename. 296 tests, gates green.
+
