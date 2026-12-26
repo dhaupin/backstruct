@@ -737,3 +737,14 @@ The landing links into the docs by slug (`${site.docs.url}/how/`) and nothing re
 
 Walked the discussions lane with a hand-written post: frontmatter, index row, `staged - not on npm yet` cell, newest-first position. Doctor PASS, 295 tests pass, gates rc=0 - and the version did not exist. The discussion check judges the *shape* of an announcement and never the *claim*. Added a content test: every announced version is a CHANGELOG `## [...]` entry, every index row names one, and every release but `0.1.0` (pre-site) has a post. Probed: `announcing-v9.9.9.md` fails by filename. 296 tests, gates green.
 
+## Round 55 - a byte-order mark that published the YAML
+
+Prefixed `web/src/shared/why.md` with a BOM and ran `npm run sync`: the frontmatter parse missed, so `docs/why.md` got `title:` and `nav_order:` rendered as body text under a rule, lost its title and its nav order - and `sync:check` passed, because it compares the tree against the same broken derivation. 297 tests and `gates` were green through all of it. Added a content test: no BOM and no CRLF in any docs source, and no sync-generated page carries a frontmatter line in its body. Both halves probed (BOM prefix fails by file; a planted `title:` line fails by file). 297 pass, gates rc=0, build rc=0.
+
+## Round 56 - the /back page called itself two things
+
+Emptied `docs/theme.md`: no gate noticed - the link walk needs an inbound anchor and theme.md has none (emptying `docs/registry.md` only failed because docs/cli.md anchors into it). Added a page test (title, description, H1 == title, >= 100 words) and it immediately found a real split: docs/back.md's H1 and frontmatter title were two different names for one page. `backstruct page` now derives both from one string. 298 pass, gates rc=0, sync:check rc=0, build rc=0.
+## Round 57 - a pack code could cite a section nobody wrote
+
+`packs/public/backstruct-relations/refusals.json` gives every code a `section`; nothing read it. Set to `no-such-profile` and to `15`: 298 tests passed and `lint:relations` reported 0 problems. `lint.mjs` now reads `SPEC.md`'s `## N.` headings and refuses any section that is neither a heading nor the literal `profile`, with floors on both scans. Probed both bad values by hand (named file and code), restored clean. The same hole was fixed in tresridge's packs in its own PR.
+
