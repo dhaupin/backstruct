@@ -787,3 +787,15 @@ Walked the annotation pipeline, the page generator and the argument parser with 
 - **A flag given twice silently won.** `backstruct check --root /tmp/a --root .` judged the second tree and said nothing about the first, at exit 0 - the duplicate-key defect the loader refuses in `back.json`, spelled on the command line. A value flag stated twice is a usage error naming both values; switches carry none and may repeat. `docs/cli.md` says so.
 
 Checks: PyYAML parse of the generated frontmatter before (ScannerError) and after (exact round-trip); the four spellings each pass with an annotation and fail without one; a repeated `--root` exits 2 naming both values. 305 tests (was 301), `check` PASS, `coreforge check --all` 50 gates / 2 skipped, `sync:check` PASS, `release` PASS.
+
+## Round 66 - the walks that held, and two asymmetries worth naming
+
+End-to-end on a scratch tree instead of a read of the code: `check` -> `check --evidence` -> `verify`, then `plan` -> `retire` -> `check` -> `trace`, then a real npm fixture.
+
+- `check --evidence ev` on a clean tree, `verify ev` -> 3 files, digests agree, "report reproduced (0 finding(s))". Deleted the proof, `plan` printed the blocker and the early-death reason; `retire --version 1.5.0 --approver @q --decision x#1` wrote the tombstone and `trace` printed `died old-flag: --old -> --new (died 1.5.0, x#1)`; `check` then refused the still-live annotation by name (`is retired - the annotation must be BACKSTRUCT-TOMBSTONE: or gone`), and the tombstone form passed.
+- **Bundle drift.** Cut a bundle from the passing tree, edited the tombstone's `decision` in `back.json`, `verify` -> rc 1: `bundle-drift: back.json: is not the registry the bundle copied (691cd899bd0c... vs a21e5cfd4f9b...) - the tree moved since the bundle was cut`. The honest failing-tree bundle from round 63 still reproduces at rc 0 with its findings listed.
+- **Fixtures, for real.** `fixtures` materialized `npm:left-pad@1.3.0` (870c0fe10962) into `.backstruct/fixtures/<entry>--npm--left-pad-1.3.0/`; `check` passed; `printf 'tampered' >> the tarball` -> `does not match its receipt (2402cfec8d22 != 870c0fe10962)`; deleting `receipt.json` -> `no receipt for npm:left-pad@1.3.0 - run backstruct fixtures`. The tests had never left the network out of it.
+- **Refusals still refuse.** `--dir .backstruct/fixtures` behind a symlink to `/tmp` -> `is a link out of the tree`; `--evidence ev2` on the same escape -> same; `plan` and `page` on a registry with `kind: "nonsense"` -> rc 2 naming the entry, before any output; `retire` refused the owner as approver, a live proof, and `--today`.
+- Two asymmetries, checked and left alone: `--registry ../othertree/back.json` is accepted and the bundle copies it (`4 file(s)`), which is consistent - the registry's own paths resolve against `--root`, and `verify` re-runs against the copy - and `--state` may name a document outside the tree, which is what a state doc is for. Neither is a claim about evidence inside the tree, which is what `proof`, `code` and `replace` are.
+
+No defect found in this walk; the three from round 65 were the round's findings.
