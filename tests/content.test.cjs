@@ -156,6 +156,12 @@ test('the tagline counts the gates and the verbs it has', () => {
     assert.equal(num(g), gateCount, `${JSON.stringify(whole)}: the tool runs ${gateCount} gates`)
     assert.equal(num(v), verbs.length, `${JSON.stringify(whole)}: the help lists ${verbs.length} verbs`)
   }
+  // The help says it too: `check   the seven gates; exit 1 on findings` is the
+  // first line a reader sees, and the eighth gate would have left it naming seven.
+  const helpCount = /check {2,}the (\w+) gates/.exec(help)
+  assert.ok(helpCount, 'the help does not say how many gates `check` runs')
+  assert.equal(num(helpCount[1]), gateCount, `the help says "the ${helpCount[1]} gates", the tool runs ${gateCount}`)
+
   // The landing states the same two numbers as chips.
   const word = (n) => Object.keys(words).find((w) => words[w] === n)
   const home = read('web/src/pages/Home.jsx')
@@ -550,4 +556,41 @@ test('the /back page is what the registry renders today', () => {
     assert.equal(read('docs/back.md'), rendered, 'docs/back.md is stale - run npm run page')
     assert.equal(read('back/index.md'), body, 'back/index.md is stale - run npm run page')
   } finally { rmSync(out, { force: true }) }
+})
+
+test('the flags the parser accepts are the flags the help lists', () => {
+  // Every flag test above reads the help, so the parser's own tables were never
+  // in front of a check: a flag added to VALUE_FLAGS or SWITCH_FLAGS and to
+  // nothing else was accepted, undocumented, and 300 tests stayed green.
+  const source = [read('bin/backstruct.mjs')].join('')
+  const longNames = (label, open = 'new Set([') => {
+    const at = source.indexOf(`const ${label} = ${open}`)
+    assert.ok(at >= 0, `the parser has no ${label}`)
+    const block = source.slice(at, source.indexOf('])', at))
+    return [...block.matchAll(/'(-{1,2}[a-z-]+)'/g)].map((m) => m[1])
+  }
+  const accepted = new Set([...longNames('VALUE_FLAGS'), ...longNames('SWITCH_FLAGS')].filter((f) => f.startsWith('--')))
+  assert.ok(accepted.size >= 15, `the parser read ${accepted.size} flag(s) - the scan found almost nothing`)
+  const listed = new Set([...help.matchAll(/^ {2}(--[a-z-]+)/gm)].map((m) => m[1]))
+  assert.deepEqual([...accepted].filter((f) => !listed.has(f)).sort(), [],
+    'flags the parser accepts and the help never lists')
+  assert.deepEqual([...listed].filter((f) => !accepted.has(f)).sort(), [],
+    'flags the help lists and the parser refuses')
+
+  // Every flag a verb claims must be a flag the parser takes, and the verbs
+  // claiming them must be the verbs the help lists.
+  const at = source.indexOf('const VERB_FLAGS = {')
+  const block = source.slice(at, source.indexOf('\n}', at))
+  for (const [, verb, flags] of block.matchAll(/^ {2}([a-z]+): \[([^\]]*)\]/gm)) {
+    assert.ok(verbs.includes(verb), `VERB_FLAGS names ${verb}, the help lists ${verbs.join(', ')}`)
+    for (const f of [...flags.matchAll(/'([^']+)'/g)].map((m) => m[1])) {
+      assert.ok(accepted.has(f), `${verb} claims ${f}, the parser has no such flag`)
+      assert.ok(listed.has(f), `${verb} claims ${f}, the help never lists it`)
+    }
+  }
+  // GLOBAL_FLAGS is what "every verb reads" means; a name there that the parser
+  // refuses is a flag the usage line promises and nothing accepts.
+  for (const f of longNames('GLOBAL_FLAGS').filter((f) => f.startsWith('--'))) {
+    assert.ok(accepted.has(f), `GLOBAL_FLAGS names ${f}, the parser has no such flag`)
+  }
 })

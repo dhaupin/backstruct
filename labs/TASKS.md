@@ -759,3 +759,7 @@ Truncated `packs/public/backstruct-relations/refusals.json`: the relation lint d
 
 `site.config.js` claims "seven gates and nine verbs". The tagline count test read `docs/*.md` and `README.md` only, and only the comma spelling, so the identity's two copies (`site.config.js`, generated `web/src/site.config.js`) and the shared prose under `web/src/shared/` were never judged - the description is the meta description on every page and on the docs site. The test now reads all of them in both spellings; false counts in either copy red it by name (probed both).
 
+## Round 62 - a flag the parser takes and the help never lists
+
+Added `--ghost` to `SWITCH_FLAGS` only: 300 tests passed. Every flag case reads `--help`, so the parser's own tables (`VALUE_FLAGS`, `SWITCH_FLAGS`, `GLOBAL_FLAGS`, `VERB_FLAGS`) were never in front of a check - an accepted flag that is documented nowhere, and quietly a no-op for every verb that does not read it. New case: both directions parser<->help, plus VERB_FLAGS verbs and flags. Also folded the help's `check   the seven gates` line into the count test. tresridge already had this check (`every flag a verb accepts is shown in the docs`, 367 CLI checks); probed it with `--ghost` there and it refused by name.
+
