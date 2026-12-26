@@ -29,6 +29,7 @@ This is a site built on the struct-family shell. `site.config.js` is the one ide
     npm run sync         regenerate the derived surfaces
     npm run sync:check   refuse drift
     npm run page         regenerate back/index.md and docs/back.md
+    bash tests/mutation-sweep.sh  silence each gate in a copy and prove a test reds (slow; an audit tool, not a lane)
     npm run build        prerender the landing (web/)
     npm run docs         build the docs
     npm run update       move the shell to the installed coreforge

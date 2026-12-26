@@ -473,6 +473,70 @@ test('verify: a SHA256SUMS with CRLF endings is one finding, not nine', () => {
   assert.doesNotMatch(v.both, /bundle-manifest/)
 })
 
+// `bundle-manifest` was the one gate in the tool with no test that named it: it
+// printed only inside a `doesNotMatch`, so all four of its refusals could stop
+// firing and the suite stayed green. Each is a tamper a digest check cannot hear:
+// the sums still agree with the bytes, and the manifest - the bundle's one
+// self-describing document - is the thing that lies.
+test('verify: a manifest that disagrees with SHA256SUMS is named by gate', () => {
+  const sha = (p) => require('node:crypto').createHash('sha256').update(readFileSync(p)).digest('hex')
+  const build = () => {
+    const dir = tree([alias()])
+    assert.equal(bundle(dir).code, 0)
+    return dir
+  }
+
+  // A files[] row that names nothing: a manifest with a hole in it.
+  {
+    const dir = build()
+    const at = join(dir, 'out', 'audit', 'manifest.json')
+    const manifest = JSON.parse(readFileSync(at, 'utf8'))
+    manifest.files.push({ sha256: 'a'.repeat(64) })
+    resign(dir, 'manifest.json', `${JSON.stringify(manifest, null, 2)}\n`)
+    const v = run(dir, ['verify', 'out/audit'])
+    assert.equal(v.code, 1)
+    assert.match(v.both, /bundle-manifest: manifest\.json: a files\[\] row names no file/)
+  }
+
+  // A row the sums do not carry: the manifest claims a file the bundle's root of
+  // trust never listed, which is how a file is added to a bundle without a digest.
+  {
+    const dir = build()
+    const at = join(dir, 'out', 'audit', 'manifest.json')
+    const manifest = JSON.parse(readFileSync(at, 'utf8'))
+    manifest.files.push({ name: 'ghost.json', sha256: 'b'.repeat(64) })
+    resign(dir, 'manifest.json', `${JSON.stringify(manifest, null, 2)}\n`)
+    const v = run(dir, ['verify', 'out/audit'])
+    assert.equal(v.code, 1)
+    assert.match(v.both, /bundle-manifest: manifest\.json: ghost\.json is in files\[\] but not in SHA256SUMS/)
+  }
+
+  // A recorded digest that is not the bytes while SHA256SUMS still agrees: the
+  // two documents now describe different bundles, and only their comparison says so.
+  {
+    const dir = build()
+    const at = join(dir, 'out', 'audit', 'manifest.json')
+    const manifest = JSON.parse(readFileSync(at, 'utf8'))
+    const row = manifest.files.find((f) => f.name === 'report.json')
+    row.sha256 = '0'.repeat(64)
+    resign(dir, 'manifest.json', `${JSON.stringify(manifest, null, 2)}\n`)
+    const v = run(dir, ['verify', 'out/audit'])
+    assert.equal(v.code, 1)
+    assert.match(v.both, new RegExp(`bundle-manifest: manifest\\.json: report\\.json is recorded as ${'0'.repeat(12)}\\.\\.\\., the bytes hash to ${sha(join(dir, 'out', 'audit', 'report.json')).slice(0, 12)}`))
+  }
+
+  // The manifest is the one document SHA256SUMS cannot carry a row for from inside
+  // itself, so its own digest is the line a launderer deletes. Nothing else reads it.
+  {
+    const dir = build()
+    const sums = join(dir, 'out', 'audit', 'SHA256SUMS')
+    writeFileSync(sums, readFileSync(sums, 'utf8').split('\n').filter((l) => !l.endsWith('  manifest.json')).join('\n'))
+    const v = run(dir, ['verify', 'out/audit'])
+    assert.equal(v.code, 1)
+    assert.match(v.both, /bundle-manifest: manifest\.json: SHA256SUMS does not carry the manifest itself - the one document an auditor cannot otherwise check/)
+  }
+})
+
 test('verify: a second argument after the bundle is a usage error', () => {
   const dir = tree([alias()])
   assert.equal(bundle(dir).code, 0)
