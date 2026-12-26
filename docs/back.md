@@ -1,8 +1,8 @@
 ---
 permalink: back/
 layout: default
-title: /back - what backstruct still carries, and what it has retired
-description: What backstruct still carries for compatibility, and what it has retired. Generated from back.json by backstruct page - do not edit.
+title: "/back - what backstruct still carries, and what it has retired"
+description: "What backstruct still carries for compatibility, and what it has retired. Generated from back.json by backstruct page - do not edit."
 nav_order: 3
 ---
 
