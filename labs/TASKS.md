@@ -741,3 +741,7 @@ Walked the discussions lane with a hand-written post: frontmatter, index row, `s
 
 Prefixed `web/src/shared/why.md` with a BOM and ran `npm run sync`: the frontmatter parse missed, so `docs/why.md` got `title:` and `nav_order:` rendered as body text under a rule, lost its title and its nav order - and `sync:check` passed, because it compares the tree against the same broken derivation. 297 tests and `gates` were green through all of it. Added a content test: no BOM and no CRLF in any docs source, and no sync-generated page carries a frontmatter line in its body. Both halves probed (BOM prefix fails by file; a planted `title:` line fails by file). 297 pass, gates rc=0, build rc=0.
 
+## Round 56 - the /back page called itself two things
+
+Emptied `docs/theme.md`: no gate noticed - the link walk needs an inbound anchor and theme.md has none (emptying `docs/registry.md` only failed because docs/cli.md anchors into it). Added a page test (title, description, H1 == title, >= 100 words) and it immediately found a real split: docs/back.md's H1 and frontmatter title were two different names for one page. `backstruct page` now derives both from one string. 298 pass, gates rc=0, sync:check rc=0, build rc=0.
+
