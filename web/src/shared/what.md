@@ -90,7 +90,19 @@ That is the property that separates a registry from a list. The registry is not 
 | `back-order` | a removal dated before its `until`, with no `decision` recorded |
 | `back-tombstone` | a retired thing with no `died` version, no `replace`, or no tombstone |
 
-`check` runs them and names `file:line` for every finding. [The gates](https://docs.creadev.org/backstruct/gates/) has the exact semantics and the message each one prints.
+`check` runs them and names `file:line` for every finding.
+
+### The other seventeen gates
+
+`check` is the registry's battery, not the whole tool's. Three verbs judge things that exist only after another run:
+
+| verb | gates | what they judge |
+| --- | --- | --- |
+| `verify <bundle>` | ten `bundle-*` | the bundle's shape and arithmetic (`bundle-json`, `bundle-manifest`, `bundle-sums`, `bundle-digest`), its file set (`bundle-missing`, `bundle-stray`), whether `report.json` is self-consistent (`bundle-report`) and agrees with the manifest (`bundle-agree`), whether its subject is still this tree's (`bundle-drift`), and whether a fresh run dated to the bundle's own day finds the same things (`bundle-rerun`) |
+| `release` | four `release-*` | the version against the manifest (`release-pkg`), a dated heading that carries entries (`release-changelog`), an `[Unreleased]` that no longer holds a dated version's work (`release-unreleased`), and an announcement that names the version and says something (`release-post`) |
+| `drift --state` | three `drift-*` | that the state document names a commit in this line of history and not too far behind it (`drift-commit`), that its version is the tree's (`drift-version`), and that the commit and version it claims are readable (`drift-provenance`) |
+
+[The gates](https://docs.creadev.org/backstruct/gates/) is the full twenty-four with the message each one prints.
 
 ## The verbs
 
