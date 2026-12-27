@@ -876,3 +876,17 @@ Guard: after the protected-path checks (which keep their specific messages - a l
 Mutation-proven: reverting the single `die` makes the new test fail with `backstruct page: wrote back/index.md`.
 
 Suite: 311 tests (100 in the edge battery), 0 fail. `check` PASS. All three repos were already `staging == main` before this round (backstruct `7edb76d`, tresridge `d56edfd`, synmergia `010faa9`).
+
+## Round 73 - the content pass before the cut, and the contract that was a verb behind
+
+The 1.1.0 cut is a claim about what a reader will find, so this round read every surface that describes the tool and asked the same question the gates ask: is this still true?
+
+**The SPEC was the surface that had not caught up.** Section 5 said *eight verbs* and had no row for `verify` - which shipped in this release, is in `--help`, on the CLI page and in the README. Section 6 said "seven, exact semantics" and never mentioned the ten `bundle-*` gates the evidence model rests on, and 7.6 still read as if `sha256sum -c` were the audit. It now names the verb, says where the seventeen receipt-verb gates live, and describes the second judge: a laundered report passes every hash check ever written.
+
+**The landing showed seven of twenty-four gates.** `check` runs seven, and the tagline counts those on purpose (the count test pins it to the `back-` codes). What was missing is the rest: the What page now carries the ten `bundle-*`, four `release-*` and three `drift-*` gates with what each judges, because a reader who adopts `verify` should be able to see what it will tell them.
+
+**Four links, and the menus that carry them.** The README's front door is now Website · Docs · npm · GitHub · creadev.org. The web menu gains Docs; the docs sidebar gains an Elsewhere group (Website, npm, GitHub) and the docs footer names the Website and the repo beside npm. The docs menu links are drawn from `site.*` in the layout, not from `nav.yml` - that file is a scanned surface, and the brand census refused the literal on the first attempt, which is the gate doing its job.
+
+**Gates for the gaps.** Three content tests: the README names all five URLs; npm and the docs are present in both menus and both footers (plus the docs config that makes the footer render at all - a `{% if site.npm_url %}` with no `npm_url` renders nothing and reads as pass); and the SPEC's verb count equals the help's. The SPEC count and the README's org link were mutation-checked, each red in its own words.
+
+Battery: 315 tests, 0 fail; `npm run gates` 50 gates / 2 skipped / 0 fail; `coreforge doctor` 0 fail; landing 7/7 with both audits clean; the docs lane built the tree on the PR branch. Cut: `v1.1.0` tagged on `da949ae`, published through the ladder.
