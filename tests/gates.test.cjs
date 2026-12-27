@@ -476,6 +476,69 @@ test('a FIFO under a scan glob is a finding, not a hang', { skip: !hasFifo && 'n
   assert.match(JSON.stringify(out.findings), /is not a regular file, so its annotations cannot be checked/)
 })
 
+test('a FIFO where the manifest beside the tool belongs is refused before any verb runs', { skip: !hasFifo && 'no mkfifo on this platform' }, () => {
+  // In a checkout the tool's own manifest IS the tree's package.json, and that
+  // read happens at import: every verb hung with no output at all. The copy is
+  // what makes the two the same file.
+  const root = repo({ entries: [] })
+  fs.mkdirSync(path.join(root, 'bin'))
+  fs.copyFileSync(BIN, path.join(root, 'bin', 'backstruct.mjs'))
+  fs.rmSync(path.join(root, 'package.json'))
+  mkfifo(path.join(root, 'package.json'))
+  const r = spawnSync(process.execPath, [path.join(root, 'bin', 'backstruct.mjs'), 'check', '--root', root], { encoding: 'utf8', timeout: 20000 })
+  assert.equal(r.signal, null, 'the run was killed - it blocked on the FIFO')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stdout + r.stderr, /not a regular file/)
+})
+
+test('a FIFO where the changelog belongs is a finding, not a hang', { skip: !hasFifo && 'no mkfifo on this platform' }, () => {
+  const root = repo({ entries: [] })
+  mkfifo(path.join(root, 'CHANGELOG.md'))
+  const r = spawnSync(process.execPath, [BIN, 'release', '--root', root, '--json'], { encoding: 'utf8', timeout: 20000 })
+  assert.equal(r.signal, null, 'the run was killed - it blocked on the FIFO')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(JSON.stringify(JSON.parse(r.stdout).findings), /release-changelog.*is not a regular file/)
+})
+
+test('a FIFO where the fixture receipt belongs is refused, not read', { skip: !hasFifo && 'no mkfifo on this platform' }, () => {
+  const root = repo({ entries: [] })
+  fs.mkdirSync(path.join(root, '.backstruct', 'fixtures'), { recursive: true })
+  mkfifo(path.join(root, '.backstruct', 'fixtures', 'receipt.json'))
+  const r = spawnSync(process.execPath, [BIN, 'fixtures', '--root', root, '--json'], { encoding: 'utf8', timeout: 20000 })
+  assert.equal(r.signal, null, 'the run was killed - it blocked on the FIFO')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stdout, /not a regular file - the receipt/)
+})
+
+test('a FIFO where a page belongs is refused, not written into', { skip: !hasFifo && 'no mkfifo on this platform' }, () => {
+  const root = repo({ entries: [] })
+  fs.mkdirSync(path.join(root, 'back'), { recursive: true })
+  mkfifo(path.join(root, 'back', 'pipe.md'))
+  const r = spawnSync(process.execPath, [BIN, 'page', '--root', root, '--md', 'back/pipe.md', '--json'], { encoding: 'utf8', timeout: 20000 })
+  assert.equal(r.signal, null, 'the run was killed - it blocked on the FIFO')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stdout, /not a regular file - a generated page/)
+})
+
+test('verify: a FIFO where the tree receipt belongs is bundle-drift, not a hang', { skip: !hasFifo && 'no mkfifo on this platform' }, () => {
+  const root = repo({ entries: [] }, { 'lib/a.mjs': 'export {}\n' })
+  const fixtures = path.join(root, '.backstruct', 'fixtures')
+  fs.mkdirSync(fixtures, { recursive: true })
+  fs.writeFileSync(path.join(fixtures, 'receipt.json'), '{"fixtures":{}}\n')
+  const made = spawnSync(process.execPath, [BIN, 'check', '--root', root, '--evidence', 'out/audit'], { encoding: 'utf8', timeout: 20000 })
+  assert.equal(made.status, 0, made.stdout + made.stderr)
+  // The bundle's copy is a file; the tree's is now a pipe. The comparison is the
+  // one read that used to go straight at the path.
+  fs.rmSync(path.join(fixtures, 'receipt.json'))
+  mkfifo(path.join(fixtures, 'receipt.json'))
+  // The positional is a path on this machine, resolved against the runner's cwd;
+  // `--evidence` is a path in the tree. Name the bundle absolutely.
+  const r = spawnSync(process.execPath, [BIN, 'verify', path.join(root, 'out', 'audit'), '--root', root, '--json'], { encoding: 'utf8', timeout: 20000 })
+  assert.equal(r.signal, null, 'the run was killed - it blocked on the FIFO')
+  const out = JSON.parse(r.stdout)
+  assert.match(JSON.stringify(out.findings), /bundle-drift.*not a regular file/)
+})
+
 test('a globstar chain cannot make the scan exponential', () => {
   // Forty `**` segments compiled to forty nested repeats: `check` never returned.
   // The matcher settles each pair once, so the run is bounded by the two lengths.

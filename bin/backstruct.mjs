@@ -91,9 +91,13 @@ const JSON_OUT = has('--json')
 // A manifest that cannot be read is not a version of 0.0.0 to print and to write
 // into an audit bundle; it is a tool that cannot say what it is, so it says so.
 const TOOL_VERSION = (() => {
-  const manifest = new URL('../package.json', import.meta.url)
+  const manifest = fileURLToPath(new URL('../package.json', import.meta.url))
   let raw
   try {
+    // In a checkout of this repo the tool's own manifest IS the tree's
+    // package.json, so this read happens before any verb runs: a pipe here hung
+    // `check`, `plan` and the rest with no output at all.
+    if (!statSync(manifest).isFile()) die('package.json beside the tool is not a regular file - the tool cannot say what version it is, and an audit bundle it wrote would name a version nobody shipped')
     raw = readFileSync(manifest, 'utf8')
   } catch (e) {
     die(`cannot read package.json beside the tool (${e.code ?? e.message}) - the tool cannot say what version it is, and an audit bundle it wrote would name a version nobody shipped`)
@@ -249,6 +253,13 @@ const inTreePath = (v) => v.startsWith('./') && !SCHEME_RE.test(v) && !v.split('
 // nothing and never returned - and a character device does the same with memory.
 // `stat` is one syscall and it says which of the two a path is.
 const isRegularFile = (p) => { try { return statSync(p).isFile() } catch { return false } }
+// Neither a file nor a directory is a pipe, a socket or a device. A read blocks
+// until a writer appears and a write blocks until a reader does, so the run
+// prints nothing and never returns - CI hangs with no failing line to read. The
+// registry and the drift state have refused this since they were written; the
+// version manifest, the changelog, the fixture receipt and a page target were
+// still opened straight at the path.
+const isPipe = (p) => { try { const st = statSync(p); return !st.isFile() && !st.isDirectory() } catch { return false } }
 const readText = (p, what) => {
   if (!isRegularFile(p)) die(`${relOf(p)} is not a regular file - ${what}`)
   return readFileSync(p, 'utf8')
@@ -495,7 +506,9 @@ const projectVersionKnown = () => {
   const v = flag('--version')
   if (v) return { version: v, known: true }
   const p = join(ROOT, 'package.json')
-  if (existsSync(p)) {
+  // A pipe is not an unreadable manifest to fall back from: the read itself never
+  // returns, so the fallback below is never reached.
+  if (existsSync(p) && !isPipe(p)) {
     try {
       const pkg = JSON.parse(readFileSync(p, 'utf8'))
       if (pkg.version) return { version: pkg.version, known: true }
@@ -1108,6 +1121,10 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
     if (target === canon(join(ROOT, 'package.json'))) die(`${relOf(abs)} is the version manifest - the gates read the tree's version from it, so a generated page cannot overwrite it`)
     const cacheAt = canon(cache)
     if (target === cacheAt || target.startsWith(`${cacheAt}${sep}`)) die(`${relOf(abs)} is inside ${relOf(cache)} - that directory is the tool's own cache`)
+    // The write is made after this guard returns, and a write into a pipe blocks
+    // until a reader appears: `page --md back/fifo.md` printed nothing and never
+    // returned.
+    if (isPipe(target)) die(`${relOf(abs)} is not a regular file - a generated page is written to a file, and a write into a pipe blocks until a reader appears`)
   }
   const mdPath = mdOut ? resolve(ROOT, mdOut) : null
   const htmlPath = htmlOut ? resolve(ROOT, htmlOut) : null
@@ -1193,6 +1210,9 @@ const FIXTURE_DIR = () => {
 }
 function fixtureReceipt() {
   const p = join(FIXTURE_DIR(), 'receipt.json')
+  // The catch below tests `isRegularFile` for a directory, and it is the right
+  // test - but a pipe never reaches it: the read it guards is what blocks.
+  if (isPipe(p)) die(`${relOf(p)} is not a regular file - the receipt is the evidence for the artifacts beside it, and a pipe carries none`)
   let raw
   try { raw = readFileSync(p, 'utf8') } catch (e) {
     if (e.code === 'ENOENT') return { fixtures: {} }
@@ -1531,7 +1551,9 @@ function verify() {
       } else {
         const receiptBundled = join(dir, 'receipts', 'fixtures.json')
         const receiptNow = join(FIXTURE_DIR(), 'receipt.json')
-        if (existsSync(receiptBundled) && existsSync(receiptNow) && sha(readFileSync(receiptNow)) !== sha(readFileSync(receiptBundled))) {
+        if (isPipe(receiptNow)) {
+          add('bundle-drift', relOf(receiptNow), 'is not a regular file - the tree receipt the bundle copied cannot be read, so the bundle cannot be judged against it')
+        } else if (existsSync(receiptBundled) && existsSync(receiptNow) && sha(readFileSync(receiptNow)) !== sha(readFileSync(receiptBundled))) {
           add('bundle-drift', relOf(receiptNow), 'is not the receipt the bundle copied - the fixture cache moved since the bundle was cut')
         }
         // A second run, in a fresh process, dated to the bundle's own day.
@@ -1618,7 +1640,9 @@ function release() {
   const version = fromFlag ?? manifest
   const which = manifest === version ? `the package is ${version}` : `the version is ${version}`
   let cl = ''
-  try { cl = readFileSync(join(ROOT, clRel), 'utf8') } catch (e) {
+  const clPath = join(ROOT, clRel)
+  if (isPipe(clPath)) add('release-changelog', clRel, 'is not a regular file - a release is a version with notes, and a pipe carries none')
+  else try { cl = readFileSync(clPath, 'utf8') } catch (e) {
     // A directory named CHANGELOG.md is not "no changelog": saying so sends the
     // reader to write notes that are already there.
     add('release-changelog', clRel, e.code === 'ENOENT'
