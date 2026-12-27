@@ -29,6 +29,8 @@ npx backstruct check                 # seven gates; an empty registry passes
 npx backstruct page                  # writes back/index.md
 ```
 
+[backstruct on npm](https://www.npmjs.com/package/backstruct) is the tool, [the website](https://backstruct.creadev.org) is the one-page pitch, and [the repo](https://github.com/dhaupin/backstruct) carries SPEC 1 and the registry this site renders at [/back](/backstruct/back/).
+
 An empty registry passes. That is deliberate: the format asks only for what a new project can honestly say on day one, which is the only day anyone ever adopts a tool like this. [How to adopt it](/backstruct/how/) walks the four steps with the receipt each one prints.
 
 ## What it will not do

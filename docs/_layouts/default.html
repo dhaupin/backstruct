@@ -328,6 +328,18 @@
             </ul>
         </div>
         {% endfor %}
+        {% comment %}
+          Elsewhere: the surfaces a reader arrives from, sourced from _config.yml
+          (synced from site.config.js) - never a literal, so a rebrand moves them.
+        {% endcomment %}
+        <div class="sidebar-section">
+            <div class="sidebar-title">Elsewhere</div>
+            <ul class="sidebar-nav">
+                <li><a href="{{ site.site_url }}">Website</a></li>
+                {% if site.npm_url %}<li><a href="{{ site.npm_url }}" target="_blank" rel="noopener">npm</a></li>{% endif %}
+                {% if site.repo %}<li><a href="{{ site.repo }}" target="_blank" rel="noopener">GitHub</a></li>{% endif %}
+            </ul>
+        </div>
         <div class="sidebar-section">
             <div class="sidebar-title">Appearance</div>
             <select class="scheme-switch" id="schemeSwitch" aria-label="Paint scheme">
@@ -346,7 +358,8 @@
                 <a href="{{ site.site_url }}/terms">Terms</a>
                 <a href="{{ site.site_url }}/privacy">Privacy</a>
                 {% if site.npm_url %}<a href="{{ site.npm_url }}" target="_blank" rel="noopener">npm</a>{% endif %}
-                <a href="{{ site.site_url }}">Web</a>
+                <a href="{{ site.site_url }}">Website</a>
+                {% if site.repo %}<a href="{{ site.repo }}" target="_blank" rel="noopener">GitHub</a>{% endif %}
             </div>
             {%- if site.edit_url or doc_updated %}
             <div class="doc-footer-meta">

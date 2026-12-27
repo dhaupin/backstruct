@@ -4,7 +4,7 @@ Status: draft for ratification, 2026-12-19. **Normative.** Where [the PRD](https
 
 ## 0. Scope, and the non-goals that keep it lean
 
-In scope, and nothing else: **one registry file**, **one annotation form**, **seven gates**, **eight verbs** (five registry, three surface), **one report format**, **one append-only history**.
+In scope, and nothing else: **one registry file**, **one annotation form**, **seven registry gates**, **nine verbs** (five registry, three surface, one audit), **one report format**, **one append-only history**.
 
 Explicitly out of scope, so the spec cannot grow a body: a plugin system, a daemon, a database, a UI, network calls at check time, codemods that rewrite your tree, version resolution, dependency graphs, per-language SDKs (the annotation is a *comment*; the scanner is a glob list). If a proposal needs any of those, it is a different tool.
 
@@ -84,6 +84,7 @@ This is the property that makes the registry honest: it is not a list you mainta
 | `backstruct trace <thing>` | who still touches this: annotations, proofs, fixtures, code locations, other entries - and which of those matched | nothing |
 | `backstruct fixtures` | materializes the old versions themselves and writes a receipt per artifact | run receipts |
 | `backstruct retire <id>` | removes the entry, refusing while a proof still exercises it, and writes the tombstone that replaces it | history record + tombstone |
+| `backstruct verify <bundle>` | re-judges an evidence bundle: its digests, its arithmetic, its subject, and a second run of `check` | nothing |
 
 **Exit codes:** `0` clean, `1` findings (the run is a report, not a crash), `2` usage or environment (unreadable registry, missing tool). **`--json`** MUST be available on every verb, MUST print exactly one object carrying `ok`, and MUST be the same data the human output renders - no less; a refusal under `--json` is `{"ok":false,"error":{"message","code"}}` on stdout, with `code` equal to the exit code, and nothing on stderr. A flag takes its value as `--flag value` or `--flag=value`, the verb may appear anywhere among the flags, and **an unknown flag is usage (2), never ignored** - a typo that runs something else and passes is worse than a refusal. `--version` with no value prints the tool's own version and exits 0; with a value it is the version that removes an entry. An unexpected internal error is exit 2 with one sentence and no stack trace (`BACKSTRUCT_DEBUG=1` brings the stack). **Human output MUST name a place for every finding** - a gate that cannot point at a place is a rumour. A tree finding names `file:line`; a registry finding names the entry id (`back.json:profile-flag`), because a JSON line number moves whenever an entry above it changes and the id does not.
 
@@ -91,9 +92,11 @@ This is the property that makes the registry honest: it is not a list you mainta
 
 `retire` does not edit the tree. It removes the entry and writes the tombstone; replacing the shim with a stub, or deleting it, is the caller's edit - and the tree cannot quietly keep the shim, because a live `BACKSTRUCT:` annotation on a retired id is a `back-code` finding.
 
-Three surface verbs are additive to this contract and change none of it: `page` renders the registry as a human page, `drift` compares a state document with the tree it describes, and `release` checks a version against its notes and announcement.
+Four more verbs are additive to this contract and change none of it: `page` renders the registry as a human page, `drift` compares a state document with the tree it describes, `release` checks a version against its notes and announcement, and `verify` re-judges an evidence bundle in a fresh process - the one answer that hashes cannot give (section 7.6).
 
 ## 6. Gates (seven, exact semantics)
+
+The seven here are the registry gates `check` runs. The seventeen the receipt verbs carry - ten `bundle-*` in `verify` (section 7.6), four `release-*` behind `release`, three `drift-*` behind `drift` - are specified with those verbs, so a gate always has a page and a contract.
 
 | gate | fails when | message shape |
 | --- | --- | --- |
@@ -115,6 +118,8 @@ An auditor does not ask "is this deprecated". They ask **who decided, when, on w
 4. **Change control on the date.** Moving an `until` **later** requires a `decision` (issue/ADR/PR link) in the same commit. The gate refuses a passed `until` with no decision; a bump made before the date passes is visible in the diff of `back.json` and carries its decision in that commit. This is the anti-graveyard rule: carrying something longer is allowed, but it must be a decision somebody signed, not a drift nobody noticed.
 5. **Separation of duties.** When `approver` is set, `retire` MUST refuse if the approver and the owner are the same person, compared as handles: case and a leading `@` do not make a second person, so `@Dhaupin`, `@dhaupin` and `dhaupin` are one identity. Off by default (a solo repo is lean); on for a team, which is where an auditor looks.
 6. **Evidence bundle.** `check --evidence <dir>` writes the bundle an audit wants: `back.json`, the receipts, the run's `report.json`, and a `manifest.json` of sha256 digests over all of them, plus the same digests in a `SHA256SUMS` file that `sha256sum -c` reads. Tampering shows up as a digest mismatch without any server, account or SaaS.
+
+   A digest proves the files are the ones `manifest.json` names. It does not prove the report is what this tool says about the tree: delete a finding from `report.json`, set `ok` to `true`, recompute the digests, and `sha256sum -c` passes clean. `backstruct verify <bundle>` is the second judge. `bundle-manifest`, `bundle-sums`, `bundle-digest` and `bundle-json` check the bundle's shape and arithmetic; `bundle-missing` and `bundle-stray` its file set; `bundle-report` and `bundle-agree` that the report is internally consistent and agrees with what the manifest names; `bundle-drift` that the bundle's subject (the registry and the receipts) is still the tree's; and `bundle-rerun` that a fresh run of `check`, dated to the bundle's own day, finds exactly what the bundle reports. It reports **reproduced**, never *authentic* - there is no signature and no trust anchor in the loop - and it refuses a bundle whose subject has moved, because a true statement about last week's tree is not evidence about this one.
 7. **Traceability of a version.** A release's CHANGELOG entry MUST name the entries it retires (`retires: profile-flag`), so "which version removed X, on whose decision" is a grep, not an archaeology dig. This one is a review convention: the `release` verb checks the version, the dated heading, and the announcement, not the registry.
 
 ### 7.8 Tombstones - the record where the thing used to be
@@ -155,7 +160,7 @@ None of this needs a database. It is files, digests, and a gate - which is why i
 
 ## 8. Conformance
 
-A conforming implementation MUST pass the conformance fixtures in `tests/` (added with the first implementation): one registry per gate that must fail, one that must pass, one `retire` that must refuse, one `plan` that must list a blocker, and one `--json` shape check. **No partial credit**: `check`, `plan`, `trace`, `fixtures`, and `retire` all conform, or the implementation is not SPEC 1.
+A conforming implementation MUST pass the conformance fixtures in `tests/` (added with the first implementation): one registry per gate that must fail, one that must pass, one `retire` that must refuse, one `plan` that must list a blocker, and one `--json` shape check; and one bundle whose report was edited with its digests recomputed - which `sha256sum -c` passes and `verify` must refuse. **No partial credit**: `check`, `plan`, `trace`, `fixtures`, and `retire` all conform, or the implementation is not SPEC 1.
 
 ## 9. Versioning
 
