@@ -930,3 +930,9 @@ Audit passes against real trees - an SDK with a deprecated export, a duplicate r
 
 - `docs/registry.md` and `SPEC.md` now say the marker leads the token rather than appearing somewhere before it - the old wording described the old code, and the old code is the defect. `SPEC.md` section 2 also said `fixtures` was a document field while the loader, the docs and the tests all treat it as an entry field; the loader was right, the sentence was wrong.
 - `page` takes `--force`, documented in `docs/cli.md` beside `retire`'s.
+
+## The sweep, and the gate that outlives a branch
+
+`tests/mutation-sweep.sh` is green on this branch: **24 gates, each silenced by at least one test** (release-post 10, release-changelog 7, drift-commit 5, ...). The sweep is the repo's own instrument for the defect this round chased, so it is worth running before a merge rather than after.
+
+One gate found by walking the lanes instead of the code, and left standing on purpose: `release-unreleased` refuses any entry in `[Unreleased]` while a dated version exists, and the battery runs `node bin/backstruct.mjs release` on every push - so a branch cannot carry pending changelog notes at all, and the first push of this PR went red on exactly that. The text moved to this file, and `docs/release-lanes.md` now says where it waits. Whether that rule should be relaxed (keep-a-changelog expects pending entries; the loss it guards against is a cut that swallows them) is a design call, not a bug fix, so it is reported rather than changed.
