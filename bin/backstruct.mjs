@@ -3,7 +3,7 @@
 // seven gates, five registry verbs, three surface verbs (page, drift, release),
 // and verify, which re-judges a bundle. No dependencies: the whole tool is this
 // file plus node:fs. See SPEC.md.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync, readlinkSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync, readlinkSync, openSync, closeSync } from 'node:fs'
 import { join, resolve, dirname, basename, relative, sep, isAbsolute } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -132,7 +132,7 @@ const VERB_FLAGS = {
   trace: [],
   fixtures: ['--dir', '--today'],
   retire: ['--approver', '--decision', '--by', '--why', '--force'],
-  page: ['--md', '--html'],
+  page: ['--md', '--html', '--force'],
   drift: ['--state', '--max-behind', '--today'],
   release: ['--pkg', '--changelog', '--discussions'],
   verify: ['--dir'],
@@ -651,9 +651,14 @@ function scanAnnotations(reg) {
         }
         const prose = rel.endsWith('.md') ? line.replace(/`[^`]*`/g, '') : line
         for (const m of prose.matchAll(/BACKSTRUCT(-TOMBSTONE)?:\s*([a-z][a-z0-9-]{2,40})/g)) {
-          // The rule's marker has to appear before the token: a claim lives in a
-          // comment, and a string that happens to contain one is not a claim.
-          if (!prose.slice(0, m.index).includes(rule.comment)) continue
+          // The rule's marker has to stand immediately before the token: a claim
+          // lives in a comment, and a string that happens to contain one is not a
+          // claim. "Somewhere to its left" was the rule, and a URL in a string made
+          // `const u = "https://x BACKSTRUCT: edge-one"` an annotation with no
+          // comment at all. Decoration a comment form puts before its text (the
+          // `*` of a `/**` block) still counts.
+          const lead = prose.slice(0, m.index).trimEnd().replace(/\*+$/, '*')
+          if (!lead.endsWith(rule.comment)) continue
           // Two rules can match one file (a broad `lib/**` beside a narrow
           // `lib/*.mjs`), and one annotation is one claim: a second copy of it
           // made the same finding print twice and the count say two.
@@ -814,6 +819,15 @@ function gates(reg) {
       if (rep === e.id) add('back-target', at, `replace "${e.replace}" names the entry itself - a replacement is something new work can use instead`)
       else if (dead.has(rep.replace(/^.*\//, '')) || deadWhat.has(rep)) add('back-target', at, `replace "${e.replace}" is itself retired`)
     }
+    // SPEC section 3 makes a rename's before and after tree-relative paths, and
+    // nothing read either shape: a URL pasted into `what`, an absolute path, or a
+    // `..` that walks out of the tree all passed and printed `check: PASS`. Those
+    // are the values the kind table says belong to an alias.
+    if (e.kind === 'rename') for (const [field, value] of [['what', e.what], ['replace', e.replace]]) {
+      if (value == null) continue
+      const v = String(value).trim()
+      if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v) || v.startsWith('/') || v.split('/').includes('..')) add('back-target', at, `${field} "${value}" is not a tree-relative path - a rename's before and after are paths in this tree, and a URL or a name is an alias`)
+    }
     // back-silent-alias
     if (e.kind === 'alias' && typeof e.resolves !== 'boolean') add('back-silent-alias', at, 'alias with no resolves boolean - an alias that does not say whether it resolves is the ambiguity the kind exists to end')
     else if (e.kind === 'alias' && e.resolves !== false && !(e.userFacing === true || /^-/.test(String(e.what)))) add('back-silent-alias', at, `alias of an owned name must not resolve - it must fail and name ${e.replace}; a user-facing name says so with userFacing: true`)
@@ -848,6 +862,11 @@ function gates(reg) {
       if (c !== null && c < 0) add('back-tombstone', at, `died ${t.died} is before since ${t.since} - a thing cannot die before it was carried, and a reader would date its life wrong`)
     }
     if (!('replace' in t) || t.replace === null || String(t.replace).trim() === '') add('back-tombstone', at, 'no replace - a tombstone must say what took its place')
+    else if (t.kind === 'rename') for (const [field, value] of [['what', t.what], ['replace', t.replace]]) {
+      if (value == null) continue
+      const v = String(value).trim()
+      if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v) || v.startsWith('/') || v.split('/').includes('..')) add('back-target', at, `${field} "${value}" is not a tree-relative path - a rename's before and after are paths in this tree, and a URL or a name is an alias`)
+    }
     if (t.died && t.until && inScheme(reg.untilScheme, t.died) && inScheme(reg.untilScheme, t.until)) {
       const c = order(reg.untilScheme, t.died, t.until)
       if (c !== null && c < 0 && !t.decision) add('back-order', at, `retired at ${t.died} before its until ${t.until}, with no decision`)
@@ -981,6 +1000,50 @@ function trace(reg, q) {
   }
 }
 
+// The write verbs read a registry, judge it, and write the whole file back. Two
+// of them at once (a CI matrix, a hook beside a hand run) each read the file
+// before the other's rename, and the second write carried the first one's record
+// back: four `retire`s finished with two tombstones and four success lines. The
+// rename keeps the file whole; only a lock keeps two writers apart.
+const LOCK_HELD = new Set()
+// `die` exits without unwinding, so the cleanup cannot live in `finally` alone.
+process.on('exit', () => { for (const at of LOCK_HELD) { try { unlinkSync(at) } catch { /* already gone */ } } })
+const withLock = (rel, fn) => {
+  const spelled = resolve(ROOT, rel)
+  // Two spellings of one registry (the real file and a link to it) are one
+  // writer: `retire` resolves the link before it writes, so the lock has to sit on
+  // the file the write lands on, not on the name it was given.
+  const at = `${existsSync(spelled) && lstatSync(spelled).isSymbolicLink() ? realpathSync(spelled) : spelled}.lock`
+  const holder = () => { try { return readFileSync(at, 'utf8').trim() } catch { return '' } }
+  // A run killed outright (SIGKILL, a cancelled CI job) leaves the file and a pid
+  // that answers no signal: reclaiming it is safe, because a live writer owns a
+  // live pid, and only a dead one is taken. A file with no pid in it yet is a
+  // holder between `open` and its first write, which is live by definition.
+  const dead = (said) => {
+    const pid = Number(/pid (\d+)/.exec(said)?.[1])
+    if (!pid) return false
+    try { process.kill(pid, 0); return false } catch (err) { return err.code === 'ESRCH' }
+  }
+  let fd = null
+  for (let attempt = 0; attempt < 2 && fd === null; attempt++) {
+    try { fd = openSync(at, 'wx') } catch (err) {
+      if (err.code !== 'EEXIST') die(`cannot lock ${rel} (${err.code ?? err.message}) - nothing was written`)
+      const said = holder()
+      if (attempt === 0 && dead(said)) { try { unlinkSync(at) } catch { /* the holder won the race */ } continue }
+      die(`${rel} is held by another backstruct (${relOf(at)}${said ? `, ${said}` : ''}) - a second writer would carry the first one's record back; wait for it to finish, or delete that file if no run is active`)
+    }
+  }
+  try {
+    writeFileSync(fd, `pid ${process.pid} at ${new Date().toISOString()}\n`)
+    LOCK_HELD.add(at)
+    return fn()
+  } finally {
+    LOCK_HELD.delete(at)
+    try { closeSync(fd) } catch { /* closed by the write */ }
+    try { unlinkSync(at) } catch { /* already gone */ }
+  }
+}
+
 function retire(reg, id) {
   // The id is the operand: an unknown one is answered first, or a typo costs
   // two round trips - add --version, then learn the entry was never there.
@@ -1041,9 +1104,11 @@ const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;')
 // parser reads as line breaks are escaped rather than left to fold.
 const yamlStr = (v) => JSON.stringify(String(v)).replace(/[\u0085\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 // A markdown cell: the pipes keep the table's shape, and the brackets keep a
-// `why` from turning into a link (or an image) on the rendered page. The HTML
-// renderer escapes for HTML and needs neither.
-const cell = (v) => esc(v).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').replace(/\[/g, '\\[').replace(/\]/g, '\\]')
+// `why` from turning into a link (or an image) on the rendered page. The
+// backslash comes first and on its own: a value ending in one used to escape the
+// separator that follows it, so the row lost a column and the page still said
+// `wrote`. The HTML renderer escapes for HTML and needs none of this.
+const cell = (v) => esc(v).replace(/\\/g, '\\\\').replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').replace(/\[/g, '\\[').replace(/\]/g, '\\]')
 
 // A file where a directory belongs is the tree's shape, not a tool bug: the
 // message says which path is in the way instead of printing an errno.
@@ -1133,6 +1198,24 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
     const lands = existsSync(abs) ? target : join(canon(dirname(abs)), basename(abs))
     if (lands !== abs) die(`${relOf(abs)} is a link to ${relOf(lands)} - a generated page reports the file it wrote, so name that file: ${JSON.stringify(relOf(lands))}`)
     if (isPipe(target)) die(`${relOf(abs)} is not a regular file - a generated page is written to a file, and a write into a pipe blocks until a reader appears`)
+    // A page is generated output, and the write replaces whatever is there:
+    // `--md docs/index.md` destroyed a hand-written page and printed `wrote`. The
+    // page names itself as generated, so the proof is in the file itself - one that
+    // does not name this tool is someone else's, unless --force says otherwise.
+    // The head, not the body: a doc that only *quotes* the page's header line (the
+    // docs page for this tool does) read as generated and was overwritten.
+    if (isRegularFile(abs) && !has('--force') && !looksGenerated(readFileSync(abs, 'utf8'))) {
+      die(`${relOf(abs)} exists and was not generated by backstruct - a page is generated output and does not replace a hand-written file; point --md at the generated page, move that file, or pass --force`)
+    }
+  }
+  // Both forms carry the sentence in the head of the file: the markdown page as
+  // its first body line (behind the frontmatter `--md` puts above it), the html as
+  // a comment after the doctype. A window, not the whole file, and anchored at the
+  // start, so prose that mentions the header further down is not mistaken for it.
+  const looksGenerated = (raw) => {
+    const head = raw.slice(0, 12000)
+    if (/^<!doctype html>/.test(head)) return head.includes('backstruct page')
+    return /^(?:\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n)?\s*# \/back - [^\n]*\n[\s\S]*?Generated by `backstruct page`/.test(head)
   }
   const mdPath = mdOut ? resolve(ROOT, mdOut) : null
   const htmlPath = htmlOut ? resolve(ROOT, htmlOut) : null
@@ -1167,6 +1250,7 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
   const liveRows = reg.entries.map((e) => tr([e.id, e.kind, e.what, e.replace ?? '-', e.until, e.why ?? '-'])).join('\n')
   const deadRows = reg.tombstones.map((t) => tr([t.id, t.kind, t.what, t.replace ?? '-', t.died, t.decision ?? '-'], 4)).join('\n')
   const html = `<!doctype html>
+<!-- Generated by backstruct page from back.json - never hand-edited. -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>/back - ${esc(reg.project)}</title>
 <style>
@@ -1335,7 +1419,18 @@ function fixtures(reg) {
   }
   const keep = new Set(Object.values(receipt.fixtures).map((r) => relative(dir, resolve(ROOT, r.file)).split(sep)[0]))
   for (const entry of readdirSync(dir)) if (entry !== 'receipt.json' && !keep.has(entry)) rmSync(join(dir, entry), { recursive: true, force: true })
-  writeFileSync(join(dir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`)
+  // The receipt is what `check` reads to judge the artifacts beside it, so a
+  // reader must never see half of it: a `check` beside a `fixtures` read a
+  // truncated file and reported the tree's receipt as invalid JSON.
+  const receiptAt = join(dir, 'receipt.json')
+  const receiptTmp = `${receiptAt}.tmp-${process.pid}`
+  try {
+    writeFileSync(receiptTmp, `${JSON.stringify(receipt, null, 2)}\n`)
+    renameSync(receiptTmp, receiptAt)
+  } catch (err) {
+    if (existsSync(receiptTmp)) unlinkSync(receiptTmp)
+    die(`cannot write ${relOf(receiptAt)} (${err.code ?? err.message}) - the artifacts materialized so far have no receipt`)
+  }
   if (JSON_OUT) { console.log(JSON.stringify({ ok: findings.length === 0, findings, materialized: made }, null, 2)); return findings }
   for (const f of findings) console.log(`${f.gate}: ${f.where}: ${f.msg}`)
   console.log(`backstruct fixtures: ${Object.keys(receipt.fixtures).length} materialized, ${findings.length} finding(s)`)
@@ -1381,12 +1476,17 @@ function evidence(reg, findings) {
   const receipt = join(FIXTURE_DIR(), 'receipt.json')
   if (existsSync(receipt) && isRegularFile(receipt)) put('receipts/fixtures.json', readFileSync(receipt))
   const { version: treeVersion, known: versionKnown } = projectVersionKnown()
+  // Where the judged version came from decides what verify can say about it later:
+  // a version read from `package.json` speaks for this tree and moving it moves the
+  // question, while one asserted with `--version` (a tag CI knows, a manifest that
+  // lags) is the caller's, and the manifest cannot be used to contradict it.
+  const versionFrom = typeof flag('--version') === 'string' && flag('--version').trim() ? 'flag' : versionKnown ? 'package.json' : null
   // The bundle copies the registry as `back.json`, so the name it had in the tree
   // is lost - and with it the prefix of every finding's `where`. A tree that
   // names its registry `alt.json` cut a bundle that could never re-run clean.
-  const report = { project: reg.project, spec: reg.spec, registry: relOf(REGISTRY), version: versionKnown ? treeVersion : null, at: TODAY, ok: findings.length === 0, findings }
+  const report = { project: reg.project, spec: reg.spec, registry: relOf(REGISTRY), version: versionKnown ? treeVersion : null, versionFrom, at: TODAY, ok: findings.length === 0, findings }
   put('report.json', `${JSON.stringify(report, null, 2)}\n`)
-  const manifest = { spec: reg.spec, project: reg.project, version: versionKnown ? treeVersion : null, generatedAt: TODAY, tool: { name: 'backstruct', version: TOOL_VERSION }, files }
+  const manifest = { spec: reg.spec, project: reg.project, version: versionKnown ? treeVersion : null, versionFrom, generatedAt: TODAY, tool: { name: 'backstruct', version: TOOL_VERSION }, files }
   const manifestBody = `${JSON.stringify(manifest, null, 2)}\n`
   writeFileSync(join(dir, 'manifest.json'), manifestBody)
   // The manifest cannot list its own digest, so SHA256SUMS carries it: the
@@ -1520,7 +1620,7 @@ function verify() {
       })
     }
     if (manifest) {
-      for (const key of ['project', 'spec', 'version']) {
+      for (const key of ['project', 'spec', 'version', 'versionFrom']) {
         if (JSON.stringify(manifest[key]) !== JSON.stringify(report[key])) add('bundle-agree', key, `manifest says ${JSON.stringify(manifest[key])}, the report says ${JSON.stringify(report[key])}`)
       }
       if (manifest.generatedAt !== report.at) add('bundle-agree', 'generatedAt', `manifest says ${JSON.stringify(manifest.generatedAt)}, the report is dated ${JSON.stringify(report.at)}`)
@@ -1557,6 +1657,19 @@ function verify() {
           : ' - the tree moved since the bundle was cut, so the report is about a different registry; cut a fresh bundle to judge this tree'
         add('bundle-drift', relOf(regNow), `is not the registry the bundle copied (${nowDigest.slice(0, 12)}... vs ${bundleDigest.slice(0, 12)}...)${elsewhere}`)
       } else {
+        // The registry bytes are one axis of "this tree"; the version is the other,
+        // and it is the one every `until` is read against. A bundle cut at 1.5.0 and
+        // verified on a tree at 1.7.0 reproduced its own report and said nothing,
+        // while `check` on that same tree redded on `until passed (at 1.7.0)`: the
+        // second judge has to refuse the move, or the receipt outlives the fact.
+        // Only a version the manifest supplied can be compared: one asserted with
+        // `--version` is the caller's, and the manifest that lagged it is not
+        // evidence against the bundle.
+        const from = report.versionFrom ?? manifest.versionFrom ?? null
+        const { version: atNow, known: versionKnown } = projectVersionKnown()
+        if (from === 'package.json' && versionKnown && typeof report.version === 'string' && report.version && String(atNow) !== report.version) {
+          add('bundle-drift', relOf(join(ROOT, 'package.json')), `this bundle audits ${report.project ?? 'this tree'} at ${report.version}, the tree is at ${atNow} - a true statement about a version that is gone is not evidence about this one; cut a fresh bundle to judge today, or pass --version ${report.version} to re-judge the recorded question`)
+        }
         const receiptBundled = join(dir, 'receipts', 'fixtures.json')
         const receiptNow = join(FIXTURE_DIR(), 'receipt.json')
         if (isPipe(receiptNow)) {
@@ -1677,7 +1790,16 @@ function release() {
       const rest = cl.slice(un.index + un[0].length)
       const next = rest.search(/^##\s/m)
       const body = (next < 0 ? rest : rest.slice(0, next)).replace(/^###.*$/gm, '').replace(/\s+/g, '')
-      if (body.length > 0 && /^##\s*\[?\d/m.test(cl.slice(un.index))) add('release-unreleased', clRel, 'Unreleased still carries entries while a dated version exists - move them or drop them')
+      // Pending entries are what the section is for, and refusing them was this
+      // gate's first life: it reddened every mid-cycle branch, so the notes had to
+      // wait outside the changelog to keep a lane green. The shell retired the same
+      // rule in coreforge#334 for the same reason - the harm it named (a version
+      // shipping with its notes still pending) is already caught above, because a
+      // version with no dated heading fails the top-heading check. What is left is
+      // position: an [Unreleased] under a dated heading is inside that version's
+      // block, so the notes extractor ships pending text as that release's.
+      const above = cl.slice(0, un.index)
+      if (body.length > 0 && /^##\s*\[?\d/m.test(above)) add('release-unreleased', clRel, 'Unreleased carries entries but sits under a dated version - the extractor reads from that heading to the next, so the pending text would ship as that release\'s notes; move the section above the dated headings')
     }
   }
   if (version) {
@@ -1813,10 +1935,13 @@ function run() {
   }
   case 'plan': plan(loadRegistry()); break
   case 'trace': { const q = positional[1]; if (!q) usage('trace needs a name'); trace(loadRegistry(), q); break }
-  case 'retire': { const id = positional[1]; if (!id) usage('retire needs an id'); retire(loadRegistry(), id); break }
+  // The lock spans the read and the write: a registry loaded before another run's
+  // rename is a registry that no longer exists, and writing it back is the lost
+  // update the lock is here to stop.
+  case 'retire': { const id = positional[1]; if (!id) usage('retire needs an id'); withLock(relOf(REGISTRY), () => retire(loadRegistry(), id)); break }
   case 'page': page(loadRegistry()); break
   case 'drift': { const f = drift(); process.exit(f.length ? 1 : 0) }
-  case 'fixtures': { const f = fixtures(loadRegistry()); process.exit(f.length ? 1 : 0) }
+  case 'fixtures': { withLock(relOf(REGISTRY), () => { const f = fixtures(loadRegistry()); process.exit(f.length ? 1 : 0) }); break }
   case 'release': { const f = release(); process.exit(f.length ? 1 : 0) }
   case 'verify': verify(); break
   default: die(`unknown verb "${verb}" - check, plan, trace, retire, page, fixtures, drift, release, verify`)

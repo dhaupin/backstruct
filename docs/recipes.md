@@ -2,7 +2,7 @@
 permalink: recipes/
 layout: default
 title: Recipes
-description: The eight things a project actually does with a registry - retire a flag, move a path, move a key, alias a value, prove a code claim, watch the calendar, answer who still uses a name, and judge an evidence bundle somebody sent you.
+description: The eight things a project actually does with a registry - retire a flag, move a path, move a key, alias a value, prove a code claim, watch the calendar, answer who still uses a name, and judge an evidence bundle somebody sent you - plus a worked adoption on a game's data tree.
 ---
 
 # Recipes
@@ -227,7 +227,7 @@ $ backstruct verify out/audit
 backstruct verify: out/audit - 3 file(s), digests agree, report reproduced (1 finding(s), dated 2026-12-22)
 ```
 
-The bundle's own date is the date it is re-judged with, because dueness moves with the clock: a bundle from yesterday re-judged today would differ for a reason that is not a defect. It also refuses a bundle whose registry or fixture receipt no longer matches the tree (`bundle-drift` - cut a fresh one), a file the bundle holds but does not list (`bundle-stray`), and a report with no readable date. A tree whose receipts live in a custom `--dir` must be verified with the same `--dir`.
+The bundle's own date is the date it is re-judged with, because dueness moves with the clock: a bundle from yesterday re-judged today would differ for a reason that is not a defect. It also refuses a bundle whose registry, fixture receipt or version no longer matches the tree (`bundle-drift` - cut a fresh one), a file the bundle holds but does not list (`bundle-stray`), and a report with no readable date. A tree whose receipts live in a custom `--dir` must be verified with the same `--dir`.
 
 What `verify` cannot do is authenticate. There is no signature and no trust anchor in the loop, so a bundle carried to a machine that does not hold the tree is refused rather than pronounced clean, and a bundle that agrees with this tool's run is a bundle that agrees with this tool's run. If the question is *who* produced it, the answer is a signature, and backstruct does not have one.
 
@@ -264,3 +264,71 @@ cannot read is a glob nobody scans, and a tree nobody scans reports clean.
 | Compare a state document with this tree | `drift` |
 | Check a version against its notes and announcement | `release` |
 | Judge an evidence bundle somebody sent you | `verify` |
+
+## A worked adoption: a game's data tree
+
+A content project retires things that are not flags. A save schema grows, a
+settings key moves under one dictionary, a keybinding is authored with nothing
+reading it and dies. Each one is a promise to a player, so each one is a record
+rather than a line in a changelog that scrolls away.
+
+`examples/game-data` is a complete tree in the tarball: a `back.json`, three
+records, two proofs, and the `.gd` files the records annotate. Run it as a reader
+would:
+
+```bash
+cd examples/game-data
+npx backstruct check
+# backstruct check: PASS (every entry has a date and a proof, and every code claim matches the tree)
+npx backstruct plan
+# backstruct plan: 0 retirable now, 2 carried
+#   carried  action-slot-growth data      until 2.0.0     - proof still runs; early death needs --decision (due 2.0.0)
+#   carried  music-volume-key   key       until 2.0.0     - proof still runs; early death needs --decision (due 2.0.0)
+```
+
+Three shapes carry it:
+
+```json
+{ "id": "action-slot-growth", "kind": "data", "what": "save-schema@1",
+  "replace": "migrate-action-slots", "from": "0.9.0", "to": "1.0.0",
+  "since": "0.9.0", "until": "2.0.0" }
+{ "id": "music-volume-key", "kind": "key", "what": "settings.music_volume",
+  "replace": "settings.audio.music", "migration": "game/save/settings.gd" }
+{ "id": "sit-binding", "kind": "surface", "what": "sit (Z)", "died": "1.1.0",
+  "replace": "no replacement - there is no sit mechanic", "decision": "..." }
+```
+
+The `data` row is the one a content project needs and a CLI never does: the schema
+moved, and the old save must still open. That is why the kind asks for `from`/`to`
+and why its proof has to run the migration twice - a migration that grows a save
+on every read is a save that grows on every read. The example's proof reads
+`ACTION_SLOT_COUNT` out of the game's own source instead of restating the number,
+because a proof that mirrors a constant is a second copy of the law and drifts
+from the first.
+
+`page` writes the player-facing half, and `trace` answers the support question:
+
+```bash
+npx backstruct page --md page.md
+# | `action-slot-growth` | data | save-schema@1 | migrate-action-slots | 2.0.0 | ... |
+# | `sit-binding` | surface | sit (Z) | no replacement - there is no sit mechanic | 1.1.0 | ... |
+npx backstruct trace sit
+# died sit-binding: sit (Z) -> no replacement - there is no sit mechanic (died 1.1.0, ...)
+```
+
+Annotate the code where the compatibility lives, not where the record is written:
+
+```gdscript
+# BACKSTRUCT: action-slot-growth - an old save is grown to ACTION_SLOT_COUNT on read
+```
+
+and mark a removal site so the next reader finds the decision:
+
+```gdscript
+# BACKSTRUCT-TOMBSTONE: sit-binding -> no replacement, died 1.1.0
+```
+
+`check` refuses an annotation that names a retired id, an entry with no proof, and
+a proof path that is not there. What it cannot judge is whether a claim is *true* -
+that is the proof's job, which is why the proof has to fail when the old shape
+stops working.

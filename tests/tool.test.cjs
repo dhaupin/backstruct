@@ -249,14 +249,30 @@ test('release: the post is matched as a whole version token, v or no v', () => {
   }
 })
 
+test('release: an [Unreleased] under a dated heading is that release\'s notes', () => {
+  const dir = tree([alias()])
+  mkdirSync(join(dir, 'docs', 'discussions'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.2.0' }))
+  writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [1.2.0] - 2026-01-01\n\n- shipped\n\n## [Unreleased]\n\n- pending work\n')
+  writeFileSync(join(dir, 'docs', 'discussions', 'announcing-v1.2.0.md'), '---\ntitle: announcing v1.2.0\nversion: 1.2.0\n---\n\nshipped\n')
+  const r = run(dir, ['release'])
+  assert.equal(r.code, 1, r.both)
+  assert.match(r.both, /release-unreleased/)
+  assert.match(r.both, /would ship as that release\'s notes/)
+})
+
 test('release: the manifest, the notes and the post are one version', () => {
   const dir = tree([alias()])
   mkdirSync(join(dir, 'docs', 'discussions'), { recursive: true })
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.2.0' }))
+  // A mid-cycle [Unreleased] carrying entries is what the section is for: the
+  // gate that refused it reddened every branch that tracked its work, and the
+  // harm it named is already the top-heading check's (coreforge#334 retired the
+  // same rule in the shell).
   writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n- a thing\n\n## [1.2.0] - 2026-01-01\n\n- shipped\n')
   const unreleased = run(dir, ['release'])
-  assert.equal(unreleased.code, 1)
-  assert.match(unreleased.both, /release-unreleased/)
+  assert.equal(unreleased.code, 1, 'the post is missing, so the run still fails')
+  assert.doesNotMatch(unreleased.both, /release-unreleased/, 'a pending section above the dated headings is not a finding')
   assert.match(unreleased.both, /release-post/)
 
   writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [1.2.0] - 2026-01-01\n\n- shipped\n')
@@ -743,4 +759,40 @@ test('verify: an incomplete bundle is judged, not reported as a bug in the tool'
   const v = run(noSums, ['verify', 'out/audit'])
   assert.equal(v.code, 1)
   assert.match(v.both, /bundle-missing: SHA256SUMS: the bundle does not carry this file/)
+})
+
+test('verify: a bundle whose tree moved past its version is refused, not celebrated', () => {
+  // Cut at 1.0.0 where the entry sits inside its `until`. The tree then goes to
+  // 3.0.0, past it: `check` reds, and `verify` reproduced its own 0-finding
+  // report and printed "digests agree, report reproduced" - a green receipt about
+  // a tree that no longer exists.
+  const dir = tree([alias()])
+  assert.equal(bundle(dir).code, 0)
+  const report = JSON.parse(readFileSync(join(dir, 'out', 'audit', 'report.json'), 'utf8'))
+  assert.equal(report.versionFrom, 'package.json', 'the manifest supplied the version, so verify may judge it')
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '3.0.0' }, null, 2))
+  const stale = run(dir, ['verify', 'out/audit'])
+  assert.notEqual(stale.code, 0, stale.both)
+  assert.match(stale.both, /bundle-drift: package\.json: this bundle audits fixture at 1\.0\.0, the tree is at 3\.0\.0/)
+  assert.match(stale.both, /pass --version 1\.0\.0 to re-judge the recorded question/)
+  const today = run(dir, ['check'])
+  assert.equal(today.code, 1, 'the tree really is failing, which is what the receipt hid')
+  assert.match(today.both, /until 2\.0\.0 passed \(at 3\.0\.0\)/)
+  // The recorded question is still askable, on purpose and out loud.
+  const again = run(dir, ['verify', 'out/audit', '--version', '1.0.0'])
+  assert.equal(again.code, 0, again.both)
+  assert.match(again.both, /report reproduced \(0 finding\(s\)/)
+})
+
+test('verify: a version the caller asserted is the caller\'s, not the manifest\'s', () => {
+  // A bundle cut with `--version 2.0.0` over a manifest that says 1.0.0: the
+  // manifest never spoke for that bundle, so moving it is not drift.
+  const dir = tree([alias()])
+  const cut = run(dir, ['check', '--version', '2.0.0', '--evidence', 'out/audit'])
+  assert.equal(cut.code, 1, cut.both)
+  const report = JSON.parse(readFileSync(join(dir, 'out', 'audit', 'report.json'), 'utf8'))
+  assert.equal(report.versionFrom, 'flag')
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.5.0' }, null, 2))
+  const v = run(dir, ['verify', 'out/audit'])
+  assert.equal(v.code, 0, v.both)
 })

@@ -1,0 +1,59 @@
+{
+  "spec": 1,
+  "project": "game-data",
+  "untilScheme": "semver",
+  "scan": [
+    {
+      "glob": "game/**/*.gd",
+      "comment": "#"
+    }
+  ],
+  "entries": [
+    {
+      "id": "action-slot-growth",
+      "kind": "data",
+      "what": "save-schema@1",
+      "replace": "migrate-action-slots",
+      "since": "0.9.0",
+      "until": "2.0.0",
+      "from": "0.9.0",
+      "to": "1.0.0",
+      "why": "the bar paged 36 slots while the save carried 8, so a skill dropped on bar 2 vanished on the next read; an old save is grown to ACTION_SLOT_COUNT on read, and the migration is idempotent",
+      "owner": "game-data",
+      "proof": "proof/migrate.mjs",
+      "code": [
+        "game/systems/character_data.gd"
+      ]
+    },
+    {
+      "id": "music-volume-key",
+      "kind": "key",
+      "what": "settings.music_volume",
+      "replace": "settings.audio.music",
+      "since": "0.9.0",
+      "until": "2.0.0",
+      "migration": "game/save/settings.gd",
+      "why": "the flat audio keys moved under one audio dictionary; an old save's value is still read first so a returning player keeps their mix",
+      "owner": "game-data",
+      "proof": "proof/migrate.mjs",
+      "code": [
+        "game/save/settings.gd"
+      ]
+    }
+  ],
+  "tombstones": [
+    {
+      "id": "sit-binding",
+      "kind": "surface",
+      "what": "sit (Z)",
+      "replace": "no replacement - there is no sit mechanic",
+      "since": "0.9.0",
+      "until": "1.1.0",
+      "died": "1.1.0",
+      "decision": "the key was authored with nothing reading it, and the emote vocabulary is a typed chat command, so both were dropped rather than carried",
+      "retiredBy": "game-data",
+      "why": "a binding with no consumer is a promise the game does not keep; the ledger records it so a player asking 'what happened to Z' has an answer",
+      "proof": "proof/no-sit-key.mjs"
+    }
+  ]
+}
