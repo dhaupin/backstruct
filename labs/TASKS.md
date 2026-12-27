@@ -844,3 +844,21 @@ The sweep had to be fixed before its own table meant anything: `String.replace` 
 Then the loader, fuzzed rather than read: 29 mutated registries through `check --json` - a dropped field, a number where a string belongs, `entries: null`, an entry that is an array, an uppercase id, an unknown kind, `code` as a string, an empty location, `until` as an object and as an array, a blank `since`, `why: null`, `resolves: "no"`, `fixtures` as an object, a fixture URL, three bad globs, a numeric comment marker, a bogus `untilScheme`, a tombstone that is an array, a `__proto__` key, a U+2028 in the project name, a 400-digit version, a 400-character id, `spec: "1"`, an unknown root key, a tombstone for a live id, and one location listed twice. Every one refused with exit 1 or 2 and a parseable `{ ok: false, error }`; none crashed, none printed a stack, none exited 0.
 
 Suite: 306 tests, 0 fail. `npm run check` PASS, `sync --check` clean. `bash tests/mutation-sweep.sh` PASS, 24/24.
+
+## Round 71 - the pipes nobody read, and the one that hung every verb at import
+
+Round 70 asked whether each gate had a test. This one asked the same of a refusal the tool already knew about: a FIFO where a file belongs. `readFileSync` on a pipe blocks until a writer appears, and `writeFileSync` blocks until a reader does, so the process prints nothing and never returns - the shape of failure that reads as a hung CI job with no failing line.
+
+The registry and the drift state were refused for exactly this (round 62's fixes, still tested). Six other paths were not.
+
+Confirmed by probe, each with `timeout` on a scratch copy:
+
+- `page --md back/fifo.md` - `writeFileSync` after the guards; exit 124, no output.
+- `fixtures` with a FIFO at `.backstruct/fixtures/receipt.json` - the `isRegularFile` guard lived in the `catch` the blocking read never reaches; exit 124.
+- `release` with a FIFO named `CHANGELOG.md` - read straight after `existsSync`; exit 124.
+- `verify` with the tree's receipt replaced by a pipe - the comparison read; exit 124.
+- **The tool's own manifest.** `TOOL_VERSION` reads `new URL('../package.json', import.meta.url)`, which in a *checkout* is the tree's `package.json` - so a pipe there hung `check`, `plan`, everything, at import, before argv. Found because the first fix (guarding `projectVersionKnown`) left the hang in place, which is what a probe is for.
+
+One helper (`isPipe`: exists and is neither file nor directory) now guards all of them, and five new tests in `tests/gates.test.cjs` build a real `mkfifo` and assert the "not a regular file" answer with `r.signal === null` - the same shape as the three FIFO tests that were already there. Mutation-proven one guard at a time: removing `isPipe` from any of the five makes its test fail with "the run was killed - it blocked on the FIFO", so the sweep's question is answered for these too.
+
+Suite: 311 tests, 0 fail. `check` PASS, `sync:check` clean.
