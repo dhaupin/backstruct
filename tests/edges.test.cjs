@@ -1263,3 +1263,23 @@ test('a rename names paths in the tree, not URLs and not escapes', () => {
   const live = repo({ entries: [entry({ kind: 'rename', what: 'docs/old.md', replace: 'https://example.test/new' })] })
   assert.match(findings(live)[0].msg, /is not a tree-relative path/)
 })
+
+test('a value ending in a backslash does not eat the table separator', () => {
+  // The cell escaped `|`, `[` and `]` but not `\`, so a value ending in one
+  // turned the separator after it into `\|` - the row lost a column and the page
+  // still said `wrote`.
+  const root = repo({
+    entries: [],
+    tombstones: [{
+      id: 'legacy-thing', kind: 'rename', what: 'docs/old.md', replace: 'trailing \\',
+      since: '1.0.0', until: '2.0.0', died: '1.5.0', decision: 'moved', retiredBy: '@x', why: 'the page moved',
+    }],
+  }, { 'lib/a.mjs': 'export {}\n' })
+  const r = run(root, 'page', '--md', 'out/back.md')
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`)
+  const row = fs.readFileSync(path.join(root, 'out', 'back.md'), 'utf8').split('\n').find((l) => l.includes('legacy-thing'))
+  assert.ok(row, 'the row is in the page')
+  const cells = row.split(/(?<!\\)\|/).length - 2
+  assert.equal(cells, 6, `the row keeps its six columns: ${row}`)
+  assert.match(row, /trailing \\\\/, 'the backslash is doubled, not left to escape the pipe')
+})

@@ -922,3 +922,26 @@ Battery: 324 tests, 0 fail; `coreforge doctor` 52 gates / 2 skipped / 0 fail; `s
 **Is `tresridge`'s "0 edges" a silent pass?** No, and the projection says so in its own words: a back.json has no id-edges (its relations are paths, `what` -> `replace`), so `project.mjs` declares families and no edges. But reading it turned up a real hole one field over: SPEC section 3 makes a `rename`'s `what` and `replace` tree-relative paths, and nothing read either one, so `what: "https://example.test/old"`, `what: "/docs/old.md"` and `replace: "../outside/new.md"` all printed `check: PASS`. `back-target` now reads both fields on the live form and on the tombstone: a URL, an absolute path or a `..` is a finding, because those are the values the kind table gives to an `alias`. The other half of that section - "the old one MUST still be served" - is stated and unjudged on purpose: a stub, a redirect in a config file and a moved-link rewrite are all "served", so a gate needs a definition the tool can read, and guessing one would red trees that serve the old path from `_redirects`.
 
 Battery: 327 tests, 0 fail; `release` green with pending entries; `coreforge doctor` PASS.
+
+## Round 76 - a content tree's adoption path, and what it proves
+
+`examples/demo` covers a CLI flag and nothing else, so the kinds a content project
+actually needs - `data`, `key`, a tombstone for a keybinding that died - had no
+runnable tree behind them and no test holding them. `examples/game-data` is that
+tree: three records, two proofs, the `.gd` files they annotate, and a `page` whose
+"carried" and "tombstones" tables are both real.
+
+The `data` kind was the one worth proving: its requirement is an *idempotent*
+migration, and nothing in the tool can judge that - only a proof that runs the
+migration twice can. The example's proof reads `ACTION_SLOT_COUNT` from the game's
+source instead of restating 36, so the example cannot drift from a number it copied.
+Two negative controls keep the tests honest: flipping the tombstone annotation back
+to a live `BACKSTRUCT:` claim must fail `check` (it does - back-code names the retired
+id), and deleting the constant must fail the proof (it does - "carries no
+ACTION_SLOT_COUNT").
+
+`docs/recipes.md` gained the worked adoption as its closing section, with the verbatim
+`check`/`plan`/`page`/`trace` output a reader gets, and the reason the proof must read
+the game's own constant.
+
+Battery: 333 tests, 0 fail; `sync:check` clean.

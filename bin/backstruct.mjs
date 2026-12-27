@@ -1104,9 +1104,11 @@ const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;')
 // parser reads as line breaks are escaped rather than left to fold.
 const yamlStr = (v) => JSON.stringify(String(v)).replace(/[\u0085\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 // A markdown cell: the pipes keep the table's shape, and the brackets keep a
-// `why` from turning into a link (or an image) on the rendered page. The HTML
-// renderer escapes for HTML and needs neither.
-const cell = (v) => esc(v).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').replace(/\[/g, '\\[').replace(/\]/g, '\\]')
+// `why` from turning into a link (or an image) on the rendered page. The
+// backslash comes first and on its own: a value ending in one used to escape the
+// separator that follows it, so the row lost a column and the page still said
+// `wrote`. The HTML renderer escapes for HTML and needs none of this.
+const cell = (v) => esc(v).replace(/\\/g, '\\\\').replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').replace(/\[/g, '\\[').replace(/\]/g, '\\]')
 
 // A file where a directory belongs is the tree's shape, not a tool bug: the
 // message says which path is in the way instead of printing an errno.
