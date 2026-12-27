@@ -862,3 +862,17 @@ Confirmed by probe, each with `timeout` on a scratch copy:
 One helper (`isPipe`: exists and is neither file nor directory) now guards all of them, and five new tests in `tests/gates.test.cjs` build a real `mkfifo` and assert the "not a regular file" answer with `r.signal === null` - the same shape as the three FIFO tests that were already there. Mutation-proven one guard at a time: removing `isPipe` from any of the five makes its test fail with "the run was killed - it blocked on the FIFO", so the sweep's question is answered for these too.
 
 Suite: 311 tests, 0 fail. `check` PASS, `sync:check` clean.
+
+## Round 72 - the page that wrote one file and named another
+
+Round 71 was about pipes; this one is the same shape one step quieter: a write that *happens*, to a file the report does not name.
+
+`page --md outdir/x.md` with `outdir -> docs` (both inside the tree) writes `docs/x.md` and prints `wrote outdir/x.md`. `escapesTree` only refuses links that leave the tree; the registry/manifest/cache guards compare the *resolved* path, so the write was allowed - and the `wrote` list, which is the only record of what changed, named the link.
+
+The sharper case is a `--md` that is itself a link: `docs/back.md -> ../README.md` resolves to a real file the tool has no rule about, so `page --md docs/back.md` would rewrite `README.md` and report `wrote docs/back.md`.
+
+Guard: after the protected-path checks (which keep their specific messages - a link onto `back.json` still says so), if the path the write lands on differs from the path spelled, the run refuses and names the file to pass. A file that does not exist yet is resolved by its directory, so `outdir/x.md` is caught before anything is created.
+
+Mutation-proven: reverting the single `die` makes the new test fail with `backstruct page: wrote back/index.md`.
+
+Suite: 311 tests (100 in the edge battery), 0 fail. `check` PASS. All three repos were already `staging == main` before this round (backstruct `7edb76d`, tresridge `d56edfd`, synmergia `010faa9`).

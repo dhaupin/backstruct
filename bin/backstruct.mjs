@@ -4,7 +4,7 @@
 // and verify, which re-judges a bundle. No dependencies: the whole tool is this
 // file plus node:fs. See SPEC.md.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, renameSync, unlinkSync, lstatSync, realpathSync, readlinkSync } from 'node:fs'
-import { join, resolve, dirname, relative, sep, isAbsolute } from 'node:path'
+import { join, resolve, dirname, basename, relative, sep, isAbsolute } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
@@ -1124,6 +1124,14 @@ ${reg.tombstones.length ? 'A tombstone is append-only: it is never edited, only 
     // The write is made after this guard returns, and a write into a pipe blocks
     // until a reader appears: `page --md back/fifo.md` printed nothing and never
     // returned.
+    // The write follows a link and the report does not: `--md outdir/x.md` with
+    // `outdir -> docs` wrote docs/x.md and printed `wrote outdir/x.md`, so the
+    // file the tool named is not the file it wrote. A page is written to a file,
+    // and the run says which one - so the link has to be named as the file it is,
+    // or refused here. `existsSync` decides which canon() answers: a real file
+    // resolves whole, a file not yet written resolves by its directory.
+    const lands = existsSync(abs) ? target : join(canon(dirname(abs)), basename(abs))
+    if (lands !== abs) die(`${relOf(abs)} is a link to ${relOf(lands)} - a generated page reports the file it wrote, so name that file: ${JSON.stringify(relOf(lands))}`)
     if (isPipe(target)) die(`${relOf(abs)} is not a regular file - a generated page is written to a file, and a write into a pipe blocks until a reader appears`)
   }
   const mdPath = mdOut ? resolve(ROOT, mdOut) : null

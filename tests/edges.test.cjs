@@ -951,6 +951,26 @@ test('page refuses to write through a link onto the registry', () => {
   assert.equal(fs.existsSync(path.join(root, 'shared.html')), false)
 })
 
+test('page does not name a link as the place it wrote', () => {
+  // The write follows a link; the report did not. `--md outdir/x.md` with
+  // `outdir -> docs` wrote docs/x.md and printed `wrote outdir/x.md`, so the
+  // caller looking for what changed is sent to a file that holds nothing.
+  const root = repo({ entries: [entry()] })
+  fs.mkdirSync(path.join(root, 'docs'))
+  fs.symlinkSync(path.join(root, 'docs'), path.join(root, 'outdir'))
+  const r = run(root, 'page', '--md', 'outdir/x.md')
+  assert.equal(r.status, 2, r.stdout + r.stderr)
+  assert.match(r.stderr, /outdir\/x\.md is a link to docs\/x\.md - a generated page reports the file it wrote/)
+  assert.equal(fs.existsSync(path.join(root, 'docs', 'x.md')), false)
+  // The same for a file that is the link: the write would land on its target.
+  fs.writeFileSync(path.join(root, 'README.md'), '# readme\n')
+  fs.symlinkSync(path.join(root, 'README.md'), path.join(root, 'docs', 'back.md'))
+  const file = run(root, 'page', '--md', 'docs/back.md')
+  assert.equal(file.status, 2, file.stdout + file.stderr)
+  assert.match(file.stderr, /docs\/back\.md is a link to README\.md/)
+  assert.equal(fs.readFileSync(path.join(root, 'README.md'), 'utf8'), '# readme\n')
+})
+
 test('a directory where a page belongs is refused, not an internal error', () => {
   const root = repo({ entries: [entry()] })
   for (const [args, where] of [[[], 'back/index.md'], [['--md', 'docs/back.md'], 'docs/back.md'], [['--html', 'out/back.html'], 'out/back.html']]) {
