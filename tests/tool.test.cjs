@@ -249,14 +249,30 @@ test('release: the post is matched as a whole version token, v or no v', () => {
   }
 })
 
+test('release: an [Unreleased] under a dated heading is that release\'s notes', () => {
+  const dir = tree([alias()])
+  mkdirSync(join(dir, 'docs', 'discussions'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.2.0' }))
+  writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [1.2.0] - 2026-01-01\n\n- shipped\n\n## [Unreleased]\n\n- pending work\n')
+  writeFileSync(join(dir, 'docs', 'discussions', 'announcing-v1.2.0.md'), '---\ntitle: announcing v1.2.0\nversion: 1.2.0\n---\n\nshipped\n')
+  const r = run(dir, ['release'])
+  assert.equal(r.code, 1, r.both)
+  assert.match(r.both, /release-unreleased/)
+  assert.match(r.both, /would ship as that release\'s notes/)
+})
+
 test('release: the manifest, the notes and the post are one version', () => {
   const dir = tree([alias()])
   mkdirSync(join(dir, 'docs', 'discussions'), { recursive: true })
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.2.0' }))
+  // A mid-cycle [Unreleased] carrying entries is what the section is for: the
+  // gate that refused it reddened every branch that tracked its work, and the
+  // harm it named is already the top-heading check's (coreforge#334 retired the
+  // same rule in the shell).
   writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n- a thing\n\n## [1.2.0] - 2026-01-01\n\n- shipped\n')
   const unreleased = run(dir, ['release'])
-  assert.equal(unreleased.code, 1)
-  assert.match(unreleased.both, /release-unreleased/)
+  assert.equal(unreleased.code, 1, 'the post is missing, so the run still fails')
+  assert.doesNotMatch(unreleased.both, /release-unreleased/, 'a pending section above the dated headings is not a finding')
   assert.match(unreleased.both, /release-post/)
 
   writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [1.2.0] - 2026-01-01\n\n- shipped\n')

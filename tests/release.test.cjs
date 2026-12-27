@@ -90,9 +90,14 @@ test('--pkg takes an absolute path, like every other file flag', () => {
   assert.match(bad.stdout, /--version says|1\.9\.0/)
 })
 
-test('entries left in Unreleased fail once a dated version exists', () => {
+test('a mid-cycle Unreleased is tracked work, not a finding', () => {
   const root = repo({ changelog: '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- something new\n\n## [1.10.0] - 2026-12-19\n\n- a thing\n' })
-  assert.match(JSON.stringify(gates(root)), /Unreleased still carries entries/)
+  assert.deepEqual(gates(root), { ok: true, findings: [] })
+})
+
+test('an Unreleased under a dated heading would ship as that release', () => {
+  const root = repo({ changelog: '# Changelog\n\n## [1.10.0] - 2026-12-19\n\n- a thing\n\n## [Unreleased]\n\n### Added\n\n- something new\n' })
+  assert.match(JSON.stringify(gates(root)), /would ship as that release/)
 })
 
 test('a post that quotes its version, or comments it, still names the version', () => {

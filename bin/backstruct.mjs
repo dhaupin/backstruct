@@ -819,6 +819,15 @@ function gates(reg) {
       if (rep === e.id) add('back-target', at, `replace "${e.replace}" names the entry itself - a replacement is something new work can use instead`)
       else if (dead.has(rep.replace(/^.*\//, '')) || deadWhat.has(rep)) add('back-target', at, `replace "${e.replace}" is itself retired`)
     }
+    // SPEC section 3 makes a rename's before and after tree-relative paths, and
+    // nothing read either shape: a URL pasted into `what`, an absolute path, or a
+    // `..` that walks out of the tree all passed and printed `check: PASS`. Those
+    // are the values the kind table says belong to an alias.
+    if (e.kind === 'rename') for (const [field, value] of [['what', e.what], ['replace', e.replace]]) {
+      if (value == null) continue
+      const v = String(value).trim()
+      if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v) || v.startsWith('/') || v.split('/').includes('..')) add('back-target', at, `${field} "${value}" is not a tree-relative path - a rename's before and after are paths in this tree, and a URL or a name is an alias`)
+    }
     // back-silent-alias
     if (e.kind === 'alias' && typeof e.resolves !== 'boolean') add('back-silent-alias', at, 'alias with no resolves boolean - an alias that does not say whether it resolves is the ambiguity the kind exists to end')
     else if (e.kind === 'alias' && e.resolves !== false && !(e.userFacing === true || /^-/.test(String(e.what)))) add('back-silent-alias', at, `alias of an owned name must not resolve - it must fail and name ${e.replace}; a user-facing name says so with userFacing: true`)
@@ -853,6 +862,11 @@ function gates(reg) {
       if (c !== null && c < 0) add('back-tombstone', at, `died ${t.died} is before since ${t.since} - a thing cannot die before it was carried, and a reader would date its life wrong`)
     }
     if (!('replace' in t) || t.replace === null || String(t.replace).trim() === '') add('back-tombstone', at, 'no replace - a tombstone must say what took its place')
+    else if (t.kind === 'rename') for (const [field, value] of [['what', t.what], ['replace', t.replace]]) {
+      if (value == null) continue
+      const v = String(value).trim()
+      if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v) || v.startsWith('/') || v.split('/').includes('..')) add('back-target', at, `${field} "${value}" is not a tree-relative path - a rename's before and after are paths in this tree, and a URL or a name is an alias`)
+    }
     if (t.died && t.until && inScheme(reg.untilScheme, t.died) && inScheme(reg.untilScheme, t.until)) {
       const c = order(reg.untilScheme, t.died, t.until)
       if (c !== null && c < 0 && !t.decision) add('back-order', at, `retired at ${t.died} before its until ${t.until}, with no decision`)
@@ -1774,7 +1788,16 @@ function release() {
       const rest = cl.slice(un.index + un[0].length)
       const next = rest.search(/^##\s/m)
       const body = (next < 0 ? rest : rest.slice(0, next)).replace(/^###.*$/gm, '').replace(/\s+/g, '')
-      if (body.length > 0 && /^##\s*\[?\d/m.test(cl.slice(un.index))) add('release-unreleased', clRel, 'Unreleased still carries entries while a dated version exists - move them or drop them')
+      // Pending entries are what the section is for, and refusing them was this
+      // gate's first life: it reddened every mid-cycle branch, so the notes had to
+      // wait outside the changelog to keep a lane green. The shell retired the same
+      // rule in coreforge#334 for the same reason - the harm it named (a version
+      // shipping with its notes still pending) is already caught above, because a
+      // version with no dated heading fails the top-heading check. What is left is
+      // position: an [Unreleased] under a dated heading is inside that version's
+      // block, so the notes extractor ships pending text as that release's.
+      const above = cl.slice(0, un.index)
+      if (body.length > 0 && /^##\s*\[?\d/m.test(above)) add('release-unreleased', clRel, 'Unreleased carries entries but sits under a dated version - the extractor reads from that heading to the next, so the pending text would ship as that release\'s notes; move the section above the dated headings')
     }
   }
   if (version) {

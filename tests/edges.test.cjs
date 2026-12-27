@@ -1238,3 +1238,28 @@ test('a doc that quotes the page header is not a page', () => {
   assert.equal(r.status, 2, `${r.stdout}${r.stderr}`)
   assert.equal(fs.readFileSync(doc, 'utf8'), text, 'the doc that quotes the header survived')
 })
+
+test('a rename names paths in the tree, not URLs and not escapes', () => {
+  // SPEC section 3: a rename's `what` and `replace` are tree-relative paths.
+  // Nothing read either, so a URL pasted into one - the shape the kind table
+  // gives to an alias - printed `check: PASS`.
+  const tomb = (over = {}) => ({ id: 'legacy-thing', kind: 'rename', what: 'docs/old.md', replace: 'docs/new.md', since: '1.0.0', until: '2.0.0', died: '1.5.0', decision: 'moved', retiredBy: '@x', proof: 'lib/a.mjs', why: 'the page moved', ...over })
+  const quiet = { 'lib/a.mjs': 'export {}\n' }
+  const clean = repo({ tombstones: [tomb()] }, quiet)
+  assert.deepEqual(findings(clean), [])
+
+  for (const [field, value, why] of [
+    ['what', 'https://example.test/old', 'a URL is an alias, not a path'],
+    ['what', '/docs/old.md', 'an absolute path is not tree-relative'],
+    ['replace', '../outside/new.md', 'a path that walks out of the tree is not in it'],
+  ]) {
+    const root = repo({ tombstones: [tomb({ [field]: value })] }, quiet)
+    const found = findings(root)
+    assert.equal(found.length, 1, `${field}: ${value} (${why}): ${JSON.stringify(found)}`)
+    assert.match(found[0].msg, /is not a tree-relative path/, field)
+  }
+
+  // The live form reads the same fields, so it is judged the same way.
+  const live = repo({ entries: [entry({ kind: 'rename', what: 'docs/old.md', replace: 'https://example.test/new' })] })
+  assert.match(findings(live)[0].msg, /is not a tree-relative path/)
+})

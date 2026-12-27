@@ -35,7 +35,7 @@ The split exists because the two halves fail differently. A publish is irreversi
 - Its verify half is release truth: the release targets the tag's commit, its source tarball diffs clean against `git archive` of that commit, and each attached asset's digest matches what the registry serves.
 - It never publishes. A mirror that publishes is a second publisher wearing the wrong name.
 
-Between cuts the changelog's `[Unreleased]` heading stays empty, and `release` refuses it holding anything else while a dated version exists (`release-unreleased`). The battery runs `node bin/backstruct.mjs release` on every push, so a pending section is a red lane rather than a note to yourself: the prose for the next cut waits in `labs/TASKS.md` until the cut folds it into the version's section.
+Between cuts the changelog's `[Unreleased]` heading carries the pending work, at the top of the file and above every dated heading. `release` judges its position, not its existence (`release-unreleased`): a section below a dated heading is inside that version's block, so the notes extractor would ship pending text as that release's. A version that ships while its notes are still pending needs no separate rule - it has no dated heading, and the top-heading check says so.
 
 Re-running the mirror is the point of the split: `workflow_dispatch` re-runs the lane, the publish job skips a version the registry already serves, and the mirror re-attaches assets and rewrites notes - nothing in that run can mint a version. `release-notes` refuses an empty changelog section, not a wrong one, so a re-run after a changelog fix is the only way to land corrected notes.
 
