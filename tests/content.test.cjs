@@ -598,3 +598,63 @@ test('the flags the parser accepts are the flags the help lists', () => {
     assert.ok(accepted.has(f), `GLOBAL_FLAGS names ${f}, the parser has no such flag`)
   }
 })
+
+test('the README names the website, the docs, npm, and the org', () => {
+  // The four surfaces a reader arrives from - a search, a link in a chat, `npm
+  // view`, a colleague's bookmark - and each one has to be reachable from the
+  // front page of the repo. A missing one is a gap nobody notices, because the
+  // page still renders.
+  const readme = read('README.md')
+  const surfaces = [
+    ['website', 'https://backstruct.creadev.org'],
+    ['docs', 'https://docs.creadev.org/backstruct'],
+    ['npm', 'https://www.npmjs.com/package/backstruct'],
+    ['the org', 'https://creadev.org'],
+    ['the repo', 'https://github.com/dhaupin/backstruct'],
+  ]
+  const missing = surfaces.filter(([, url]) => !readme.includes(url)).map(([name]) => name)
+  assert.deepEqual(missing, [], `the README never links: ${missing.join(', ')}`)
+})
+
+test('npm and the docs are linked from every menu and footer', () => {
+  // The ask, in one place: npm in the web menu, the web footer and the docs
+  // footer; the landing and the docs pointing at each other.
+  const cfg = read('site.config.js')
+  const npm = 'https://www.npmjs.com/package/backstruct'
+  assert.match(cfg, /label: 'npm', href: npmUrl/, 'the web menu has no npm entry')
+  assert.match(cfg, /nav: \[[\s\S]*?npmUrl/, 'the nav list does not carry the npm URL')
+  assert.ok(cfg.includes(`const npmUrl = '${npm}'`), 'site.config.js does not declare the npm URL once')
+
+  const footer = read('web/src/components/Footer.jsx')
+  assert.match(footer, /site\.npm/, 'the web footer does not render npm')
+  assert.match(footer, /site\.docs\?\.url/, 'the web footer does not link the docs')
+
+  const docsLayout = read('docs/_layouts/default.html')
+  assert.match(docsLayout, /site\.npm_url/, 'the docs footer does not render npm')
+  assert.match(docsLayout, /site\.site_url/, 'the docs footer does not link the website')
+
+  const docsCfg = read('docs/_config.yml')
+  assert.match(docsCfg, /npm_url: https:\/\/www\.npmjs\.com\/package\/backstruct/, 'the docs config carries no npm URL, so the footer renders nothing')
+  assert.match(docsCfg, /site_url: https:\/\/backstruct\.creadev\.org/, 'the docs config carries no site URL')
+
+  // Crosslinks both ways: the landing's menu carries the docs root, and the
+  // docs menu carries the website.
+  assert.match(cfg, /label: 'Docs', href: docsUrl/, 'the web menu does not link the docs')
+  // The docs menu renders its Elsewhere links from site.* in the layout: nav.yml
+  // is a scanned surface, and an identity literal there fails the brand census.
+  assert.match(docsLayout, /<div class="sidebar-title">Elsewhere<\/div>/, 'the docs menu has no Elsewhere group')
+  assert.ok(!/https:\/\//.test(read('docs/_data/nav.yml')), 'nav.yml carries a URL literal the census refuses')
+})
+
+test('the SPEC counts the verbs the help lists, and names every one', () => {
+  // SPEC is the contract. `verify` shipped, the help listed it, the docs page
+  // documented it - and section 5 still said "eight verbs" and had no row for
+  // it, so the normative document was the one surface that had not caught up.
+  const spec = read('SPEC.md')
+  const missing = verbs.filter((v) => !new RegExp(`\\bbackstruct ${v}\\b|\`${v}\``).test(spec))
+  assert.deepEqual(missing, [], `the SPEC never names: ${missing.join(', ')}`)
+  const words = { five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }
+  const claim = /(\w+) verbs\*{0,2} \(/.exec(spec)
+  assert.ok(claim, 'the SPEC scope names no verb count')
+  assert.equal(words[claim[1]], verbs.length, `the SPEC says "${claim[1]} verbs", the help lists ${verbs.length}`)
+})

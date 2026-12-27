@@ -7,7 +7,7 @@ const site = {
   },
   "badge": "",
   "tagline": "Every old name gets a date, a proof, and a tombstone.",
-  "description": "One registry, seven gates and nine verbs for everything a repo carries for compatibility: aliases, renames, shims and migrations, each with a proof and a date.",
+  "description": "A registry, seven gates and nine verbs for the compatibility a repo still carries: aliases, renames, shims and migrations, each with a proof and a date.",
   "url": "https://backstruct.creadev.org",
   "docsOnly": false,
   "release": {
@@ -97,6 +97,11 @@ const site = {
       "group": "site"
     },
     {
+      "label": "Docs",
+      "href": "https://docs.creadev.org/backstruct/",
+      "group": "out"
+    },
+    {
       "label": "npm",
       "href": "https://www.npmjs.com/package/backstruct",
       "group": "out"
@@ -143,7 +148,7 @@ const site = {
       "changefreq": "monthly",
       "meta": {
         "title": "What backstruct is - a registry, gates, and verbs",
-        "description": "The parts: one registry, one annotation form, seven gates, nine verbs, and a tombstone left at every removal site."
+        "description": "The parts: one registry, one annotation form, seven gates, nine verbs (twenty-four gates across the four verbs), and a tombstone left at every removal site."
       }
     },
     {
