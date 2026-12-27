@@ -46,6 +46,8 @@
     url: /shell-cli/
   - title: Publish and release lanes
     url: /release-lanes/
+  - title: App integrations
+    url: /apps/
   - title: Connectors
     url: /connectors/
   - title: A monorepo's docs
