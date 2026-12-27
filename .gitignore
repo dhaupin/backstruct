@@ -9,3 +9,6 @@ docs/.jekyll-metadata
 
 # npm pack output
 *.tgz
+
+# a write verb's lock, alive only while it runs
+back.json.lock

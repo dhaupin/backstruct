@@ -227,7 +227,7 @@ $ backstruct verify out/audit
 backstruct verify: out/audit - 3 file(s), digests agree, report reproduced (1 finding(s), dated 2026-12-22)
 ```
 
-The bundle's own date is the date it is re-judged with, because dueness moves with the clock: a bundle from yesterday re-judged today would differ for a reason that is not a defect. It also refuses a bundle whose registry or fixture receipt no longer matches the tree (`bundle-drift` - cut a fresh one), a file the bundle holds but does not list (`bundle-stray`), and a report with no readable date. A tree whose receipts live in a custom `--dir` must be verified with the same `--dir`.
+The bundle's own date is the date it is re-judged with, because dueness moves with the clock: a bundle from yesterday re-judged today would differ for a reason that is not a defect. It also refuses a bundle whose registry, fixture receipt or version no longer matches the tree (`bundle-drift` - cut a fresh one), a file the bundle holds but does not list (`bundle-stray`), and a report with no readable date. A tree whose receipts live in a custom `--dir` must be verified with the same `--dir`.
 
 What `verify` cannot do is authenticate. There is no signature and no trust anchor in the loop, so a bundle carried to a machine that does not hold the tree is refused rather than pronounced clean, and a bundle that agrees with this tool's run is a bundle that agrees with this tool's run. If the question is *who* produced it, the answer is a signature, and backstruct does not have one.
 

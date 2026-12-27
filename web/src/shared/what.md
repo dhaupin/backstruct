@@ -98,7 +98,7 @@ That is the property that separates a registry from a list. The registry is not 
 
 | verb | gates | what they judge |
 | --- | --- | --- |
-| `verify <bundle>` | ten `bundle-*` | the bundle's shape and arithmetic (`bundle-json`, `bundle-manifest`, `bundle-sums`, `bundle-digest`), its file set (`bundle-missing`, `bundle-stray`), whether `report.json` is self-consistent (`bundle-report`) and agrees with the manifest (`bundle-agree`), whether its subject is still this tree's (`bundle-drift`), and whether a fresh run dated to the bundle's own day finds the same things (`bundle-rerun`) |
+| `verify <bundle>` | ten `bundle-*` | the bundle's shape and arithmetic (`bundle-json`, `bundle-manifest`, `bundle-sums`, `bundle-digest`), its file set (`bundle-missing`, `bundle-stray`), whether `report.json` is self-consistent (`bundle-report`) and agrees with the manifest (`bundle-agree`), whether its subject is still this tree's (`bundle-drift`: the registry, the receipt, and the version every date is read against), and whether a fresh run dated to the bundle's own day finds the same things (`bundle-rerun`) |
 | `release` | four `release-*` | the version against the manifest (`release-pkg`), a dated heading that carries entries (`release-changelog`), an `[Unreleased]` that no longer holds a dated version's work (`release-unreleased`), and an announcement that names the version and says something (`release-post`) |
 | `drift --state` | three `drift-*` | that the state document names a commit in this line of history and not too far behind it (`drift-commit`), that its version is the tree's (`drift-version`), and that the commit and version it claims are readable (`drift-provenance`) |
 
